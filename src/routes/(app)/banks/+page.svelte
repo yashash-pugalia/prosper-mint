@@ -18,23 +18,23 @@
 
 <!-- uneven width of cards to be improved -->
 <div class="flex flex-wrap gap-4 py-4">
-	{#each data.banks as bank}
+	{#each data.accounts as account}
 		<div class="bg-base-100 rounded border grow">
 			<div class="flex gap-2 items-center border-b px-4 py-2">
-				<img class="w-8 h-8" src="/bank-logos/{bank.name}.png" alt="" />
+				<img class="w-8 h-8" src="/bank-logos/{account.institution}.png" alt="" />
 				<span class="font-semibold">
-					{bank.name}
+					{account.institution}
 				</span>
 
 				<!-- add confirmation modal, this will delete transcations aswell. -->
 				<form
 					class="tooltip tooltip-left ml-auto"
-					data-tip="Remove this Bank Account"
+					data-tip="Remove this Account"
 					action="?/delete"
 					method="post"
 					use:enhance
 				>
-					<input type="hidden" value={bank.id} name="id" />
+					<input type="hidden" value={account.id} name="id" />
 					<button class="btn btn-ghost btn-square btn-sm" type="submit">
 						<Icon icon="material-symbols:delete-outline-rounded" class="text-lg" />
 					</button>
@@ -42,7 +42,7 @@
 			</div>
 
 			<div class="p-4 pt-2 flex flex-col gap-2">
-				{#each [{ name: 'Account Number', value: bank.accountNo }, { name: 'IFSC Code', value: bank.ifsc }, { name: 'Swift BIC', value: bank.swift }, { name: "Holder's Name", value: 'Yashash Pugalia' }] as { name, value }}
+				{#each [{ name: 'Account Number', value: account.accountNo }, { name: 'IFSC Code', value: account.ifsc }, { name: 'Swift BIC', value: account.swift }, { name: "Holder's Name", value: 'Yashash Pugalia' }] as { name, value }}
 					<div class="flex gap-2 justify-between items-center">
 						<span class="uppercase text-sm">{name}:</span>
 						<button
@@ -64,7 +64,7 @@
 					class="btn btn-sm"
 					on:click={() => {
 						navigator.clipboard.writeText(
-							`Bank Name: ${bank.name}\nAccount Number: ${bank.accountNo}\nIFSC Code: ${bank.ifsc}\nSwift BIC: ${bank.swift}\nHolder's Name: Yashash Pugalia`
+							`Bank Name: ${account.institution}\nAccount Number: ${account.accountNo}\nIFSC Code: ${account.ifsc ?? ''}\nSwift BIC: ${account.swift ?? ''}\nHolder's Name: Yashash Pugalia`
 						);
 						toast.success('Copied all details to clipboard');
 					}}
@@ -103,7 +103,7 @@
 
 			<label class="form-control">
 				<span class="label-text">Bank Name:</span>
-				<select class="select select-bordered" name="name" required>
+				<select class="select select-bordered" name="institution" required>
 					<option disabled selected>Select Bank</option>
 					{#each banks as e}
 						<option>{e}</option>

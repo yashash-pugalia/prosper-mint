@@ -1,12 +1,12 @@
 import {
 	integer,
-	pgEnum,
 	pgTable,
 	primaryKey,
 	real,
 	serial,
 	text,
-	timestamp
+	timestamp,
+	uniqueIndex
 } from 'drizzle-orm/pg-core';
 
 export const userTable = pgTable('userTable', {
@@ -34,23 +34,27 @@ export const oauthAccountTable = pgTable(
 	(table) => ({ pk: primaryKey({ columns: [table.providerId, table.providerUserId] }) })
 );
 
-export const bankTable = pgTable('bankTable', {
+export const accountTable = pgTable('accountTable', {
 	id: serial('id').primaryKey(),
+	type: text('type').$type<'savings' | 'credit'>().default('savings').notNull(),
 	accountNo: text('accountNo').notNull(),
-	balance: real('balance').default(10000).notNull(),
-	// TODO: feat?  balance history an array storing balance and timestamp?
+	balance: real('balance').default(0).notNull(),
+	// TODO: feat? balance history an array storing balance and timestamp?
 	ifsc: text('ifsc'),
-	name: text('name').notNull(),
+	institution: text('institution').notNull(),
 	swift: text('swift'),
 	userId: integer('userId')
 		.notNull()
-		.references(() => userTable.id, { onDelete: 'cascade' })
+		.references(() => userTable.id, { onDelete: 'cascade' }),
+	creditLimit: real('creditLimit'),
+	availableLimit: real('availableLimit')
 });
+
 export const transactionTable = pgTable('transactionTable', {
 	id: serial('id').primaryKey(),
 	amount: real('amount').notNull(),
-	bankId: integer('bankId')
-		.references(() => bankTable.id, { onDelete: 'cascade' })
+	accountId: integer('accountId')
+		.references(() => accountTable.id, { onDelete: 'cascade' })
 		.notNull(),
 	userId: integer('userId')
 		.notNull()
@@ -58,7 +62,12 @@ export const transactionTable = pgTable('transactionTable', {
 	createdAt: timestamp('createdAt').defaultNow().notNull(),
 	merchant: text('merchant'),
 	notes: text('notes'),
-	tag: text('tag')
+	tag: text('tag'),
+	source: text('source').$type<'manual' | 'csv' | 'email'>().default('manual').notNull(),
+	gmailMessageId: text('gmailMessageId').unique(),
+	gmailConnectionId: integer('gmailConnectionId').references(() => gmailConnectionTable.id, {
+		onDelete: 'set null'
+	})
 });
 
 export const investmentTable = pgTable('investmentTable', {
@@ -72,3 +81,24 @@ export const investmentTable = pgTable('investmentTable', {
 	type: text('type').notNull(), // stock mf fd
 	quantity: integer('quantity').notNull()
 });
+
+export const gmailConnectionTable = pgTable(
+	'gmailConnectionTable',
+	{
+		id: serial('id').primaryKey(),
+		userId: integer('userId')
+			.notNull()
+			.references(() => userTable.id, { onDelete: 'cascade' }),
+		email: text('email').notNull(),
+		accessToken: text('accessToken'),
+		refreshToken: text('refreshToken'),
+		tokenExpiresAt: timestamp('tokenExpiresAt', { withTimezone: true, mode: 'date' }),
+		historyId: text('historyId'),
+		lastSyncedAt: timestamp('lastSyncedAt', { withTimezone: true, mode: 'date' }),
+		status: text('status').$type<'active' | 'revoked' | 'error'>().default('active').notNull(),
+		createdAt: timestamp('createdAt').defaultNow().notNull()
+	},
+	(table) => ({
+		userEmailIdx: uniqueIndex('gmail_connection_user_email_idx').on(table.userId, table.email)
+	})
+);

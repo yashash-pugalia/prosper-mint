@@ -1,8 +1,8 @@
 <script lang="ts">
-	export let banks: { id: number; name: string }[] = [];
+	export let accounts: { id: number; institution: string }[] = [];
 
-	let transactions: { date: string; notes: string; amount: number; bankId: number }[] = [];
-	let selectedBankId: number = banks[0]?.id || 0;
+	let transactions: { date: string; notes: string; amount: number; accountId: number }[] = [];
+	let selectedAccountId: number = accounts[0]?.id || 0;
 	let csvError = '';
 	let importStatus: 'idle' | 'loading' | 'success' | 'error' = 'idle';
 	let importMessage = '';
@@ -37,7 +37,7 @@
 				const debit = parseFloat((cells[idx.debit] || '').replace(/,/g, '')) || 0;
 				const credit = parseFloat((cells[idx.credit] || '').replace(/,/g, '')) || 0;
 				const amount = credit > 0 ? credit : -debit;
-				return { date, notes, amount, bankId: selectedBankId };
+				return { date, notes, amount, accountId: selectedAccountId };
 			});
 			csvError = '';
 		} catch (err) {
@@ -45,9 +45,9 @@
 		}
 	};
 
-	const handleBankChange = (e: Event) => {
-		selectedBankId = Number((e.target as HTMLSelectElement).value);
-		transactions = transactions.map((t) => ({ ...t, bankId: selectedBankId }));
+	const handleAccountChange = (e: Event) => {
+		selectedAccountId = Number((e.target as HTMLSelectElement).value);
+		transactions = transactions.map((t) => ({ ...t, accountId: selectedAccountId }));
 	};
 
 	async function importTransactions() {
@@ -90,16 +90,16 @@
 			accept=".csv,.txt"
 			on:change={handleFileChange}
 		/>
-		{#if banks.length > 0}
+		{#if accounts.length > 0}
 			<label class="block mt-2"
-				>Select Bank:
+				>Select Account:
 				<select
 					class="select select-bordered ml-2"
-					bind:value={selectedBankId}
-					on:change={handleBankChange}
+					bind:value={selectedAccountId}
+					on:change={handleAccountChange}
 				>
-					{#each banks as bank}
-						<option value={bank.id}>{bank.name}</option>
+					{#each accounts as account}
+						<option value={account.id}>{account.institution}</option>
 					{/each}
 				</select>
 			</label>

@@ -23,8 +23,8 @@
 	$: if (form?.message) toast(form.message);
 
 	onMount(() => {
-		if (!data.banks.length) {
-			toast('Please add a bank first');
+		if (!data.accounts.length) {
+			toast('Please add an account first');
 			goto('/banks');
 		}
 	});
@@ -134,9 +134,9 @@
 							}}
 							class:hidden={!t.merchant?.toLowerCase().includes(search.toLowerCase()) &&
 								!t.tag?.toLowerCase().includes(search.toLowerCase()) &&
-								!data.banks
-									.find((b) => b.id === t.bankId)
-									?.name.toLowerCase()
+								!data.accounts
+									.find((a) => a.id === t.accountId)
+									?.institution.toLowerCase()
 									.includes(search.toLowerCase()) &&
 								!t.notes?.toLowerCase().includes(search.toLowerCase())}
 							class:bg-base-200={showDetailsId === t.id}
@@ -188,7 +188,8 @@
 							<td>
 								<img
 									class="w-8 h-8"
-									src="/bank-logos/{data.banks.find((b) => b.id === t.bankId)?.name}.png"
+									src="/bank-logos/{data.accounts.find((a) => a.id === t.accountId)
+										?.institution}.png"
 									alt=""
 								/>
 							</td>
@@ -335,10 +336,10 @@
 						</label>
 
 						<label class="form-control">
-							<div class="label"><span class="label-text">Bank</span></div>
-							<select class="select select-bordered" name="bankId" value={t.bankId}>
-								{#each data.banks as bank}
-									<option value={bank.id}>{bank.name}</option>
+							<div class="label"><span class="label-text">Account</span></div>
+							<select class="select select-bordered" name="accountId" value={t.accountId}>
+								{#each data.accounts as account}
+									<option value={account.id}>{account.institution}</option>
 								{/each}
 							</select>
 						</label>
@@ -375,4 +376,4 @@
 	</div>
 </div>
 
-<ImportModal banks={data.banks} />
+<ImportModal accounts={data.accounts} />

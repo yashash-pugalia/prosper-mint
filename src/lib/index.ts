@@ -4,7 +4,7 @@ export const amountToINR = (amount: number) => {
 	return amount.toLocaleString('en-IN', {
 		style: 'currency',
 		currency: 'INR',
-		signDisplay: 'never',
+		signDisplay: 'never'
 		// maximumFractionDigits: 2
 	});
 };

@@ -1,10 +1,10 @@
 import { db } from '$lib/server/db.js';
-import { bankTable, transactionTable } from '$lib/server/schema.js';
+import { accountTable, transactionTable } from '$lib/server/schema.js';
 import { desc, eq } from 'drizzle-orm';
 
 export const load = async ({ locals }) => ({
 	user: locals.user,
-	banks: await db.select().from(bankTable).where(eq(bankTable.userId, locals.user?.id!)),
+	accounts: await db.select().from(accountTable).where(eq(accountTable.userId, locals.user?.id!)),
 	transactions: await db
 		.select()
 		.from(transactionTable)

@@ -15,17 +15,17 @@
 			<a class="btn btn-xs ml-auto btn-ghost" href="/banks">See All</a>
 		</div>
 
-		{#each data.banks as bank}
+		{#each data.accounts as account}
 			<div class="border rounded p-2 flex gap-2 items-center bg-base-100">
-				<img class="w-8 h-8" src="/bank-logos/{bank.name}.png" alt="" />
+				<img class="w-8 h-8" src="/bank-logos/{account.institution}.png" alt="" />
 				<div class="grow">
 					<h2 class="flex justify-between gap-2 font-semibold">
 						<span class="truncate shrink">
-							{bank.name}
+							{account.institution}
 						</span>
 
 						<span
-							>{bank.balance.toLocaleString('en-IN', {
+							>{account.balance.toLocaleString('en-IN', {
 								style: 'currency',
 								currency: 'INR',
 								signDisplay: 'never'
@@ -34,7 +34,7 @@
 					</h2>
 
 					<p class="text-sm font-thin">
-						Savings **** {bank.accountNo.slice(-4)}
+						{account.type === 'credit' ? 'Credit' : 'Savings'} **** {account.accountNo.slice(-4)}
 					</p>
 				</div>
 			</div>
