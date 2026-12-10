@@ -20,7 +20,7 @@ This section tracks gaps that are not covered by the current app. Existing suppo
 
 ### Investments and liabilities
 
-- Mutual funds: store folio and ISIN details, a purchase/redemption ledger, XIRR, and portfolio insights. Current holdings are manual name, units, and value rows.
+- Mutual funds: evaluate automated portfolio/CAS import (`MFCentral` APIs require partner/RIA/distributor commercial onboarding with OAuth + encrypted OTP/CAS flows and offer no self-serve personal API keys; practical paths for this app are automated CAMS/KFintech e-CAS PDF parsing via Gmail/R2/PDF pipeline, or an Account Aggregator / commercial middleware). Also store folio and ISIN details, purchase/redemption ledger, XIRR, and portfolio insights (current holdings are manual name, units, and value rows).
 - Stocks: store buy/sell transactions and calculate realized/unrealized P&L. Current holdings are manual quantity rows valued from NSE prices.
 - Fixed deposits: calculate maturity using actual compounding and payout terms. The current estimate uses simple interest.
 - Custom entries: support ownership percentage. EPF/PPF/NPS and loans can currently be represented as generic manual entries; there is no provider sync.

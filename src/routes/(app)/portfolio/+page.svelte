@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { amountToINR } from '#lib';
+	import SparkAreaChart from '#lib/components/SparkAreaChart.svelte';
 	import { CUSTOM_ASSET_CATEGORIES, CUSTOM_LIABILITY_CATEGORIES } from '#lib/categories.ts';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -69,7 +70,16 @@
 		return d && mon && y ? `${d} ${mon} ${y}` : ymd;
 	};
 
-	let hoverIdx = $state<number | null>(null);
+	type SnapPoint = {
+		date: string | Date;
+		netWorth: number;
+		liquid: number;
+		investments: number;
+		debt: number;
+		label: string;
+	};
+
+	let hoveredSnap = $state<SnapPoint | null>(null);
 
 	const historyChart = $derived.by(() => {
 		const rawSnaps = data.netWorth.snapshots.length
@@ -83,47 +93,17 @@
 						debt: data.netWorth.debt
 					}
 				];
-		const w = 520;
-		const h = 132;
-		const vals = rawSnaps.map((s) => s.netWorth);
-		const min = Math.min(...vals);
-		const max = Math.max(...vals);
-		const span = max - min || 1;
-		const toY = (v: number) => (max === min ? h * 0.5 : h - 18 - ((v - min) / span) * (h - 46));
-
-		const coords = rawSnaps.map((s, i) => {
-			const x = rawSnaps.length === 1 ? w : (i / (rawSnaps.length - 1)) * w;
-			const y = toY(s.netWorth);
-			return {
-				...s,
-				label: formatSnapDate(s.date),
-				x,
-				y,
-				xPct: (x / w) * 100,
-				yPct: (y / h) * 100
-			};
-		});
-
-		const linePts =
-			coords.length === 1
-				? [
-						{ x: 0, y: coords[0].y },
-						{ x: w, y: coords[0].y }
-					]
-				: coords;
-		const line = linePts
-			.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
-			.join(' ');
-		const first = coords[0].netWorth;
-		const last = coords[coords.length - 1].netWorth;
+		const points: SnapPoint[] = rawSnaps.map((s) => ({
+			...s,
+			label: formatSnapDate(s.date)
+		}));
+		const first = points[0].netWorth;
+		const last = points[points.length - 1].netWorth;
 		const delta = last - first;
 		const deltaPct = first !== 0 ? (delta / Math.abs(first)) * 100 : null;
-		return { line, area: `${line} L${w},${h} L0,${h} Z`, coords, delta, deltaPct };
+		return { points, delta, deltaPct };
 	});
 
-	const hoveredSnap = $derived(
-		hoverIdx !== null && historyChart.coords[hoverIdx] ? historyChart.coords[hoverIdx] : null
-	);
 	const activeNetWorth = $derived(hoveredSnap ? hoveredSnap.netWorth : data.netWorth.netWorth);
 	const activeLiquid = $derived(hoveredSnap ? hoveredSnap.liquid : data.netWorth.liquid);
 	const activeInv = $derived(
@@ -131,15 +111,6 @@
 	);
 	const activeDebt = $derived(hoveredSnap ? hoveredSnap.debt : data.netWorth.debt);
 	const activeAssets = $derived(activeLiquid + activeInv);
-
-	const handleHistoryPointer = (clientX: number, target: EventTarget | null) => {
-		if (!(target instanceof HTMLElement) || historyChart.coords.length === 0) return;
-		const rect = target.getBoundingClientRect();
-		if (rect.width <= 0) return;
-		const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-		hoverIdx =
-			historyChart.coords.length === 1 ? 0 : Math.round(ratio * (historyChart.coords.length - 1));
-	};
 </script>
 
 <div class="flex flex-col gap-6 py-2">
@@ -229,71 +200,23 @@
 				<span class="text-xs opacity-50 tabular-nums">
 					{#if hoveredSnap}
 						{hoveredSnap.label}
-					{:else if historyChart.coords.length >= 2}
-						{historyChart.coords[0].label} – {historyChart.coords[historyChart.coords.length - 1]
+					{:else if historyChart.points.length >= 2}
+						{historyChart.points[0].label} – {historyChart.points[historyChart.points.length - 1]
 							.label}
 					{:else}
-						{historyChart.coords[0]?.label ?? ''}
+						{historyChart.points[0]?.label ?? ''}
 					{/if}
 				</span>
 			</div>
 
-			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<div
-				class="mt-3 -mx-5 relative h-32 select-none cursor-crosshair"
-				onmousemove={(e) => handleHistoryPointer(e.clientX, e.currentTarget)}
-				ontouchmove={(e) => {
-					if (e.touches[0]) handleHistoryPointer(e.touches[0].clientX, e.currentTarget);
-				}}
-				onmouseleave={() => (hoverIdx = null)}
-				ontouchend={() => (hoverIdx = null)}
-			>
-				<svg viewBox="0 0 520 132" class="w-full h-full block" preserveAspectRatio="none">
-					<defs>
-						<linearGradient id="nwGrad" x1="0" y1="0" x2="0" y2="1">
-							<stop offset="0%" stop-color="#10b981" stop-opacity="0.55" />
-							<stop offset="100%" stop-color="#10b981" stop-opacity="0.02" />
-						</linearGradient>
-					</defs>
-					<path d={historyChart.area} fill="url(#nwGrad)" />
-					<path
-						d={historyChart.line}
-						fill="none"
-						stroke="#059669"
-						stroke-width="2"
-						vector-effect="non-scaling-stroke"
-					/>
-				</svg>
-
-				{#each historyChart.coords as pt, idx}
-					<span
-						class="absolute w-2 h-2 rounded-full bg-emerald-600/70 -translate-x-1/2 -translate-y-1/2 pointer-events-none transition-transform"
-						class:scale-0={hoverIdx === idx}
-						style="left: clamp(6px, {pt.xPct}%, calc(100% - 6px)); top: {pt.yPct}%;"
-					></span>
-				{/each}
-
-				{#if hoveredSnap}
-					<div
-						class="absolute inset-y-0 w-px border-l border-dashed border-foreground/35 pointer-events-none"
-						style="left: clamp(6px, {hoveredSnap.xPct}%, calc(100% - 6px));"
-					></div>
-					<div
-						class="absolute w-3 h-3 rounded-full bg-emerald-600 ring-2 ring-card -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-						style="left: clamp(6px, {hoveredSnap.xPct}%, calc(100% - 6px)); top: {hoveredSnap.yPct}%;"
-					></div>
-					<div
-						class="absolute top-2 -translate-x-1/2 bg-card/95 border shadow-sm rounded-lg px-2.5 py-1 text-xs pointer-events-none whitespace-nowrap z-10"
-						style="left: clamp(96px, {hoveredSnap.xPct}%, calc(100% - 96px));"
-					>
-						<span class="opacity-65 mr-1.5">{hoveredSnap.label}</span>
-						<span class="font-semibold tabular-nums">
-							{hoveredSnap.netWorth < 0 ? '-' : ''}₹{Math.abs(hoveredSnap.netWorth).toLocaleString(
-								'en-IN'
-							)}
-						</span>
-					</div>
-				{/if}
+			<div class="mt-3 -mx-5 h-32">
+				<SparkAreaChart
+					data={historyChart.points}
+					yKey="netWorth"
+					seriesLabel="Net worth"
+					bind:hovered={hoveredSnap}
+					class="h-full w-full aspect-auto"
+				/>
 			</div>
 		</div>
 	</section>

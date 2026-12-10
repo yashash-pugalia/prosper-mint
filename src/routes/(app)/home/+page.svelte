@@ -1,9 +1,13 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import BankLogo from '#lib/components/BankLogo.svelte';
+	import SparkAreaChart from '#lib/components/SparkAreaChart.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Chart from '#lib/components/ui/chart/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
-	import { buildMonthlyCashSeries } from '#lib/monthlyCash.ts';
+	import { buildMonthlyCashSeries, type MonthlyCashPoint } from '#lib/monthlyCash.ts';
 	import Icon from '@iconify/svelte';
+	import { PieChart } from 'layerchart';
 	import { untrack } from 'svelte';
 
 	let { data } = $props();
@@ -64,6 +68,8 @@
 	);
 	const netFlow = $derived(incoming - outgoing);
 
+	const CATEGORY_COLORS = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#ec4899', '#06b6d4'];
+
 	const categoryBreakdown = $derived.by(() => {
 		const map = new Map<string, number>();
 		for (const t of filteredCashflowTxns) {
@@ -71,16 +77,31 @@
 			const cat = t.tag || 'Untagged';
 			map.set(cat, (map.get(cat) ?? 0) + Math.abs(t.amount));
 		}
-		const list = [...map.entries()]
+		const sorted = [...map.entries()]
 			.map(([tag, total]) => ({ tag, total }))
 			.sort((a, b) => b.total - a.total);
-		const max = list[0]?.total || 1;
-		return list.slice(0, 6).map((item) => ({
+		const grouped =
+			sorted.length > 6
+				? [
+						...sorted.slice(0, 5),
+						{
+							tag: 'Other',
+							total: sorted.slice(5).reduce((s, item) => s + item.total, 0)
+						}
+					]
+				: sorted;
+		return grouped.map((item, i) => ({
 			...item,
 			pct: outgoing ? Math.round((item.total / outgoing) * 100) : 0,
-			barPct: Math.round((item.total / max) * 100)
+			color: CATEGORY_COLORS[i % CATEGORY_COLORS.length]
 		}));
 	});
+
+	const categoryHref = (tag: string) => {
+		if (tag === 'Untagged') return '/transactions?untagged=1';
+		if (tag === 'Other') return '/transactions?filterTransactionType=debit';
+		return `/transactions?tag=${encodeURIComponent(tag)}`;
+	};
 
 	const topMerchants = $derived.by(() => {
 		const map = new Map<string, number>();
@@ -100,59 +121,24 @@
 			maximumFractionDigits: maxFrac
 		});
 
-	let hoverIdx = $state<number | null>(null);
-
 	const monthlyPoints = $derived(
 		buildMonthlyCashSeries(includedCashAccounts, data.statementCycles ?? [], now)
 	);
 
-	const sparkChart = $derived.by(() => {
-		const w = 520;
-		const h = 150;
-		const vals = monthlyPoints.map((p) => p.balance);
-		const min = Math.min(...vals);
-		const max = Math.max(...vals);
-		const span = max - min || 1;
-		const toY = (v: number) => (max === min ? h * 0.5 : h - 22 - ((v - min) / span) * (h - 52));
+	let hoveredPoint = $state<MonthlyCashPoint | null>(null);
+	let pieChartCtx = $state<any>(undefined);
+	let hoveredCategoryTag = $state<string | null>(null);
 
-		const coords = monthlyPoints.map((p, i) => {
-			const x = monthlyPoints.length === 1 ? w : (i / (monthlyPoints.length - 1)) * w;
-			const y = toY(p.balance);
-			return {
-				...p,
-				x,
-				y,
-				xPct: (x / w) * 100,
-				yPct: (y / h) * 100
-			};
-		});
-
-		const linePoints =
-			coords.length === 1
-				? [
-						{ x: 0, y: coords[0].y },
-						{ x: w, y: coords[0].y }
-					]
-				: coords;
-		const line = linePoints
-			.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
-			.join(' ');
-		const area = `${line} L${w},${h} L0,${h} Z`;
-		return { line, area, coords };
+	const activeCategory = $derived.by(() => {
+		const tag = hoveredCategoryTag ?? pieChartCtx?.tooltip?.data?.tag ?? null;
+		return tag ? (categoryBreakdown.find((c) => c.tag === tag) ?? null) : null;
 	});
 
-	const hoveredPoint = $derived(
-		hoverIdx !== null && sparkChart.coords[hoverIdx] ? sparkChart.coords[hoverIdx] : null
+	const categoryChartConfig = $derived(
+		Object.fromEntries(
+			categoryBreakdown.map((item) => [item.tag, { label: item.tag, color: item.color }])
+		) satisfies Chart.ChartConfig
 	);
-
-	const handleChartPointer = (clientX: number, target: EventTarget | null) => {
-		if (!(target instanceof HTMLElement) || sparkChart.coords.length === 0) return;
-		const rect = target.getBoundingClientRect();
-		if (rect.width <= 0) return;
-		const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-		hoverIdx =
-			sparkChart.coords.length === 1 ? 0 : Math.round(ratio * (sparkChart.coords.length - 1));
-	};
 </script>
 
 <div class="flex flex-col gap-5 py-2">
@@ -267,58 +253,15 @@
 				</span>
 			</div>
 
-			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<div
-				class="mt-4 -mx-5 relative h-36 select-none cursor-crosshair"
-				onmousemove={(e) => handleChartPointer(e.clientX, e.currentTarget)}
-				ontouchmove={(e) => {
-					if (e.touches[0]) handleChartPointer(e.touches[0].clientX, e.currentTarget);
-				}}
-				onmouseleave={() => (hoverIdx = null)}
-				ontouchend={() => (hoverIdx = null)}
-			>
-				<svg viewBox="0 0 520 150" class="w-full h-full block" preserveAspectRatio="none">
-					<defs>
-						<linearGradient id="cashGrad" x1="0" y1="0" x2="0" y2="1">
-							<stop offset="0%" stop-color="#22c55e" stop-opacity="0.7" />
-							<stop offset="100%" stop-color="#22c55e" stop-opacity="0.04" />
-						</linearGradient>
-					</defs>
-					<path d={sparkChart.area} fill="url(#cashGrad)" />
-					<path
-						d={sparkChart.line}
-						fill="none"
-						stroke="#16a34a"
-						stroke-width="2"
-						vector-effect="non-scaling-stroke"
-					/>
-				</svg>
-
-				{#each sparkChart.coords as pt, idx}
-					<span
-						class="absolute w-2 h-2 rounded-full bg-green-600/70 -translate-x-1/2 -translate-y-1/2 pointer-events-none transition-transform"
-						class:scale-0={hoverIdx === idx}
-						style="left: clamp(6px, {pt.xPct}%, calc(100% - 6px)); top: {pt.yPct}%;"
-					></span>
-				{/each}
-
-				{#if hoveredPoint}
-					<div
-						class="absolute inset-y-0 w-px border-l border-dashed border-foreground/35 pointer-events-none"
-						style="left: clamp(6px, {hoveredPoint.xPct}%, calc(100% - 6px));"
-					></div>
-					<div
-						class="absolute w-3 h-3 rounded-full bg-green-600 ring-2 ring-card -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-						style="left: clamp(6px, {hoveredPoint.xPct}%, calc(100% - 6px)); top: {hoveredPoint.yPct}%;"
-					></div>
-					<div
-						class="absolute top-2 -translate-x-1/2 bg-card/95 border shadow-sm rounded-lg px-2.5 py-1 text-xs pointer-events-none whitespace-nowrap z-10"
-						style="left: clamp(96px, {hoveredPoint.xPct}%, calc(100% - 96px));"
-					>
-						<span class="opacity-65 mr-1.5">{hoveredPoint.label}</span>
-						<span class="font-semibold tabular-nums">₹{formatInr(hoveredPoint.balance, 2)}</span>
-					</div>
-				{/if}
+			<div class="mt-4 -mx-5 h-36">
+				<SparkAreaChart
+					data={monthlyPoints}
+					yKey="balance"
+					seriesLabel="Closing balance"
+					fractionDigits={2}
+					bind:hovered={hoveredPoint}
+					class="h-full w-full aspect-auto"
+				/>
 			</div>
 		</div>
 	</section>
@@ -380,27 +323,89 @@
 			{#if categoryBreakdown.length === 0}
 				<p class="text-sm opacity-60 py-6 text-center">No outgoing transactions for this period.</p>
 			{:else}
-				<div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-					<div class="flex flex-col gap-2.5">
-						<div class="text-[11px] font-semibold uppercase tracking-wider opacity-50">
-							By Category
-						</div>
-						{#each categoryBreakdown as item}
-							<div class="flex flex-col gap-1">
-								<div class="flex justify-between text-xs">
-									<span class="font-medium truncate">{item.tag}</span>
-									<span class="tabular-nums opacity-75">
-										₹{formatInr(item.total)} ({item.pct}%)
-									</span>
-								</div>
-								<div class="h-1.5 rounded-full bg-muted overflow-hidden">
-									<div class="h-full bg-primary rounded-full" style="width: {item.barPct}%"></div>
-								</div>
+				<div class="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
+					<div class="sm:col-span-7 flex items-center gap-4">
+						<div class="relative size-36 shrink-0">
+							<Chart.Container config={categoryChartConfig} class="size-full aspect-square">
+								<PieChart
+									bind:context={pieChartCtx}
+									data={categoryBreakdown}
+									key="tag"
+									label="tag"
+									value="total"
+									c="color"
+									innerRadius={0.68}
+									cornerRadius={categoryBreakdown.length > 1 ? 4 : 0}
+									padAngle={categoryBreakdown.length > 1 ? 0.03 : 0}
+									props={{
+										arc: { class: 'cursor-pointer transition-opacity duration-150' }
+									}}
+									onArcClick={(_e, { data: slice }) => {
+										if (slice?.tag) goto(categoryHref(slice.tag));
+									}}
+								>
+									{#snippet tooltip({ context })}
+										<Chart.Tooltip hideLabel>
+											{#snippet formatter({ value })}
+												{@const row = context.tooltip.data}
+												<div class="flex flex-1 items-center justify-between gap-4 leading-none">
+													<span class="flex items-center gap-1.5 text-muted-foreground">
+														<span
+															class="size-2 rounded-full shrink-0"
+															style="background: {row?.color ?? 'var(--primary)'}"
+														></span>
+														{row?.tag ?? 'Spent'}
+													</span>
+													<span class="font-mono font-medium text-foreground tabular-nums">
+														₹{formatInr(Number(value ?? 0))} ({row?.pct ?? 0}%)
+													</span>
+												</div>
+											{/snippet}
+										</Chart.Tooltip>
+									{/snippet}
+								</PieChart>
+							</Chart.Container>
+							<div
+								class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-3"
+							>
+								<span
+									class="text-[10px] font-medium uppercase tracking-wider opacity-55 truncate max-w-full"
+								>
+									{activeCategory?.tag ?? 'Total'}
+								</span>
+								<span class="text-sm font-bold tabular-nums leading-tight mt-0.5">
+									₹{formatInr(activeCategory ? activeCategory.total : outgoing)}
+								</span>
+								{#if activeCategory}
+									<span class="text-[10px] opacity-60 tabular-nums">{activeCategory.pct}%</span>
+								{/if}
 							</div>
-						{/each}
+						</div>
+
+						<div class="flex-1 min-w-0 flex flex-col gap-1">
+							{#each categoryBreakdown as item}
+								<a
+									href={categoryHref(item.tag)}
+									class="flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-xs transition-colors hover:bg-muted/60"
+									class:bg-muted={activeCategory?.tag === item.tag}
+									onmouseenter={() => (hoveredCategoryTag = item.tag)}
+									onmouseleave={() => (hoveredCategoryTag = null)}
+								>
+									<span class="flex items-center gap-2 min-w-0">
+										<span class="size-2 rounded-full shrink-0" style="background: {item.color}"
+										></span>
+										<span class="font-medium truncate">{item.tag}</span>
+									</span>
+									<span class="tabular-nums shrink-0 font-semibold">
+										₹{formatInr(item.total)}
+										<span class="opacity-50 font-normal ml-0.5">{item.pct}%</span>
+									</span>
+								</a>
+							{/each}
+						</div>
 					</div>
 
-					<div class="flex flex-col gap-2">
+					<div class="sm:col-span-5 sm:border-l sm:pl-5 flex flex-col gap-2">
 						<div class="text-[11px] font-semibold uppercase tracking-wider opacity-50">
 							Top Merchants
 						</div>
