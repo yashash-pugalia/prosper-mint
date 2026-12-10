@@ -1,7 +1,17 @@
-<script>
+<script lang="ts">
+	import { enhance } from '$app/forms';
 	import Icon from '@iconify/svelte';
+	import { toast } from 'svelte-sonner';
 
 	export let data;
+	export let form;
+
+	let email = '';
+	let otpSent = false;
+
+	$: if (form?.message) toast(form.message);
+	$: if (form?.email) email = form.email;
+	$: if (typeof form?.otpSent === 'boolean') otpSent = form.otpSent;
 </script>
 
 <div class="hero mt-32">
@@ -22,11 +32,56 @@
 						<button class="btn btn-primary w-full">Sign out</button>
 					</form>
 				{:else}
-					<a class="btn btn-primary" href="/login/github">
+					{#if !otpSent}
+						<form class="flex flex-col gap-2" action="?/sendOtp" method="post" use:enhance>
+							<label class="form-control">
+								<span class="label-text text-xs">Email</span>
+								<input
+									type="email"
+									name="email"
+									class="input input-bordered"
+									placeholder="you@example.com"
+									bind:value={email}
+									required
+								/>
+							</label>
+							<button class="btn btn-primary" type="submit">Send One-Time Code</button>
+						</form>
+					{:else}
+						<form class="flex flex-col gap-2" action="?/verifyOtp" method="post" use:enhance>
+							<input type="hidden" name="email" value={email} />
+							<div class="text-xs opacity-75">
+								Code sent to <strong>{email}</strong>
+								{#if form?.devCode}
+									<span class="badge badge-sm badge-info ml-1">Dev: {form.devCode}</span>
+								{/if}
+							</div>
+							<label class="form-control">
+								<span class="label-text text-xs">6-Digit Code</span>
+								<input
+									type="text"
+									name="code"
+									inputmode="numeric"
+									maxlength="6"
+									class="input input-bordered font-mono tracking-widest"
+									placeholder="123456"
+									required
+								/>
+							</label>
+							<button class="btn btn-primary" type="submit">Verify & Sign In</button>
+							<button type="button" class="btn btn-ghost btn-xs" on:click={() => (otpSent = false)}>
+								Use a different email
+							</button>
+						</form>
+					{/if}
+
+					<div class="divider text-xs my-1">OR</div>
+
+					<a class="btn btn-outline" href="/login/github">
 						<Icon icon="fa6-brands:github" />
 						Continue with GitHub
 					</a>
-					<a class="btn btn-primary" href="/login/google">
+					<a class="btn btn-outline" href="/login/google">
 						<Icon icon="fa6-brands:google" />
 						Continue with Google
 					</a>
