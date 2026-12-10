@@ -1,0 +1,45 @@
+<script lang="ts">
+	export let institution: string;
+	export let sizeClass = 'w-6 h-6';
+
+	const pngLogos = new Set(['HDFC BANK', 'ICICI BANK', 'STATE BANK OF INDIA']);
+
+	const colors: Record<string, string> = {
+		'AXIS BANK': 'bg-rose-700 text-white',
+		'KOTAK MAHINDRA BANK': 'bg-red-600 text-white',
+		'IDFC FIRST BANK': 'bg-red-800 text-white',
+		'YES BANK': 'bg-blue-700 text-white',
+		'INDUSIND BANK': 'bg-amber-800 text-white',
+		WALLET: 'bg-violet-600 text-white',
+		CASH: 'bg-emerald-700 text-white'
+	};
+
+	$: upper = (institution || '').toUpperCase().trim();
+	$: hasPng = pngLogos.has(upper);
+	$: initials =
+		upper
+			.replace(/\bBANK\b/g, '')
+			.trim()
+			.split(/\s+/)
+			.filter(Boolean)
+			.slice(0, 2)
+			.map((w) => w[0])
+			.join('') || 'BK';
+</script>
+
+{#if hasPng}
+	<img
+		class="{sizeClass} rounded object-contain shrink-0 bg-white"
+		src="/bank-logos/{upper}.png"
+		alt={institution}
+	/>
+{:else}
+	<span
+		class="{sizeClass} rounded shrink-0 grid place-items-center text-[10px] font-bold tracking-tight {colors[
+			upper
+		] ?? 'bg-neutral text-neutral-content'}"
+		title={institution}
+	>
+		{initials}
+	</span>
+{/if}
