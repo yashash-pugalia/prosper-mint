@@ -1,7 +1,12 @@
 body {
-	background-color: oklch(var(--b1));
-	background-image: radial-gradient(oklch(var(--bc) / 20%) 5%, transparent 0);
-	background-size: 48px 48px;
+	background-color: oklch(var(--b2) / 45%);
+	background-image: radial-gradient(oklch(var(--bc) / 14%) 1px, transparent 1px);
+	background-size: 32px 32px;
+	font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+.tabular-nums {
+	font-variant-numeric: tabular-nums;
 }
 
 .border,
@@ -9,5 +14,5 @@ body {
 .border-r,
 .border-b,
 .border-l {
-	@apply border-base-content/20;
+	@apply border-base-content/10;
 }
