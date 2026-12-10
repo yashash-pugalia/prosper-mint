@@ -2,6 +2,16 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import BankLogo from '#lib/components/BankLogo.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
+	import * as Table from '#lib/components/ui/table/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import Icon from '@iconify/svelte';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -20,6 +30,10 @@
 	let splitTag = $state('');
 	let splitNotes = $state('');
 
+	let addModalOpen = $state(false);
+	let importModalOpen = $state(false);
+	let groupsModalOpen = $state(false);
+
 	const params = queryParameters({
 		filterTransactionType: ssp.string('all'),
 		sortBy: ssp.string('desc'),
@@ -33,14 +47,11 @@
 
 	let addModalKind = $state<'expense' | 'income'>('expense');
 
-	const openAddModal = () =>
-		(document.getElementById('addTransactionModal') as HTMLDialogElement | null)?.showModal();
-	const closeAddModal = () =>
-		(document.getElementById('addTransactionModal') as HTMLDialogElement | null)?.close();
-	const openImportModal = () =>
-		(document.getElementById('importModal') as HTMLDialogElement | null)?.showModal();
-	const openGroupsModal = () =>
-		(document.getElementById('groupsModal') as HTMLDialogElement | null)?.showModal();
+	function toggleSelectedTxn(id: number) {
+		selectedTrIds = selectedTrIds.includes(id)
+			? selectedTrIds.filter((i) => i !== id)
+			: [...selectedTrIds, id];
+	}
 
 	const hasActiveFilters = $derived(
 		Boolean(search.trim()) ||
@@ -139,40 +150,46 @@
 
 <div class="flex flex-col gap-4 py-2">
 	<div class="flex flex-wrap gap-3 justify-between items-center">
-		<button
-			type="button"
-			class="btn btn-sm sm:btn-md btn-neutral rounded-xl shadow-sm"
-			onclick={openAddModal}
+		<Button
+			size="sm"
+			class="sm:h-10 sm:px-4 rounded-xl shadow-sm"
+			onclick={() => (addModalOpen = true)}
 		>
 			<Icon icon="material-symbols:add-rounded" class="text-lg" />
 			Add Transaction
-		</button>
+		</Button>
 
 		<div class="flex flex-wrap gap-2">
 			{#if data.untaggedCount > 0}
 				<form action="?/autoTag" method="post" use:enhance>
-					<button
-						class="btn btn-sm sm:btn-md bg-base-100 border rounded-xl shadow-sm"
+					<Button
+						variant="outline"
+						size="sm"
+						class="sm:h-10 sm:px-4 bg-card rounded-xl shadow-sm"
 						type="submit"
 					>
 						<Icon icon="material-symbols:auto-fix-high" class="text-base" />
 						Auto-tag ({data.untaggedCount})
-					</button>
+					</Button>
 				</form>
 			{/if}
-			<button
-				class="btn btn-sm sm:btn-md bg-base-100 border rounded-xl shadow-sm"
-				onclick={openGroupsModal}
+			<Button
+				variant="outline"
+				size="sm"
+				class="sm:h-10 sm:px-4 bg-card rounded-xl shadow-sm"
+				onclick={() => (groupsModalOpen = true)}
 			>
 				<Icon icon="material-symbols:workspaces-outline" class="text-base" />
 				Groups ({data.groups.length})
-			</button>
-			<button
-				class="btn btn-sm sm:btn-md bg-base-100 border rounded-xl shadow-sm"
-				onclick={openImportModal}
+			</Button>
+			<Button
+				variant="outline"
+				size="sm"
+				class="sm:h-10 sm:px-4 bg-card rounded-xl shadow-sm"
+				onclick={() => (importModalOpen = true)}
 			>
 				<Icon icon="material-symbols:upload" class="mr-1" /> Import CSV
-			</button>
+			</Button>
 		</div>
 	</div>
 
@@ -180,38 +197,39 @@
 	{#if data.recurring.length > 0 || data.groups.length > 0}
 		<div class="flex flex-wrap gap-2 items-center">
 			{#if data.recurring.length > 0}
-				<button
-					type="button"
+				<Button
+					variant="outline"
+					size="sm"
 					onclick={() => (showRecurring = !showRecurring)}
-					class="btn btn-xs sm:btn-sm bg-base-100 border rounded-xl shadow-sm"
+					class="bg-card rounded-xl shadow-sm"
 				>
 					<Icon icon="material-symbols:event-repeat-outline-rounded" />
 					{data.recurring.length} Recurring Expense(s)
 					<Icon
 						icon={showRecurring ? 'material-symbols:expand-less' : 'material-symbols:expand-more'}
 					/>
-				</button>
+				</Button>
 			{/if}
 
 			{#each data.groups as g}
-				<button
-					type="button"
-					onclick={() => (params.groupId = params.groupId === String(g.id) ? '' : String(g.id))}
-					class="btn btn-xs sm:btn-sm rounded-xl border"
-					class:btn-neutral={params.groupId === String(g.id)}
-					class:bg-base-100={params.groupId !== String(g.id)}
+				{@const activeGroup = params.groupId === String(g.id)}
+				<Button
+					variant={activeGroup ? 'default' : 'outline'}
+					size="sm"
+					onclick={() => (params.groupId = activeGroup ? '' : String(g.id))}
+					class="rounded-xl {activeGroup ? '' : 'bg-card'}"
 				>
 					<span>{g.kind === 'refund' ? '↩' : '◈'} {g.name}</span>
 					<span class="opacity-70 tabular-nums">
 						Net ₹{g.netSpend.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
 					</span>
-				</button>
+				</Button>
 			{/each}
 		</div>
 
 		{#if showRecurring && data.recurring.length > 0}
 			<div
-				class="bg-base-100 border rounded-2xl p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+				class="bg-card border rounded-2xl p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
 			>
 				{#each data.recurring as rec}
 					<div class="border rounded-xl p-3 flex items-center justify-between gap-2">
@@ -235,104 +253,115 @@
 
 	<div class="flex gap-4 w-full items-start">
 		<div
-			class="bg-base-100 flex flex-col w-full p-4 gap-3 border rounded-2xl shadow-sm overflow-x-auto"
+			class="bg-card flex flex-col w-full p-4 gap-3 border rounded-2xl shadow-sm overflow-x-auto"
 		>
 			<!-- Search + Fold-style filter toolbar -->
 			<div class="flex flex-col gap-2.5">
-				<input
-					class="input input-sm sm:input-md rounded-xl w-full"
+				<Input
+					class="rounded-xl w-full"
 					type="text"
 					placeholder="Search transactions by merchant, tag, bank, or notes..."
 					bind:value={search}
 				/>
 
 				<div class="flex flex-wrap gap-2 items-center">
-					<select class="select select-sm rounded-xl" bind:value={params.sortBy}>
-						<option value="desc">Newest first</option>
-						<option value="asc">Oldest first</option>
-						<option value="amount_desc">Amount: High to Low</option>
-						<option value="amount_asc">Amount: Low to High</option>
-					</select>
+					<NativeSelect.Root size="sm" class="rounded-xl" bind:value={params.sortBy}>
+						<NativeSelect.Option value="desc">Newest first</NativeSelect.Option>
+						<NativeSelect.Option value="asc">Oldest first</NativeSelect.Option>
+						<NativeSelect.Option value="amount_desc">Amount: High to Low</NativeSelect.Option>
+						<NativeSelect.Option value="amount_asc">Amount: Low to High</NativeSelect.Option>
+					</NativeSelect.Root>
 
-					<select class="select select-sm rounded-xl" bind:value={params.timeRange}>
-						<option value="all">All time</option>
-						<option value="this_month">This month</option>
-						<option value="last_month">Last month</option>
-						<option value="last_30">Last 30 days</option>
-					</select>
+					<NativeSelect.Root size="sm" class="rounded-xl" bind:value={params.timeRange}>
+						<NativeSelect.Option value="all">All time</NativeSelect.Option>
+						<NativeSelect.Option value="this_month">This month</NativeSelect.Option>
+						<NativeSelect.Option value="last_month">Last month</NativeSelect.Option>
+						<NativeSelect.Option value="last_30">Last 30 days</NativeSelect.Option>
+					</NativeSelect.Root>
 
-					<select class="select select-sm rounded-xl" bind:value={params.accountId}>
-						<option value="">All accounts</option>
+					<NativeSelect.Root size="sm" class="rounded-xl" bind:value={params.accountId}>
+						<NativeSelect.Option value="">All accounts</NativeSelect.Option>
 						{#each data.accounts as acc}
-							<option value={String(acc.id)}>
+							<NativeSelect.Option value={String(acc.id)}>
 								{acc.nickname || acc.institution} **{acc.accountNo.slice(-4)}
-							</option>
+							</NativeSelect.Option>
 						{/each}
-					</select>
+					</NativeSelect.Root>
 
-					<select class="select select-sm rounded-xl" bind:value={params.tag}>
-						<option value="">All tags</option>
+					<NativeSelect.Root size="sm" class="rounded-xl" bind:value={params.tag}>
+						<NativeSelect.Option value="">All tags</NativeSelect.Option>
 						{#each tags as tag}
-							<option value={tag}>{tag}</option>
+							<NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
 						{/each}
-					</select>
+					</NativeSelect.Root>
 
 					{#if data.groups.length > 0}
-						<select class="select select-sm rounded-xl" bind:value={params.groupId}>
-							<option value="">All groups</option>
+						<NativeSelect.Root size="sm" class="rounded-xl" bind:value={params.groupId}>
+							<NativeSelect.Option value="">All groups</NativeSelect.Option>
 							{#each data.groups as g}
-								<option value={String(g.id)}>{g.name}</option>
+								<NativeSelect.Option value={String(g.id)}>{g.name}</NativeSelect.Option>
 							{/each}
-						</select>
+						</NativeSelect.Root>
 					{/if}
 
-					<div class="join border rounded-xl bg-base-100">
+					<div class="inline-flex items-center border rounded-xl bg-card p-0.5">
 						{#each [{ icon: 'material-symbols:arrow-circle-down-outline-rounded', type: 'income', tooltip: 'Incoming' }, { icon: 'material-symbols:arrow-circle-up-outline-rounded', type: 'expense', tooltip: 'Outgoing' }] as tab}
-							<button
-								class="btn btn-sm join-item tooltip btn-ghost"
-								class:btn-active={params.filterTransactionType === tab.type}
-								data-tip={tab.tooltip}
-								onclick={() =>
-									(params.filterTransactionType =
-										params.filterTransactionType === tab.type ? 'all' : tab.type)}
-							>
-								<Icon icon={tab.icon} class="text-lg" />
-							</button>
+							{@const activeTab = params.filterTransactionType === tab.type}
+							<Tooltip.Root>
+								<Tooltip.Trigger>
+									{#snippet child({ props })}
+										<Button
+											{...props}
+											variant={activeTab ? 'secondary' : 'ghost'}
+											size="icon-sm"
+											class="rounded-lg"
+											aria-label={tab.tooltip}
+											aria-pressed={activeTab}
+											onclick={() => (params.filterTransactionType = activeTab ? 'all' : tab.type)}
+										>
+											<Icon icon={tab.icon} class="text-lg" />
+										</Button>
+									{/snippet}
+								</Tooltip.Trigger>
+								<Tooltip.Content>{tab.tooltip}</Tooltip.Content>
+							</Tooltip.Root>
 						{/each}
 					</div>
 
-					<button
-						class="btn btn-sm rounded-xl border"
-						class:btn-neutral={params.untagged === '1'}
-						class:btn-ghost={params.untagged !== '1'}
+					<Button
+						variant={params.untagged === '1' ? 'default' : 'outline'}
+						size="sm"
+						class="rounded-xl"
 						onclick={() => (params.untagged = params.untagged === '1' ? '' : '1')}
 					>
 						Untagged
-						<span class="badge badge-xs">{data.untaggedCount}</span>
-					</button>
+						<Badge variant="secondary" class="text-[10px] px-1.5 h-4">{data.untaggedCount}</Badge>
+					</Button>
 
-					<button
-						class="btn btn-sm rounded-xl border"
-						class:btn-neutral={params.noMerchant === '1'}
-						class:btn-ghost={params.noMerchant !== '1'}
+					<Button
+						variant={params.noMerchant === '1' ? 'default' : 'outline'}
+						size="sm"
+						class="rounded-xl"
 						onclick={() => (params.noMerchant = params.noMerchant === '1' ? '' : '1')}
 					>
 						No Merchant
-						<span class="badge badge-xs">{data.noMerchantCount}</span>
-					</button>
+						<Badge variant="secondary" class="text-[10px] px-1.5 h-4">{data.noMerchantCount}</Badge>
+					</Button>
 
 					<div class="ml-auto flex gap-2">
-						<button
-							class="btn btn-sm btn-ghost rounded-xl"
+						<Button
+							variant="ghost"
+							size="sm"
+							class="rounded-xl"
 							disabled={!hasActiveFilters}
 							onclick={resetFilters}
 						>
 							Reset filters
-						</button>
-						<button class="btn btn-sm btn-outline rounded-xl" onclick={exportCsv}>
+						</Button>
+						<Button variant="outline" size="sm" class="rounded-xl" onclick={exportCsv}>
 							<Icon icon="material-symbols:download" />
 							Export
-						</button>
+						</Button>
 					</div>
 				</div>
 			</div>
@@ -360,7 +389,7 @@
 										currency: 'INR'
 									})}
 								</span>
-								<span class="text-success">
+								<span class="text-emerald-600 dark:text-emerald-400">
 									+{groupIn.toLocaleString('en-IN', {
 										style: 'currency',
 										currency: 'INR',
@@ -370,29 +399,27 @@
 							</div>
 						</div>
 
-						<table class="table rounded">
-							<thead class="sr-only">
-								<tr>
-									<th>Select</th>
-									<th>Date</th>
-									<th>Amount</th>
-									<th>Merchant/Payee/Payer</th>
-									<th>Tag</th>
-									<th>Account</th>
-								</tr>
-							</thead>
-							<tbody>
+						<Table.Root>
+							<Table.Header class="sr-only">
+								<Table.Row>
+									<Table.Head>Select</Table.Head>
+									<Table.Head>Date</Table.Head>
+									<Table.Head>Amount</Table.Head>
+									<Table.Head>Merchant/Payee/Payer</Table.Head>
+									<Table.Head>Tag</Table.Head>
+									<Table.Head>Account</Table.Head>
+								</Table.Row>
+							</Table.Header>
+							<Table.Body>
 								{#each group.items as t (t.id)}
 									{@const acc = data.accounts.find((a) => a.id === t.accountId)}
 									{@const grp = t.groupId ? data.groups.find((g) => g.id === t.groupId) : null}
-									<tr
-										class="row-hover rounded cursor-pointer"
-										class:opacity-60={t.excludeFromCashflow}
+									<Table.Row
+										class="cursor-pointer {t.excludeFromCashflow
+											? 'opacity-60'
+											: ''} {showDetailsId === t.id ? 'bg-muted' : ''}"
 										onclick={() => {
-											if (selectedTrIds.length)
-												selectedTrIds = selectedTrIds.includes(t.id)
-													? selectedTrIds.filter((i) => i !== t.id)
-													: [...selectedTrIds, t.id];
+											if (selectedTrIds.length) toggleSelectedTxn(t.id);
 											else {
 												showDetailsId = showDetailsId === t.id ? 0 : t.id;
 												splitAmount = '';
@@ -400,18 +427,14 @@
 												splitNotes = '';
 											}
 										}}
-										class:bg-base-200={showDetailsId === t.id}
 									>
-										<td>
-											<input
-												type="checkbox"
-												class="checkbox checkbox-sm"
-												bind:group={selectedTrIds}
-												value={t.id}
-												onclick={(e) => e.stopPropagation()}
+										<Table.Cell class="w-10" onclick={(e) => e.stopPropagation()}>
+											<Checkbox
+												checked={selectedTrIds.includes(t.id)}
+												onCheckedChange={() => toggleSelectedTxn(t.id)}
 											/>
-										</td>
-										<td>
+										</Table.Cell>
+										<Table.Cell>
 											<p class="text-sm font-medium">
 												{t.createdAt.toLocaleString('default', {
 													month: 'short',
@@ -426,10 +449,11 @@
 													hour12: true
 												})}
 											</p>
-										</td>
-										<td
-											class="whitespace-nowrap text-base font-semibold tabular-nums"
-											class:text-success={t.amount > 0}
+										</Table.Cell>
+										<Table.Cell
+											class="whitespace-nowrap text-base font-semibold tabular-nums {t.amount > 0
+												? 'text-emerald-600 dark:text-emerald-400'
+												: ''}"
 										>
 											{t.amount > 0 ? '+' : '-'}
 											{t.amount.toLocaleString('en-IN', {
@@ -437,42 +461,44 @@
 												currency: 'INR',
 												signDisplay: 'never'
 											})}
-										</td>
-										<td class="max-w-64">
+										</Table.Cell>
+										<Table.Cell class="max-w-64">
 											<div class="font-medium text-sm truncate">
 												{t.merchant || t.notes || 'Transaction'}
 											</div>
 											{#if t.notes && t.notes !== t.merchant}
 												<div class="text-xs opacity-50 truncate">{t.notes}</div>
 											{/if}
-										</td>
-										<td>
+										</Table.Cell>
+										<Table.Cell>
 											<div class="flex flex-wrap gap-1 items-center">
 												{#if t.tag}
-													<div
-														class="badge badge-sm badge-ghost uppercase text-[10px] tracking-wider"
-													>
+													<Badge variant="secondary" class="uppercase text-[10px] tracking-wider">
 														{t.tag}
-													</div>
+													</Badge>
 												{/if}
 												{#if grp}
-													<div class="badge badge-sm badge-outline text-[10px]">
-														{grp.name}
-													</div>
+													<Badge variant="outline" class="text-[10px]">{grp.name}</Badge>
 												{/if}
 												{#if t.parentTransactionId || parentIds.has(t.id)}
-													<div class="badge badge-sm badge-info badge-outline text-[10px]">
+													<Badge
+														variant="outline"
+														class="text-[10px] border-sky-500/40 text-sky-600 dark:text-sky-400"
+													>
 														Split
-													</div>
+													</Badge>
 												{/if}
 												{#if t.excludeFromCashflow}
-													<div class="badge badge-sm badge-warning badge-outline text-[10px]">
+													<Badge
+														variant="outline"
+														class="text-[10px] border-amber-500/40 text-amber-600 dark:text-amber-400"
+													>
 														Transfer
-													</div>
+													</Badge>
 												{/if}
 											</div>
-										</td>
-										<td>
+										</Table.Cell>
+										<Table.Cell>
 											{#if acc}
 												<div class="flex items-center gap-1.5">
 													<BankLogo institution={acc.institution} />
@@ -481,11 +507,11 @@
 													</span>
 												</div>
 											{/if}
-										</td>
-									</tr>
+										</Table.Cell>
+									</Table.Row>
 								{/each}
-							</tbody>
-						</table>
+							</Table.Body>
+						</Table.Root>
 					</div>
 				{/each}
 			{/if}
@@ -494,12 +520,12 @@
 		<!-- Bulk Actions (persisted to Postgres) -->
 		{#if selectedTrIds.length}
 			<div
-				class="bg-base-100 flex flex-col gap-2 w-80 sm:w-96 p-4 border rounded-2xl shadow-sm sticky top-[76px] h-max shrink-0"
+				class="bg-card flex flex-col gap-2 w-80 sm:w-96 p-4 border rounded-2xl shadow-sm sticky top-[76px] h-max shrink-0"
 				in:fly={{ y: 32 }}
 			>
-				<span class="badge badge-neutral badge-lg mx-auto">{selectedTrIds.length} selected</span>
+				<Badge class="mx-auto px-3 py-1 text-xs">{selectedTrIds.length} selected</Badge>
 				<div class="flex gap-2 text-sm font-light mx-auto tabular-nums">
-					<span class="text-success">
+					<span class="text-emerald-600 dark:text-emerald-400">
 						+ {data.transactions
 							.filter((t) => selectedTrIds.includes(t.id) && t.amount > 0)
 							.reduce((a, b) => a + b.amount, 0)
@@ -524,40 +550,40 @@
 				<form action="?/bulkUpdate" method="post" use:enhance class="flex gap-1.5">
 					<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
 					<input type="hidden" name="actionType" value="tag" />
-					<select name="value" class="select select-sm rounded-xl grow" required>
-						<option value="" disabled selected>Set tag...</option>
+					<NativeSelect.Root name="value" size="sm" class="rounded-xl grow" required>
+						<NativeSelect.Option value="" disabled selected>Set tag...</NativeSelect.Option>
 						{#each tags as t}
-							<option value={t}>{t}</option>
+							<NativeSelect.Option value={t}>{t}</NativeSelect.Option>
 						{/each}
-					</select>
-					<button class="btn btn-sm btn-neutral rounded-xl" type="submit">Apply</button>
+					</NativeSelect.Root>
+					<Button size="sm" class="rounded-xl" type="submit">Apply</Button>
 				</form>
 
 				<form action="?/bulkUpdate" method="post" use:enhance class="flex gap-1.5">
 					<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
 					<input type="hidden" name="actionType" value="merchant" />
-					<input
+					<Input
 						type="text"
 						name="value"
 						list="merchant-options"
 						placeholder="Set merchant..."
-						class="input input-sm rounded-xl grow"
+						class="h-8 rounded-xl grow"
 						required
 					/>
-					<button class="btn btn-sm btn-neutral rounded-xl" type="submit">Apply</button>
+					<Button size="sm" class="rounded-xl" type="submit">Apply</Button>
 				</form>
 
 				{#if data.groups.length > 0}
 					<form action="?/bulkUpdate" method="post" use:enhance class="flex gap-1.5">
 						<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
 						<input type="hidden" name="actionType" value="group" />
-						<select name="value" class="select select-sm rounded-xl grow" required>
-							<option value="" disabled selected>Assign group...</option>
+						<NativeSelect.Root name="value" size="sm" class="rounded-xl grow" required>
+							<NativeSelect.Option value="" disabled selected>Assign group...</NativeSelect.Option>
 							{#each data.groups as g}
-								<option value={g.id}>{g.name}</option>
+								<NativeSelect.Option value={g.id}>{g.name}</NativeSelect.Option>
 							{/each}
-						</select>
-						<button class="btn btn-sm btn-neutral rounded-xl" type="submit">Apply</button>
+						</NativeSelect.Root>
+						<Button size="sm" class="rounded-xl" type="submit">Apply</Button>
 					</form>
 				{/if}
 
@@ -565,22 +591,30 @@
 					<form action="?/bulkUpdate" method="post" use:enhance>
 						<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
 						<input type="hidden" name="actionType" value="removeTag" />
-						<button class="btn btn-xs w-full rounded-lg" type="submit">Clear Tags</button>
+						<Button variant="secondary" size="xs" class="w-full rounded-lg" type="submit">
+							Clear Tags
+						</Button>
 					</form>
 					<form action="?/bulkUpdate" method="post" use:enhance>
 						<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
 						<input type="hidden" name="actionType" value="removeMerchant" />
-						<button class="btn btn-xs w-full rounded-lg" type="submit">Clear Merchant</button>
+						<Button variant="secondary" size="xs" class="w-full rounded-lg" type="submit">
+							Clear Merchant
+						</Button>
 					</form>
 					<form action="?/bulkUpdate" method="post" use:enhance>
 						<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
 						<input type="hidden" name="actionType" value="exclude" />
-						<button class="btn btn-xs w-full rounded-lg" type="submit">Exclude Cashflow</button>
+						<Button variant="secondary" size="xs" class="w-full rounded-lg" type="submit">
+							Exclude Cashflow
+						</Button>
 					</form>
 					<form action="?/bulkUpdate" method="post" use:enhance>
 						<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
 						<input type="hidden" name="actionType" value="include" />
-						<button class="btn btn-xs w-full rounded-lg" type="submit">Include Cashflow</button>
+						<Button variant="secondary" size="xs" class="w-full rounded-lg" type="submit">
+							Include Cashflow
+						</Button>
 					</form>
 				</div>
 
@@ -595,23 +629,23 @@
 					}}
 				>
 					<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
-					<button class="btn btn-sm btn-error btn-outline w-full rounded-xl mt-1" type="submit">
+					<Button variant="destructive" size="sm" class="w-full rounded-xl mt-1" type="submit">
 						Delete Selected
-					</button>
+					</Button>
 				</form>
 
-				<button class="btn btn-sm btn-ghost rounded-xl" onclick={() => (selectedTrIds = [])}>
+				<Button variant="ghost" size="sm" class="rounded-xl" onclick={() => (selectedTrIds = [])}>
 					Deselect All
-				</button>
+				</Button>
 			</div>
 		{:else}
 			{#each data.transactions.filter((t) => t.id === showDetailsId) as t}
 				{#key showDetailsId}
 					<div
-						class="bg-base-100 flex flex-col gap-3 w-80 sm:w-96 p-4 border rounded-2xl shadow-sm sticky top-[76px] h-max shrink-0"
+						class="bg-card flex flex-col gap-3 w-80 sm:w-96 p-4 border rounded-2xl shadow-sm sticky top-[76px] h-max shrink-0"
 						in:fly={{ y: 32 }}
 					>
-						<form class="flex flex-col gap-2" action="?/update" method="post" use:enhance>
+						<form class="flex flex-col gap-2.5" action="?/update" method="post" use:enhance>
 							<input type="hidden" name="id" value={t.id} />
 
 							<div class="flex items-center justify-between gap-2">
@@ -624,113 +658,132 @@
 									})}
 								</p>
 
-								<button
-									class="btn btn-sm btn-square"
+								<Button
+									variant="outline"
+									size="icon-sm"
 									type="button"
 									onclick={() => (showDetailsId = 0)}
 								>
 									<Icon icon="material-symbols:chevron-left-rounded" class="text-lg" />
-								</button>
+								</Button>
 							</div>
 
-							<label class="flex flex-col gap-1">
-								<span class="text-xs opacity-75">Tag</span>
-								<select class="select select-sm w-full rounded-xl" name="tag" value={t.tag ?? ''}>
-									<option value="">Untagged</option>
+							<div class="flex flex-col gap-1">
+								<Label for="txn-tag" class="text-xs opacity-75">Tag</Label>
+								<NativeSelect.Root
+									id="txn-tag"
+									size="sm"
+									class="w-full rounded-xl"
+									name="tag"
+									value={t.tag ?? ''}
+								>
+									<NativeSelect.Option value="">Untagged</NativeSelect.Option>
 									{#each tags as tag}
-										<option value={tag}>{tag}</option>
+										<NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
 									{/each}
-								</select>
-							</label>
+								</NativeSelect.Root>
+							</div>
 
-							<label class="flex flex-col gap-1">
-								<span class="text-xs opacity-75">Account</span>
-								<select
-									class="select select-sm w-full rounded-xl"
+							<div class="flex flex-col gap-1">
+								<Label for="txn-account" class="text-xs opacity-75">Account</Label>
+								<NativeSelect.Root
+									id="txn-account"
+									size="sm"
+									class="w-full rounded-xl"
 									name="accountId"
 									value={t.accountId}
 								>
 									{#each data.accounts as account}
-										<option value={account.id}>
+										<NativeSelect.Option value={account.id}>
 											{account.nickname || account.institution} **{account.accountNo.slice(-4)}
-										</option>
+										</NativeSelect.Option>
 									{/each}
-								</select>
-							</label>
+								</NativeSelect.Root>
+							</div>
 
 							{#if data.creditAccounts.length > 0}
-								<label class="flex flex-col gap-1">
-									<span class="text-xs opacity-75">Credit card bill paid (optional)</span>
-									<select
-										class="select select-sm w-full rounded-xl"
+								<div class="flex flex-col gap-1">
+									<Label for="txn-cc" class="text-xs opacity-75">
+										Credit card bill paid (optional)
+									</Label>
+									<NativeSelect.Root
+										id="txn-cc"
+										size="sm"
+										class="w-full rounded-xl"
 										name="linkedAccountId"
 										value={t.linkedAccountId ?? ''}
 									>
-										<option value="">None</option>
+										<NativeSelect.Option value="">None</NativeSelect.Option>
 										{#each data.creditAccounts as card}
-											<option value={card.id}>
+											<NativeSelect.Option value={card.id}>
 												{card.nickname || card.cardName || card.institution} **{card.accountNo.slice(
 													-4
 												)}
-											</option>
+											</NativeSelect.Option>
 										{/each}
-									</select>
-								</label>
+									</NativeSelect.Root>
+								</div>
 							{/if}
 
-							<label class="flex flex-col gap-1">
-								<span class="text-xs opacity-75">Merchant/Payee/Payer</span>
-								<input
+							<div class="flex flex-col gap-1">
+								<Label for="txn-merchant" class="text-xs opacity-75">Merchant/Payee/Payer</Label>
+								<Input
+									id="txn-merchant"
 									type="text"
 									list="merchant-options"
-									class="input input-sm w-full rounded-xl"
+									class="h-8 rounded-xl"
 									name="merchant"
 									value={t.merchant ?? ''}
 								/>
-							</label>
+							</div>
 
 							{#if data.groups.length > 0}
-								<label class="flex flex-col gap-1">
-									<span class="text-xs opacity-75">Group / Refund Group</span>
-									<select
-										class="select select-sm w-full rounded-xl"
+								<div class="flex flex-col gap-1">
+									<Label for="txn-group" class="text-xs opacity-75">Group / Refund Group</Label>
+									<NativeSelect.Root
+										id="txn-group"
+										size="sm"
+										class="w-full rounded-xl"
 										name="groupId"
 										value={t.groupId ?? ''}
 									>
-										<option value="">None</option>
+										<NativeSelect.Option value="">None</NativeSelect.Option>
 										{#each data.groups as g}
-											<option value={g.id}>{g.name} ({g.kind})</option>
+											<NativeSelect.Option value={g.id}>{g.name} ({g.kind})</NativeSelect.Option>
 										{/each}
-									</select>
-								</label>
+									</NativeSelect.Root>
+								</div>
 							{/if}
 
-							<label class="flex flex-col gap-1">
-								<span class="text-xs opacity-75">Notes</span>
-								<textarea
-									class="textarea textarea-sm rounded-xl w-full"
+							<div class="flex flex-col gap-1">
+								<Label for="txn-notes" class="text-xs opacity-75">Notes</Label>
+								<Textarea
+									id="txn-notes"
+									class="rounded-xl w-full min-h-14 text-xs"
 									placeholder="Notes"
 									name="notes"
-									value={t.notes ?? ''}></textarea>
-							</label>
+									value={t.notes ?? ''}
+								/>
+							</div>
 
 							<label class="flex items-center justify-between gap-2 py-1 cursor-pointer">
 								<span class="text-xs opacity-75">
 									Exclude from Cash Flow (Self-transfer / CC Bill)
 								</span>
-								<input
-									type="checkbox"
-									name="excludeFromCashflow"
-									class="checkbox checkbox-sm"
-									checked={t.excludeFromCashflow}
-								/>
+								<Checkbox name="excludeFromCashflow" checked={t.excludeFromCashflow} />
 							</label>
 
 							<div class="flex gap-2">
-								<button class="btn btn-sm btn-neutral rounded-xl grow" type="submit">Update</button>
-								<button class="btn btn-sm btn-square btn-error rounded-xl" formaction="?/delete">
+								<Button size="sm" class="rounded-xl grow" type="submit">Update</Button>
+								<Button
+									variant="destructive"
+									size="icon-sm"
+									class="rounded-xl"
+									type="submit"
+									formaction="?/delete"
+								>
 									<Icon icon="material-symbols:delete-outline-rounded" />
-								</button>
+								</Button>
 							</div>
 						</form>
 
@@ -743,44 +796,52 @@
 								{#if t.parentTransactionId || parentIds.has(t.id)}
 									<form action="?/mergeSplit" method="post" use:enhance>
 										<input type="hidden" name="id" value={t.id} />
-										<button class="btn btn-xs btn-ghost text-info" type="submit">
+										<Button
+											variant="ghost"
+											size="xs"
+											class="text-sky-600 dark:text-sky-400"
+											type="submit"
+										>
 											Merge Split
-										</button>
+										</Button>
 									</form>
 								{/if}
 							</div>
 							<form action="?/split" method="post" use:enhance class="flex flex-col gap-2">
 								<input type="hidden" name="id" value={t.id} />
 								<div class="flex gap-1.5">
-									<input
+									<Input
 										type="number"
 										step="0.01"
 										name="splitAmount"
 										bind:value={splitAmount}
 										placeholder="Split ₹"
-										class="input input-xs rounded-lg w-24"
+										class="h-7 text-xs rounded-lg w-24"
 										required
 									/>
-									<select
+									<NativeSelect.Root
 										name="splitTag"
 										bind:value={splitTag}
-										class="select select-xs rounded-lg grow"
+										size="sm"
+										class="rounded-lg grow"
 									>
-										<option value="">Same tag</option>
+										<NativeSelect.Option value="">Same tag</NativeSelect.Option>
 										{#each tags as tag}
-											<option value={tag}>{tag}</option>
+											<NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
 										{/each}
-									</select>
+									</NativeSelect.Root>
 								</div>
 								<div class="flex gap-1.5">
-									<input
+									<Input
 										type="text"
 										name="splitNotes"
 										bind:value={splitNotes}
 										placeholder="Split note (optional)"
-										class="input input-xs rounded-lg grow"
+										class="h-7 text-xs rounded-lg grow"
 									/>
-									<button class="btn btn-xs btn-outline rounded-lg" type="submit">Split</button>
+									<Button variant="outline" size="xs" class="rounded-lg" type="submit">
+										Split
+									</Button>
 								</div>
 							</form>
 						</div>
@@ -798,11 +859,11 @@
 </datalist>
 
 <!-- Add Manual Transaction Modal -->
-<dialog id="addTransactionModal" class="modal">
-	<div class="modal-box rounded-2xl max-w-md">
-		<form method="dialog">
-			<button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
-		</form>
+<Dialog.Root bind:open={addModalOpen}>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Add Manual Transaction</Dialog.Title>
+		</Dialog.Header>
 		<form
 			class="flex flex-col gap-3"
 			action="?/add"
@@ -815,138 +876,129 @@
 					if (result.type === 'success') {
 						formElement.reset();
 						addModalKind = 'expense';
-						closeAddModal();
+						addModalOpen = false;
 					}
 				};
 			}}
 		>
-			<h3 class="font-bold text-lg">Add Manual Transaction</h3>
-
 			<input type="hidden" name="kind" value={addModalKind} />
-			<div class="grid grid-cols-2 gap-2 bg-base-200 p-1 rounded-xl">
-				<button
+			<div class="grid grid-cols-2 gap-2 bg-muted p-1 rounded-xl">
+				<Button
 					type="button"
-					class="btn btn-sm rounded-lg border-0"
-					class:btn-neutral={addModalKind === 'expense'}
-					class:btn-ghost={addModalKind !== 'expense'}
+					variant={addModalKind === 'expense' ? 'default' : 'ghost'}
+					size="sm"
+					class="rounded-lg"
 					onclick={() => (addModalKind = 'expense')}
 				>
 					Expense (-)
-				</button>
-				<button
+				</Button>
+				<Button
 					type="button"
-					class="btn btn-sm rounded-lg border-0"
-					class:btn-neutral={addModalKind === 'income'}
-					class:btn-ghost={addModalKind !== 'income'}
+					variant={addModalKind === 'income' ? 'default' : 'ghost'}
+					size="sm"
+					class="rounded-lg"
 					onclick={() => (addModalKind = 'income')}
 				>
 					Income (+)
-				</button>
+				</Button>
 			</div>
 
 			<div class="grid grid-cols-2 gap-2">
-				<label class="flex flex-col gap-1">
-					<span class="text-xs font-medium opacity-75">Amount (₹)</span>
-					<input
+				<div class="flex flex-col gap-1">
+					<Label for="add-txn-amt" class="text-xs">Amount (₹)</Label>
+					<Input
+						id="add-txn-amt"
 						type="number"
 						step="0.01"
 						min="0.01"
 						name="amount"
 						placeholder="0.00"
-						class="input w-full rounded-xl"
 						required
 					/>
-				</label>
-				<label class="flex flex-col gap-1">
-					<span class="text-xs font-medium opacity-75">Date & Time</span>
-					<input
+				</div>
+				<div class="flex flex-col gap-1">
+					<Label for="add-txn-date" class="text-xs">Date & Time</Label>
+					<Input
+						id="add-txn-date"
 						type="datetime-local"
 						name="date"
 						value={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
 							.toISOString()
 							.slice(0, 16)}
-						class="input w-full rounded-xl text-xs"
+						class="text-xs"
 					/>
-				</label>
+				</div>
 			</div>
 
-			<label class="flex flex-col gap-1">
-				<span class="text-xs font-medium opacity-75">Account</span>
-				<select name="accountId" class="select w-full rounded-xl" required>
+			<div class="flex flex-col gap-1">
+				<Label for="add-txn-acc" class="text-xs">Account</Label>
+				<NativeSelect.Root id="add-txn-acc" name="accountId" class="w-full" required>
 					{#each data.accounts as acc}
-						<option value={acc.id}>
+						<NativeSelect.Option value={acc.id}>
 							{acc.nickname || acc.cardName || acc.institution}{acc.type === 'savings' ||
 							acc.type === 'credit'
 								? ` **${acc.accountNo.slice(-4)}`
 								: ''}
-						</option>
+						</NativeSelect.Option>
 					{/each}
-				</select>
-			</label>
+				</NativeSelect.Root>
+			</div>
 
 			<div class="grid grid-cols-2 gap-2">
-				<label class="flex flex-col gap-1">
-					<span class="text-xs font-medium opacity-75">Merchant / Payee</span>
-					<input
+				<div class="flex flex-col gap-1">
+					<Label for="add-txn-merchant" class="text-xs">Merchant / Payee</Label>
+					<Input
+						id="add-txn-merchant"
 						type="text"
 						name="merchant"
 						list="merchant-options"
 						placeholder="e.g. Swiggy"
-						class="input w-full rounded-xl"
 					/>
-				</label>
-				<label class="flex flex-col gap-1">
-					<span class="text-xs font-medium opacity-75">Tag</span>
-					<select name="tag" class="select w-full rounded-xl">
-						<option value="">Auto-detect</option>
+				</div>
+				<div class="flex flex-col gap-1">
+					<Label for="add-txn-tag" class="text-xs">Tag</Label>
+					<NativeSelect.Root id="add-txn-tag" name="tag" class="w-full">
+						<NativeSelect.Option value="">Auto-detect</NativeSelect.Option>
 						{#each tags as tag}
-							<option value={tag}>{tag}</option>
+							<NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
 						{/each}
-					</select>
-				</label>
+					</NativeSelect.Root>
+				</div>
 			</div>
 
-			<label class="flex flex-col gap-1">
-				<span class="text-xs font-medium opacity-75">Notes (optional)</span>
-				<textarea
-					name="notes"
-					rows="2"
-					placeholder="Add any details..."
-					class="textarea w-full rounded-xl"></textarea>
-			</label>
+			<div class="flex flex-col gap-1">
+				<Label for="add-txn-notes" class="text-xs">Notes (optional)</Label>
+				<Textarea id="add-txn-notes" name="notes" rows={2} placeholder="Add any details..." />
+			</div>
 
-			<button class="btn btn-neutral rounded-xl mt-1" type="submit">Save Transaction</button>
+			<Button class="mt-1" type="submit">Save Transaction</Button>
 		</form>
-	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button>close</button>
-	</form>
-</dialog>
+	</Dialog.Content>
+</Dialog.Root>
 
 <!-- Groups & Refund Groups Modal -->
-<dialog id="groupsModal" class="modal">
-	<div class="modal-box rounded-2xl max-w-md">
-		<form method="dialog">
-			<button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
-		</form>
-		<h3 class="font-bold text-lg mb-2">Transaction & Refund Groups</h3>
-		<p class="text-xs opacity-60 mb-3">
-			Group trip expenses or track purchases alongside their refunds to see net spend.
-		</p>
+<Dialog.Root bind:open={groupsModalOpen}>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Transaction & Refund Groups</Dialog.Title>
+			<Dialog.Description class="text-xs">
+				Group trip expenses or track purchases alongside their refunds to see net spend.
+			</Dialog.Description>
+		</Dialog.Header>
 
-		<form action="?/createGroup" method="post" use:enhance class="flex gap-2 mb-4">
-			<input
+		<form action="?/createGroup" method="post" use:enhance class="flex gap-2">
+			<Input
 				type="text"
 				name="name"
 				placeholder="e.g. Goa Trip or Amazon Return"
-				class="input input-sm rounded-xl grow"
+				class="h-8 rounded-xl grow"
 				required
 			/>
-			<select name="kind" class="select select-sm rounded-xl">
-				<option value="group">Group</option>
-				<option value="refund">Refund</option>
-			</select>
-			<button class="btn btn-sm btn-neutral rounded-xl" type="submit">Create</button>
+			<NativeSelect.Root name="kind" size="sm" class="rounded-xl">
+				<NativeSelect.Option value="group">Group</NativeSelect.Option>
+				<NativeSelect.Option value="refund">Refund</NativeSelect.Option>
+			</NativeSelect.Root>
+			<Button size="sm" class="rounded-xl" type="submit">Create</Button>
 		</form>
 
 		{#if data.groups.length === 0}
@@ -965,16 +1017,15 @@
 						</div>
 						<form action="?/deleteGroup" method="post" use:enhance>
 							<input type="hidden" name="id" value={g.id} />
-							<button class="btn btn-xs btn-ghost text-error" type="submit">Delete</button>
+							<Button variant="ghost" size="xs" class="text-destructive" type="submit">
+								Delete
+							</Button>
 						</form>
 					</div>
 				{/each}
 			</div>
 		{/if}
-	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button>close</button>
-	</form>
-</dialog>
+	</Dialog.Content>
+</Dialog.Root>
 
-<ImportModal accounts={data.accounts} />
+<ImportModal accounts={data.accounts} bind:open={importModalOpen} />

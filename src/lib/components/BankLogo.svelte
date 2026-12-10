@@ -38,7 +38,7 @@
 	<span
 		class="{sizeClass} rounded shrink-0 grid place-items-center text-[10px] font-bold tracking-tight {colors[
 			upper
-		] ?? 'bg-neutral text-neutral-content'}"
+		] ?? 'bg-primary text-primary-foreground'}"
 		title={institution}
 	>
 		{initials}

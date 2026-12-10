@@ -1,7 +1,17 @@
 <script lang="ts">
+	import * as Alert from '#lib/components/ui/alert/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
+	import * as Table from '#lib/components/ui/table/index.js';
 	import { untrack } from 'svelte';
 
-	let { accounts = [] }: { accounts?: { id: number; institution: string }[] } = $props();
+	let {
+		accounts = [],
+		open = $bindable(false)
+	}: { accounts?: { id: number; institution: string }[]; open?: boolean } = $props();
 
 	let transactions = $state<{ date: string; notes: string; amount: number; accountId: number }[]>(
 		[]
@@ -85,68 +95,79 @@
 	}
 </script>
 
-<dialog id="importModal" class="modal">
-	<div class="modal-box max-w-2xl">
-		<h2 class="font-bold text-lg mb-2">Bulk Import Bank Transactions</h2>
-		<div class="alert mb-4">
-			<strong>Note:</strong> Currently only HDFC Bank statement is supported (comma-delimited CSV).
-		</div>
+<Dialog.Root bind:open>
+	<Dialog.Content class="sm:max-w-2xl">
+		<Dialog.Header>
+			<Dialog.Title>Bulk Import Bank Transactions</Dialog.Title>
+		</Dialog.Header>
 
-		<input
-			type="file"
-			class="file-input w-full max-w-xs"
-			accept=".csv,.txt"
-			onchange={handleFileChange}
-		/>
-		{#if accounts.length > 0}
-			<label class="block mt-2">
-				Select Account:
-				<select class="select ml-2" bind:value={selectedAccountId} onchange={handleAccountChange}>
-					{#each accounts as account}
-						<option value={account.id}>{account.institution}</option>
-					{/each}
-				</select>
-			</label>
-		{/if}
-		{#if csvError}
-			<div class="text-red-500">{csvError}</div>
-		{/if}
-		{#if transactions.length > 0}
-			<div class="overflow-x-auto mt-4 max-h-64">
-				<table class="table table-zebra w-full text-xs">
-					<thead>
-						<tr>
-							<th>Date</th>
-							<th>Notes</th>
-							<th>Amount</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each transactions as t}
-							<tr>
-								<td>{t.date}</td>
-								<td>{t.notes}</td>
-								<td>{t.amount}</td>
-							</tr>
+		<div class="flex flex-col gap-3">
+			<Alert.Root>
+				<Alert.Description>
+					<strong>Note:</strong> Currently only HDFC Bank statement is supported (comma-delimited CSV).
+				</Alert.Description>
+			</Alert.Root>
+
+			<Input type="file" class="max-w-xs" accept=".csv,.txt" onchange={handleFileChange} />
+
+			{#if accounts.length > 0}
+				<div class="flex items-center gap-2">
+					<Label for="import-account" class="text-xs">Select Account:</Label>
+					<NativeSelect.Root
+						id="import-account"
+						bind:value={selectedAccountId}
+						onchange={handleAccountChange}
+					>
+						{#each accounts as account}
+							<NativeSelect.Option value={account.id}>
+								{account.institution}
+							</NativeSelect.Option>
 						{/each}
-					</tbody>
-				</table>
-			</div>
-			<button
-				class="btn btn-primary w-fit self-end mt-2"
-				onclick={importTransactions}
-				disabled={importStatus === 'loading'}
-			>
-				{importStatus === 'loading' ? 'Importing...' : `Import ${transactions.length} Transactions`}
-			</button>
-		{/if}
-		{#if importStatus === 'success'}
-			<div class="text-green-600 mt-2">{importMessage}</div>
-		{:else if importStatus === 'error'}
-			<div class="text-red-600 mt-2">{importMessage}</div>
-		{/if}
-		<form method="dialog" class="modal-backdrop">
-			<button>close</button>
-		</form>
-	</div>
-</dialog>
+					</NativeSelect.Root>
+				</div>
+			{/if}
+
+			{#if csvError}
+				<div class="text-sm text-destructive">{csvError}</div>
+			{/if}
+
+			{#if transactions.length > 0}
+				<div class="overflow-x-auto max-h-64 rounded-md border">
+					<Table.Root class="text-xs">
+						<Table.Header>
+							<Table.Row>
+								<Table.Head>Date</Table.Head>
+								<Table.Head>Notes</Table.Head>
+								<Table.Head>Amount</Table.Head>
+							</Table.Row>
+						</Table.Header>
+						<Table.Body>
+							{#each transactions as t, i}
+								<Table.Row class={i % 2 === 1 ? 'bg-muted/40' : ''}>
+									<Table.Cell>{t.date}</Table.Cell>
+									<Table.Cell>{t.notes}</Table.Cell>
+									<Table.Cell class="tabular-nums">{t.amount}</Table.Cell>
+								</Table.Row>
+							{/each}
+						</Table.Body>
+					</Table.Root>
+				</div>
+				<Button
+					class="w-fit self-end"
+					onclick={importTransactions}
+					disabled={importStatus === 'loading'}
+				>
+					{importStatus === 'loading'
+						? 'Importing...'
+						: `Import ${transactions.length} Transactions`}
+				</Button>
+			{/if}
+
+			{#if importStatus === 'success'}
+				<div class="text-sm text-emerald-600 dark:text-emerald-400">{importMessage}</div>
+			{:else if importStatus === 'error'}
+				<div class="text-sm text-destructive">{importMessage}</div>
+			{/if}
+		</div>
+	</Dialog.Content>
+</Dialog.Root>

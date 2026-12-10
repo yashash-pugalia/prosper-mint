@@ -1,5 +1,7 @@
 <script lang="ts">
 	import BankLogo from '#lib/components/BankLogo.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { buildMonthlyCashSeries } from '#lib/monthlyCash.ts';
 	import Icon from '@iconify/svelte';
 	import { untrack } from 'svelte';
@@ -166,7 +168,7 @@
 		</div>
 		<a
 			href="/portfolio"
-			class="bg-base-100 border rounded-2xl px-4 py-2 shadow-sm flex items-center gap-3 hover:bg-base-200/60 transition-colors"
+			class="bg-card border rounded-2xl px-4 py-2 shadow-sm flex items-center gap-3 hover:bg-muted/60 transition-colors"
 		>
 			<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Net Worth</span>
 			<span class="text-base font-bold tabular-nums">
@@ -177,7 +179,7 @@
 
 	<!-- Hero Card: Accounts + Cumulative Cash -->
 	<section
-		class="bg-base-100 rounded-2xl border shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12"
+		class="bg-card rounded-2xl border shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12"
 	>
 		<div class="md:col-span-4 p-5 border-b md:border-b-0 md:border-r flex flex-col gap-3">
 			<div class="flex items-center justify-between">
@@ -193,7 +195,9 @@
 			{#if cashAccounts.length === 0}
 				<div class="text-xs opacity-60 py-2">
 					No bank or wallet accounts yet.
-					<a href="/accounts" class="link link-primary">Connect Gmail or upload a statement</a>.
+					<a href="/accounts" class="text-primary underline underline-offset-4 hover:opacity-80">
+						Connect Gmail or upload a statement
+					</a>.
 				</div>
 			{:else}
 				<div class="flex flex-col gap-2">
@@ -203,13 +207,13 @@
 							type="button"
 							onclick={() => toggleInclude(account.id)}
 							class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-colors"
-							class:bg-base-200={included}
+							class:bg-muted={included}
 							class:opacity-50={!included}
 						>
 							<span
 								class="w-4 h-4 rounded-full grid place-items-center text-[10px]"
-								class:bg-neutral={included}
-								class:text-neutral-content={included}
+								class:bg-primary={included}
+								class:text-primary-foreground={included}
 								class:border={!included}
 							>
 								{#if included}✓{/if}
@@ -300,15 +304,15 @@
 
 				{#if hoveredPoint}
 					<div
-						class="absolute inset-y-0 w-px border-l border-dashed border-base-content/35 pointer-events-none"
+						class="absolute inset-y-0 w-px border-l border-dashed border-foreground/35 pointer-events-none"
 						style="left: clamp(6px, {hoveredPoint.xPct}%, calc(100% - 6px));"
 					></div>
 					<div
-						class="absolute w-3 h-3 rounded-full bg-green-600 ring-2 ring-base-100 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+						class="absolute w-3 h-3 rounded-full bg-green-600 ring-2 ring-card -translate-x-1/2 -translate-y-1/2 pointer-events-none"
 						style="left: clamp(6px, {hoveredPoint.xPct}%, calc(100% - 6px)); top: {hoveredPoint.yPct}%;"
 					></div>
 					<div
-						class="absolute top-2 -translate-x-1/2 bg-base-100/95 border shadow-sm rounded-lg px-2.5 py-1 text-xs pointer-events-none whitespace-nowrap z-10"
+						class="absolute top-2 -translate-x-1/2 bg-card/95 border shadow-sm rounded-lg px-2.5 py-1 text-xs pointer-events-none whitespace-nowrap z-10"
 						style="left: clamp(96px, {hoveredPoint.xPct}%, calc(100% - 96px));"
 					>
 						<span class="opacity-65 mr-1.5">{hoveredPoint.label}</span>
@@ -322,7 +326,7 @@
 	<!-- Cash Flow + Spending Summary -->
 	<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 		<section
-			class="lg:col-span-5 bg-base-100 rounded-2xl border shadow-sm p-5 flex flex-col justify-between gap-4"
+			class="lg:col-span-5 bg-card rounded-2xl border shadow-sm p-5 flex flex-col justify-between gap-4"
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span
@@ -331,16 +335,16 @@
 					<Icon icon="material-symbols:swap-vert-rounded" class="text-base" />
 					Cash Flow
 				</span>
-				<select bind:value={summaryRange} class="select select-xs rounded-lg">
-					<option value="this_month">This Month</option>
-					<option value="last_month">Last Month</option>
-					<option value="all">All Time</option>
-				</select>
+				<NativeSelect.Root bind:value={summaryRange} size="sm" class="rounded-lg">
+					<NativeSelect.Option value="this_month">This Month</NativeSelect.Option>
+					<NativeSelect.Option value="last_month">Last Month</NativeSelect.Option>
+					<NativeSelect.Option value="all">All Time</NativeSelect.Option>
+				</NativeSelect.Root>
 			</div>
 
 			<div class="flex flex-col divide-y">
 				<div class="py-3 flex items-center justify-between">
-					<span class="text-2xl font-bold tabular-nums text-success">
+					<span class="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
 						<span class="text-sm font-medium mr-1">+</span>₹{formatInr(incoming)}
 					</span>
 					<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Incoming</span>
@@ -360,7 +364,7 @@
 			</div>
 		</section>
 
-		<section class="lg:col-span-7 bg-base-100 rounded-2xl border shadow-sm p-5 flex flex-col gap-4">
+		<section class="lg:col-span-7 bg-card rounded-2xl border shadow-sm p-5 flex flex-col gap-4">
 			<div class="flex items-center justify-between">
 				<span
 					class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
@@ -389,8 +393,8 @@
 										₹{formatInr(item.total)} ({item.pct}%)
 									</span>
 								</div>
-								<div class="h-1.5 rounded-full bg-base-200 overflow-hidden">
-									<div class="h-full bg-neutral rounded-full" style="width: {item.barPct}%"></div>
+								<div class="h-1.5 rounded-full bg-muted overflow-hidden">
+									<div class="h-full bg-primary rounded-full" style="width: {item.barPct}%"></div>
 								</div>
 							</div>
 						{/each}
@@ -416,7 +420,7 @@
 
 	<!-- Recent Transactions + Upcoming Dues / Recurring -->
 	<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-		<section class="lg:col-span-7 bg-base-100 rounded-2xl border shadow-sm p-5 flex flex-col gap-3">
+		<section class="lg:col-span-7 bg-card rounded-2xl border shadow-sm p-5 flex flex-col gap-3">
 			<div class="flex items-center justify-between">
 				<span
 					class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
@@ -454,13 +458,14 @@
 								</div>
 							</div>
 							{#if transaction.tag}
-								<span class="badge badge-sm badge-ghost uppercase text-[10px] tracking-wider">
+								<Badge variant="secondary" class="uppercase text-[10px] tracking-wider">
 									{transaction.tag}
-								</span>
+								</Badge>
 							{/if}
 							<span
-								class="text-sm font-semibold tabular-nums whitespace-nowrap"
-								class:text-success={transaction.amount > 0}
+								class="text-sm font-semibold tabular-nums whitespace-nowrap {transaction.amount > 0
+									? 'text-emerald-600 dark:text-emerald-400'
+									: ''}"
 							>
 								{transaction.amount > 0 ? '+' : '-'}₹{formatInr(transaction.amount, 2)}
 							</span>
@@ -470,7 +475,7 @@
 			{/if}
 		</section>
 
-		<section class="lg:col-span-5 bg-base-100 rounded-2xl border shadow-sm p-5 flex flex-col gap-3">
+		<section class="lg:col-span-5 bg-card rounded-2xl border shadow-sm p-5 flex flex-col gap-3">
 			<div class="flex items-center justify-between">
 				<span
 					class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"

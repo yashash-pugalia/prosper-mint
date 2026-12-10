@@ -2,16 +2,24 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import BankLogo from '#lib/components/BankLogo.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
+	import { Switch } from '#lib/components/ui/switch/index.js';
+	import * as Table from '#lib/components/ui/table/index.js';
 	import Icon from '@iconify/svelte';
 	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
 	let { data, form } = $props();
 
-	let uploadPdfModal: HTMLDialogElement;
-	let discoverModal: HTMLDialogElement;
-	let walletModal: HTMLDialogElement;
-	let editAccountModal: HTMLDialogElement;
+	let uploadPdfModalOpen = $state(false);
+	let discoverModalOpen = $state(false);
+	let walletModalOpen = $state(false);
+	let editAccountModalOpen = $state(false);
 	let autoDiscoverForm: HTMLFormElement;
 
 	let dob = $state(untrack(() => data.user?.dob ?? ''));
@@ -161,8 +169,8 @@
 			discovery = form.discovery;
 			lastConfirmedKey = '';
 			discovering = false;
-			uploadPdfModal?.close();
-			discoverModal?.showModal();
+			uploadPdfModalOpen = false;
+			discoverModalOpen = true;
 		}
 	});
 	$effect(() => {
@@ -182,21 +190,17 @@
 	});
 
 	function openEditAccount(account: AccountRow) {
-		editingAccount = account;
-		editAccountModal?.showModal();
+		editingAccount = { ...account };
+		editAccountModalOpen = true;
 	}
 
 	onMount(() => {
-		uploadPdfModal = document.getElementById('uploadPdfModal') as HTMLDialogElement;
-		discoverModal = document.getElementById('discoverModal') as HTMLDialogElement;
-		walletModal = document.getElementById('walletModal') as HTMLDialogElement;
-		editAccountModal = document.getElementById('editAccountModal') as HTMLDialogElement;
 		if (page.url.searchParams.get('gmail') === 'connected') {
 			toast.success('Gmail connected');
 		}
 		if (page.url.searchParams.get('discover') === '1' && data.gmailConnections.length > 0) {
 			discovering = true;
-			discoverModal?.showModal();
+			discoverModalOpen = true;
 			autoDiscoverForm?.requestSubmit();
 		}
 	});
@@ -211,24 +215,28 @@
 			</p>
 		</div>
 		<div class="flex flex-wrap gap-2">
-			<a href="/api/gmail/connect" class="btn btn-sm sm:btn-md btn-neutral rounded-xl">
+			<Button href="/api/gmail/connect" size="sm" class="sm:h-10 sm:px-4 rounded-xl">
 				<Icon icon="mdi:gmail" class="text-lg" />
 				Connect to Gmail
-			</a>
-			<button
-				class="btn btn-sm sm:btn-md bg-base-100 border rounded-xl shadow-sm"
-				onclick={() => uploadPdfModal.showModal()}
+			</Button>
+			<Button
+				variant="outline"
+				size="sm"
+				class="sm:h-10 sm:px-4 bg-card rounded-xl shadow-sm"
+				onclick={() => (uploadPdfModalOpen = true)}
 			>
 				<Icon icon="material-symbols:upload-file-outline" class="text-lg" />
 				Upload Statement PDF
-			</button>
-			<button
-				class="btn btn-sm sm:btn-md bg-base-100 border rounded-xl shadow-sm"
-				onclick={() => walletModal.showModal()}
+			</Button>
+			<Button
+				variant="outline"
+				size="sm"
+				class="sm:h-10 sm:px-4 bg-card rounded-xl shadow-sm"
+				onclick={() => (walletModalOpen = true)}
 			>
 				<Icon icon="material-symbols:account-balance-wallet-outline" class="text-lg" />
 				Add Wallet / Cash
-			</button>
+			</Button>
 		</div>
 	</div>
 
@@ -236,18 +244,19 @@
 		<div class="flex flex-col gap-2">
 			{#each data.gmailConnections as conn}
 				<div
-					class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-base-100 px-4 py-2.5 shadow-sm"
+					class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card px-4 py-2.5 shadow-sm"
 				>
 					<div class="flex flex-wrap items-center gap-2.5">
 						<Icon icon="mdi:gmail" class="text-lg opacity-80" />
 						<span class="font-medium text-sm">{conn.email}</span>
-						<span
-							class="badge badge-xs py-2"
-							class:badge-success={conn.status === 'active'}
-							class:badge-error={conn.status !== 'active'}
+						<Badge
+							variant={conn.status === 'active' ? 'secondary' : 'destructive'}
+							class={conn.status === 'active'
+								? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+								: ''}
 						>
 							{conn.status}
-						</span>
+						</Badge>
 						{#if conn.lastSyncedAt}
 							<span class="text-[11px] opacity-60">
 								Synced {formatDate(conn.lastSyncedAt)}
@@ -267,18 +276,20 @@
 							}}
 						>
 							<input type="hidden" name="connectionId" value={conn.id} />
-							<button
-								class="btn btn-xs sm:btn-sm bg-base-200 border-0 rounded-xl"
+							<Button
+								variant="secondary"
+								size="xs"
+								class="sm:h-8 sm:px-2.5 rounded-xl"
 								type="submit"
 								disabled={syncingAlertsId === conn.id}
 							>
 								{#if syncingAlertsId === conn.id}
-									<span class="loading loading-spinner loading-xs"></span>
+									<Icon icon="mdi:loading" class="animate-spin" />
 								{:else}
 									<Icon icon="material-symbols:sync-rounded" />
 								{/if}
 								Sync Alerts
-							</button>
+							</Button>
 						</form>
 						<form
 							action="?/syncStatements"
@@ -292,25 +303,27 @@
 							}}
 						>
 							<input type="hidden" name="connectionId" value={conn.id} />
-							<button
-								class="btn btn-xs sm:btn-sm bg-base-200 border-0 rounded-xl"
+							<Button
+								variant="secondary"
+								size="xs"
+								class="sm:h-8 sm:px-2.5 rounded-xl"
 								type="submit"
 								disabled={syncingStatementsId === conn.id}
 							>
 								{#if syncingStatementsId === conn.id}
-									<span class="loading loading-spinner loading-xs"></span>
+									<Icon icon="mdi:loading" class="animate-spin" />
 								{:else}
 									<Icon icon="material-symbols:cloud-upload-outline" />
 								{/if}
 								Sync Statements
-							</button>
+							</Button>
 						</form>
 						<form
 							action="?/discoverAccounts"
 							method="post"
 							use:enhance={() => {
 								discovering = true;
-								discoverModal?.showModal();
+								discoverModalOpen = true;
 								return async ({ update }) => {
 									await update();
 									discovering = false;
@@ -321,16 +334,21 @@
 							<input type="hidden" name="dob" value={dob} />
 							<input type="hidden" name="phone" value={phone} />
 							<input type="hidden" name="customerId" value={customerId} />
-							<button class="btn btn-xs sm:btn-sm btn-neutral rounded-xl" type="submit">
+							<Button size="xs" class="sm:h-8 sm:px-2.5 rounded-xl" type="submit">
 								<Icon icon="material-symbols:auto-awesome" />
 								Discover Accounts
-							</button>
+							</Button>
 						</form>
 						<form action="?/disconnectGmail" method="post" use:enhance>
 							<input type="hidden" name="connectionId" value={conn.id} />
-							<button class="btn btn-xs sm:btn-sm btn-ghost text-error rounded-xl" type="submit">
+							<Button
+								variant="ghost"
+								size="xs"
+								class="sm:h-8 sm:px-2.5 text-destructive rounded-xl"
+								type="submit"
+							>
 								Disconnect
-							</button>
+							</Button>
 						</form>
 					</div>
 				</div>
@@ -340,7 +358,7 @@
 
 	<!-- Unified Single-Select Account Strip (Bank Accounts, Credit Cards, Wallets, Cash) -->
 	{#if allSelectableAccounts.length === 0}
-		<div class="bg-base-100 rounded-2xl border p-6 text-sm opacity-60 shadow-sm">
+		<div class="bg-card rounded-2xl border p-6 text-sm opacity-60 shadow-sm">
 			No accounts added yet. Connect Gmail, upload a statement PDF, or add a wallet/cash account.
 		</div>
 	{:else}
@@ -352,17 +370,17 @@
 				<span class="text-xs opacity-50">Select an account to view details & transactions</span>
 			</div>
 
-			<div class="flex gap-2 overflow-x-auto bg-base-100/80 border rounded-2xl p-2 shadow-sm">
+			<div class="flex gap-2 overflow-x-auto bg-card/80 border rounded-2xl p-2 shadow-sm">
 				{#each allSelectableAccounts as acc (acc.id)}
 					{@const isSelected = activeAccount?.id === acc.id}
 					<button
 						type="button"
 						onclick={() => selectAccount(acc.id)}
 						class="flex flex-col justify-between min-w-52 max-w-60 p-3 rounded-xl border text-left transition-all shrink-0"
-						class:bg-neutral={isSelected}
-						class:text-neutral-content={isSelected}
-						class:bg-base-100={!isSelected}
-						class:hover:bg-base-200={!isSelected}
+						class:bg-primary={isSelected}
+						class:text-primary-foreground={isSelected}
+						class:bg-card={!isSelected}
+						class:hover:bg-muted={!isSelected}
 						class:opacity-60={acc.isClosed && !isSelected}
 					>
 						<div class="flex items-center justify-between gap-2 w-full">
@@ -401,7 +419,7 @@
 			<!-- Selected Account Details -->
 			{#if activeAccount.type === 'savings'}
 				<div
-					class="bg-base-100 rounded-2xl border shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12"
+					class="bg-card rounded-2xl border shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12"
 					class:opacity-60={activeAccount.isClosed}
 				>
 					<div
@@ -419,29 +437,37 @@
 									{/if}
 								</div>
 								{#if activeAccount.isClosed}
-									<span class="badge badge-xs badge-ghost">Closed</span>
+									<Badge variant="secondary" class="text-[10px]">Closed</Badge>
 								{/if}
 								{#if !activeAccount.includeInNetWorth}
-									<span class="badge badge-xs badge-warning badge-outline">Excluded</span>
+									<Badge
+										variant="outline"
+										class="text-[10px] border-amber-500/40 text-amber-600 dark:text-amber-400"
+									>
+										Excluded
+									</Badge>
 								{/if}
 								<div class="ml-auto flex items-center gap-1">
-									<button
+									<Button
 										type="button"
-										class="btn btn-ghost btn-square btn-xs"
+										variant="ghost"
+										size="icon-xs"
 										title="Edit Account"
 										onclick={() => activeAccount && openEditAccount(activeAccount)}
 									>
 										<Icon icon="material-symbols:edit-outline-rounded" class="text-base" />
-									</button>
+									</Button>
 									<form action="?/delete" method="post" use:enhance>
 										<input type="hidden" value={activeAccount.id} name="id" />
-										<button
-											class="btn btn-ghost btn-square btn-xs text-error"
+										<Button
+											variant="ghost"
+											size="icon-xs"
+											class="text-destructive"
 											type="submit"
 											title="Remove this Account"
 										>
 											<Icon icon="material-symbols:delete-outline-rounded" class="text-base" />
-										</button>
+										</Button>
 									</form>
 								</div>
 							</div>
@@ -465,8 +491,10 @@
 						{#each [{ name: 'Account Number', value: activeAccount.accountNo }, { name: 'IFSC Code', value: activeAccount.ifsc }, { name: 'Swift BIC', value: activeAccount.swift }, { name: "Holder's Name", value: data.user?.name ?? '' }] as { name, value }}
 							<div class="flex gap-2 justify-between items-center text-sm">
 								<span class="uppercase text-xs font-medium tracking-wider opacity-60">{name}</span>
-								<button
-									class="btn btn-ghost btn-xs font-semibold tabular-nums"
+								<Button
+									variant="ghost"
+									size="xs"
+									class="font-semibold tabular-nums"
 									onclick={() => {
 										if (value !== null) {
 											navigator.clipboard.writeText(value.toString());
@@ -476,12 +504,14 @@
 								>
 									{value || '—'}
 									<Icon icon="material-symbols:content-copy-outline-rounded" class="opacity-60" />
-								</button>
+								</Button>
 							</div>
 						{/each}
 
-						<button
-							class="btn btn-sm bg-base-200 border-0 rounded-xl mt-2"
+						<Button
+							variant="secondary"
+							size="sm"
+							class="rounded-xl mt-2"
 							onclick={() => {
 								if (!activeAccount) return;
 								navigator.clipboard.writeText(
@@ -491,12 +521,12 @@
 							}}
 						>
 							Copy all details
-						</button>
+						</Button>
 					</div>
 				</div>
 
 				{#if activeSavingsStatements.length > 0}
-					<div class="bg-base-100 rounded-2xl border shadow-sm overflow-hidden">
+					<div class="bg-card rounded-2xl border shadow-sm overflow-hidden">
 						<div class="flex items-center justify-between px-5 py-3 border-b">
 							<span class="font-semibold text-sm">Monthly Statements</span>
 							<span class="text-xs opacity-60">{activeSavingsStatements.length} statement(s)</span>
@@ -528,20 +558,22 @@
 											</span>
 										{/if}
 										{#if stmt.storageKey || (stmt.gmailMessageId && stmt.gmailConnectionId)}
-											<button
+											<Button
 												type="button"
-												class="btn btn-xs btn-ghost rounded-lg"
+												variant="ghost"
+												size="xs"
+												class="rounded-lg"
 												disabled={openingPdfId === stmt.id}
 												onclick={() => openStatementPdf(stmt.id)}
 												title={stmt.storageKey ? 'Open saved PDF (R2)' : 'Fetch PDF from Gmail'}
 											>
 												{#if openingPdfId === stmt.id}
-													<span class="loading loading-spinner loading-xs"></span>
+													<Icon icon="mdi:loading" class="animate-spin" />
 												{:else}
 													<Icon icon="material-symbols:picture-as-pdf-outline" class="text-base" />
 												{/if}
 												PDF
-											</button>
+											</Button>
 										{/if}
 									</div>
 								</div>
@@ -557,7 +589,7 @@
 				{@const utilPct = activeAccount.creditLimit
 					? Math.round((used / activeAccount.creditLimit) * 100)
 					: 0}
-				<div class="bg-base-100 rounded-2xl border shadow-sm overflow-hidden">
+				<div class="bg-card rounded-2xl border shadow-sm overflow-hidden">
 					<div class="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x">
 						<div class="p-5">
 							<div class="text-xs font-medium opacity-60">Limit</div>
@@ -609,28 +641,31 @@
 							<div class="flex items-center justify-between gap-2 mt-3">
 								<a
 									href="/transactions?accountId={activeAccount.id}"
-									class="text-xs font-semibold link link-hover opacity-75 whitespace-nowrap"
+									class="text-xs font-semibold hover:underline opacity-75 whitespace-nowrap"
 								>
 									Transactions →
 								</a>
 								<div class="flex items-center gap-1">
-									<button
+									<Button
 										type="button"
-										class="btn btn-ghost btn-xs"
+										variant="ghost"
+										size="icon-xs"
 										title="Edit Card"
 										onclick={() => activeAccount && openEditAccount(activeAccount)}
 									>
 										<Icon icon="material-symbols:edit-outline-rounded" class="text-base" />
-									</button>
+									</Button>
 									<form action="?/delete" method="post" use:enhance>
 										<input type="hidden" value={activeAccount.id} name="id" />
-										<button
-											class="btn btn-ghost btn-xs text-error"
+										<Button
+											variant="ghost"
+											size="icon-xs"
+											class="text-destructive"
 											type="submit"
 											title="Remove this Card"
 										>
 											<Icon icon="material-symbols:delete-outline-rounded" class="text-base" />
-										</button>
+										</Button>
 									</form>
 								</div>
 							</div>
@@ -639,7 +674,7 @@
 				</div>
 
 				{#if activeCardCycles.length > 0}
-					<div class="bg-base-100 rounded-2xl border shadow-sm overflow-hidden">
+					<div class="bg-card rounded-2xl border shadow-sm overflow-hidden">
 						<div class="flex items-center justify-between px-5 py-3 border-b">
 							<span class="font-semibold text-sm">Statement Cycles</span>
 							<span class="text-xs opacity-60">{activeCardCycles.length} cycle(s)</span>
@@ -667,30 +702,34 @@
 										<form action="?/toggleCyclePaid" method="post" use:enhance>
 											<input type="hidden" name="cycleId" value={cycle.id} />
 											<input type="hidden" name="paid" value={cycle.paid ? 'false' : 'true'} />
-											<button
+											<Button
 												type="submit"
-												class="badge badge-sm py-2.5 cursor-pointer"
-												class:badge-success={cycle.paid}
-												class:badge-outline={!cycle.paid}
+												variant={cycle.paid ? 'secondary' : 'outline'}
+												size="xs"
+												class="rounded-full px-2.5 {cycle.paid
+													? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+													: ''}"
 											>
 												{cycle.paid ? 'Paid ✓' : 'Mark Paid'}
-											</button>
+											</Button>
 										</form>
 										{#if cycle.storageKey || (cycle.gmailMessageId && cycle.gmailConnectionId)}
-											<button
+											<Button
 												type="button"
-												class="btn btn-xs btn-ghost rounded-lg"
+												variant="ghost"
+												size="xs"
+												class="rounded-lg"
 												disabled={openingPdfId === cycle.id}
 												onclick={() => openStatementPdf(cycle.id)}
 												title={cycle.storageKey ? 'Open saved PDF (R2)' : 'Fetch PDF from Gmail'}
 											>
 												{#if openingPdfId === cycle.id}
-													<span class="loading loading-spinner loading-xs"></span>
+													<Icon icon="mdi:loading" class="animate-spin" />
 												{:else}
 													<Icon icon="material-symbols:picture-as-pdf-outline" class="text-base" />
 												{/if}
 												PDF
-											</button>
+											</Button>
 										{/if}
 									</div>
 								</div>
@@ -701,7 +740,7 @@
 			{:else}
 				<!-- Wallet or Cash on Hand detail card -->
 				<div
-					class="bg-base-100 rounded-2xl border p-5 shadow-sm flex flex-wrap items-center justify-between gap-4"
+					class="bg-card rounded-2xl border p-5 shadow-sm flex flex-wrap items-center justify-between gap-4"
 				>
 					<div class="flex items-center gap-3.5 min-w-0">
 						<BankLogo institution={activeAccount.institution} sizeClass="w-10 h-10" />
@@ -710,9 +749,16 @@
 								<span class="font-bold text-base truncate">
 									{activeAccount.nickname || activeAccount.institution}
 								</span>
-								<span class="badge badge-xs badge-ghost uppercase">{activeAccount.type}</span>
+								<Badge variant="secondary" class="text-[10px] uppercase">
+									{activeAccount.type}
+								</Badge>
 								{#if !activeAccount.includeInNetWorth}
-									<span class="badge badge-xs badge-warning badge-outline">Excluded</span>
+									<Badge
+										variant="outline"
+										class="text-[10px] border-amber-500/40 text-amber-600 dark:text-amber-400"
+									>
+										Excluded
+									</Badge>
 								{/if}
 							</div>
 							<div class="text-xs opacity-60 mt-0.5">
@@ -725,23 +771,26 @@
 							₹{activeAccount.balance.toLocaleString('en-IN')}
 						</div>
 						<div class="flex items-center gap-1">
-							<button
+							<Button
 								type="button"
-								class="btn btn-ghost btn-sm btn-square"
+								variant="ghost"
+								size="icon-sm"
 								title="Edit"
 								onclick={() => activeAccount && openEditAccount(activeAccount)}
 							>
 								<Icon icon="material-symbols:edit-outline-rounded" class="text-lg" />
-							</button>
+							</Button>
 							<form action="?/delete" method="post" use:enhance>
 								<input type="hidden" value={activeAccount.id} name="id" />
-								<button
-									class="btn btn-ghost btn-sm btn-square text-error"
+								<Button
+									variant="ghost"
+									size="icon-sm"
+									class="text-destructive"
 									type="submit"
 									title="Delete"
 								>
 									<Icon icon="material-symbols:delete-outline-rounded" class="text-lg" />
-								</button>
+								</Button>
 							</form>
 						</div>
 					</div>
@@ -749,7 +798,7 @@
 			{/if}
 
 			<!-- Recent Transactions for the selected account (max 5 per page, truncated) -->
-			<div class="bg-base-100 rounded-2xl border shadow-sm overflow-hidden">
+			<div class="bg-card rounded-2xl border shadow-sm overflow-hidden">
 				<div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b">
 					<div class="flex items-center gap-2">
 						<span class="font-semibold text-sm">Recent Transactions</span>
@@ -760,7 +809,11 @@
 					<div class="flex items-center gap-3 text-xs tabular-nums">
 						<span class="opacity-70">{activeAccountTxns.length} transaction(s)</span>
 						{#if activeAccountTxns.length > 0}
-							<span class="font-semibold" class:text-success={activeAccountNet > 0}>
+							<span
+								class="font-semibold {activeAccountNet > 0
+									? 'text-emerald-600 dark:text-emerald-400'
+									: ''}"
+							>
 								{activeAccountNet > 0 ? '+' : '-'}₹{Math.abs(activeAccountNet).toLocaleString(
 									'en-IN',
 									{
@@ -771,7 +824,7 @@
 						{/if}
 						<a
 							href="/transactions?accountId={activeAccount.id}"
-							class="font-semibold link link-hover opacity-75"
+							class="font-semibold hover:underline opacity-75"
 						>
 							View all →
 						</a>
@@ -781,66 +834,66 @@
 				{#if activeAccountTxns.length === 0}
 					<p class="p-5 text-sm opacity-60">No transactions recorded for this account yet.</p>
 				{:else}
-					<div class="overflow-x-auto">
-						<table class="table table-fixed w-full">
-							<thead class="sr-only">
-								<tr>
-									<th class="w-28">Date</th>
-									<th class="w-28">Amount</th>
-									<th>Merchant / Notes</th>
-									<th class="w-28">Tag</th>
-								</tr>
-							</thead>
-							<tbody>
-								{#each paginatedTxns as t (t.id)}
-									<tr class="row-hover">
-										<td class="w-28">
-											<div class="text-xs font-medium truncate">
-												{t.createdAt.toLocaleString('en-IN', {
-													month: 'short',
-													day: 'numeric',
-													year: 'numeric'
-												})}
-											</div>
-											<div class="text-[11px] opacity-60 truncate">
-												{t.createdAt.toLocaleString('en-IN', {
-													hour: 'numeric',
-													minute: '2-digit',
-													hour12: true
-												})}
-											</div>
-										</td>
-										<td
-											class="w-28 font-semibold text-sm tabular-nums whitespace-nowrap"
-											class:text-success={t.amount > 0}
-										>
-											{t.amount > 0 ? '+' : '-'}₹{Math.abs(t.amount).toLocaleString('en-IN', {
-												minimumFractionDigits: 2,
-												maximumFractionDigits: 2
+					<Table.Root class="table-fixed">
+						<Table.Header class="sr-only">
+							<Table.Row>
+								<Table.Head class="w-28">Date</Table.Head>
+								<Table.Head class="w-28">Amount</Table.Head>
+								<Table.Head>Merchant / Notes</Table.Head>
+								<Table.Head class="w-28">Tag</Table.Head>
+							</Table.Row>
+						</Table.Header>
+						<Table.Body>
+							{#each paginatedTxns as t (t.id)}
+								<Table.Row>
+									<Table.Cell class="w-28">
+										<div class="text-xs font-medium truncate">
+											{t.createdAt.toLocaleString('en-IN', {
+												month: 'short',
+												day: 'numeric',
+												year: 'numeric'
 											})}
-										</td>
-										<td class="max-w-0">
-											<div class="text-sm font-medium truncate">
-												{t.merchant || t.notes || 'Transaction'}
-											</div>
-											{#if t.notes && t.notes !== t.merchant}
-												<div class="text-xs opacity-50 truncate">{t.notes}</div>
-											{/if}
-										</td>
-										<td class="w-28 text-right">
-											{#if t.tag}
-												<span
-													class="badge badge-sm badge-ghost uppercase text-[10px] tracking-wider max-w-full truncate"
-												>
-													{t.tag}
-												</span>
-											{/if}
-										</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
+										</div>
+										<div class="text-[11px] opacity-60 truncate">
+											{t.createdAt.toLocaleString('en-IN', {
+												hour: 'numeric',
+												minute: '2-digit',
+												hour12: true
+											})}
+										</div>
+									</Table.Cell>
+									<Table.Cell
+										class="w-28 font-semibold text-sm tabular-nums whitespace-nowrap {t.amount > 0
+											? 'text-emerald-600 dark:text-emerald-400'
+											: ''}"
+									>
+										{t.amount > 0 ? '+' : '-'}₹{Math.abs(t.amount).toLocaleString('en-IN', {
+											minimumFractionDigits: 2,
+											maximumFractionDigits: 2
+										})}
+									</Table.Cell>
+									<Table.Cell class="max-w-0">
+										<div class="text-sm font-medium truncate">
+											{t.merchant || t.notes || 'Transaction'}
+										</div>
+										{#if t.notes && t.notes !== t.merchant}
+											<div class="text-xs opacity-50 truncate">{t.notes}</div>
+										{/if}
+									</Table.Cell>
+									<Table.Cell class="w-28 text-right">
+										{#if t.tag}
+											<Badge
+												variant="secondary"
+												class="uppercase text-[10px] tracking-wider max-w-full truncate"
+											>
+												{t.tag}
+											</Badge>
+										{/if}
+									</Table.Cell>
+								</Table.Row>
+							{/each}
+						</Table.Body>
+					</Table.Root>
 
 					{#if totalTxnPages > 1}
 						<div class="flex items-center justify-between px-5 py-2.5 border-t text-xs">
@@ -851,25 +904,29 @@
 								)} of {activeAccountTxns.length}
 							</span>
 							<div class="flex items-center gap-1.5">
-								<button
+								<Button
 									type="button"
-									class="btn btn-xs btn-ghost rounded-lg"
+									variant="ghost"
+									size="xs"
+									class="rounded-lg"
 									disabled={txnPage === 0}
 									onclick={() => (txnPage = Math.max(0, txnPage - 1))}
 								>
 									← Prev
-								</button>
+								</Button>
 
 								<span class="px-1.5 font-medium tabular-nums">{txnPage + 1} / {totalTxnPages}</span>
 
-								<button
+								<Button
 									type="button"
-									class="btn btn-xs btn-ghost rounded-lg"
+									variant="ghost"
+									size="xs"
+									class="rounded-lg"
 									disabled={txnPage >= totalTxnPages - 1}
 									onclick={() => (txnPage = Math.min(totalTxnPages - 1, txnPage + 1))}
 								>
 									Next →
-								</button>
+								</Button>
 							</div>
 						</div>
 					{/if}
@@ -880,11 +937,11 @@
 </div>
 
 <!-- Add Wallet / Cash Modal -->
-<dialog id="walletModal" class="modal">
-	<div class="modal-box rounded-2xl max-w-sm">
-		<form method="dialog">
-			<button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
-		</form>
+<Dialog.Root bind:open={walletModalOpen}>
+	<Dialog.Content class="sm:max-w-sm">
+		<Dialog.Header>
+			<Dialog.Title>Add Wallet or Cash</Dialog.Title>
+		</Dialog.Header>
 		<form
 			class="flex flex-col gap-3"
 			action="?/addWalletOrCash"
@@ -892,54 +949,45 @@
 			use:enhance={() => {
 				return async ({ update }) => {
 					await update();
-					walletModal.close();
+					walletModalOpen = false;
 				};
 			}}
 		>
-			<h3 class="font-bold text-lg">Add Wallet or Cash</h3>
-			<label class="flex flex-col gap-1">
-				<span class="text-xs font-medium opacity-75">Type</span>
-				<select name="type" class="select w-full rounded-xl">
-					<option value="wallet">Prepaid Wallet (Amazon Pay, PayTM, etc.)</option>
-					<option value="cash">Cash on Hand</option>
-				</select>
-			</label>
-			<label class="flex flex-col gap-1">
-				<span class="text-xs font-medium opacity-75">Name</span>
-				<input
+			<div class="flex flex-col gap-1">
+				<Label for="wallet-type" class="text-xs">Type</Label>
+				<NativeSelect.Root id="wallet-type" name="type" class="w-full">
+					<NativeSelect.Option value="wallet">
+						Prepaid Wallet (Amazon Pay, PayTM, etc.)
+					</NativeSelect.Option>
+					<NativeSelect.Option value="cash">Cash on Hand</NativeSelect.Option>
+				</NativeSelect.Root>
+			</div>
+			<div class="flex flex-col gap-1">
+				<Label for="wallet-name" class="text-xs">Name</Label>
+				<Input
+					id="wallet-name"
 					type="text"
 					name="nickname"
-					class="input w-full rounded-xl"
 					placeholder="e.g. Amazon Pay or Wallet Cash"
 					required
 				/>
-			</label>
-			<label class="flex flex-col gap-1">
-				<span class="text-xs font-medium opacity-75">Current Balance (₹)</span>
-				<input
-					type="number"
-					step="0.01"
-					name="balance"
-					class="input w-full rounded-xl"
-					value="0"
-					required
-				/>
-			</label>
-			<button class="btn btn-neutral rounded-xl mt-1" type="submit">Save</button>
+			</div>
+			<div class="flex flex-col gap-1">
+				<Label for="wallet-balance" class="text-xs">Current Balance (₹)</Label>
+				<Input id="wallet-balance" type="number" step="0.01" name="balance" value="0" required />
+			</div>
+			<Button class="mt-1" type="submit">Save</Button>
 		</form>
-	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button>close</button>
-	</form>
-</dialog>
+	</Dialog.Content>
+</Dialog.Root>
 
 <!-- Edit Account Metadata Modal -->
-<dialog id="editAccountModal" class="modal">
-	<div class="modal-box rounded-2xl max-w-sm">
-		<form method="dialog">
-			<button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
-		</form>
+<Dialog.Root bind:open={editAccountModalOpen}>
+	<Dialog.Content class="sm:max-w-sm">
 		{#if editingAccount}
+			<Dialog.Header>
+				<Dialog.Title>Edit {editingAccount.institution}</Dialog.Title>
+			</Dialog.Header>
 			<form
 				class="flex flex-col gap-3"
 				action="?/updateAccountMeta"
@@ -947,76 +995,69 @@
 				use:enhance={() => {
 					return async ({ update }) => {
 						await update();
-						editAccountModal.close();
+						editAccountModalOpen = false;
 					};
 				}}
 			>
-				<h3 class="font-bold text-lg">Edit {editingAccount.institution}</h3>
 				<input type="hidden" name="id" value={editingAccount.id} />
 
-				<label class="flex flex-col gap-1">
-					<span class="text-xs font-medium opacity-75">Nickname</span>
-					<input
+				<div class="flex flex-col gap-1">
+					<Label for="edit-nickname" class="text-xs">Nickname</Label>
+					<Input
+						id="edit-nickname"
 						type="text"
 						name="nickname"
-						class="input w-full rounded-xl"
 						value={editingAccount.nickname ?? ''}
 						placeholder={editingAccount.cardName || editingAccount.institution}
 					/>
-				</label>
+				</div>
 
-				<label class="flex flex-col gap-1">
-					<span class="text-xs font-medium opacity-75">
+				<div class="flex flex-col gap-1">
+					<Label for="edit-balance" class="text-xs">
 						{editingAccount.type === 'credit' ? 'Amount Due (₹)' : 'Balance (₹)'}
-					</span>
-					<input
+					</Label>
+					<Input
+						id="edit-balance"
 						type="number"
 						step="0.01"
 						name="balance"
-						class="input w-full rounded-xl"
 						value={editingAccount.balance}
 					/>
-				</label>
+				</div>
 
 				{#if editingAccount.type === 'credit'}
-					<label class="flex flex-col gap-1">
-						<span class="text-xs font-medium opacity-75">Card Name</span>
-						<input
+					<div class="flex flex-col gap-1">
+						<Label for="edit-card-name" class="text-xs">Card Name</Label>
+						<Input
+							id="edit-card-name"
 							type="text"
 							name="cardName"
-							class="input w-full rounded-xl"
 							value={editingAccount.cardName ?? ''}
 							placeholder="e.g. Millennia, Swiggy, Tata Neu Plus"
 						/>
-					</label>
+					</div>
 
-					<label class="flex flex-col gap-1">
-						<span class="text-xs font-medium opacity-75">Add-on of Primary Card (optional)</span>
-						<select
+					<div class="flex flex-col gap-1">
+						<Label for="edit-parent-card" class="text-xs">Add-on of Primary Card (optional)</Label>
+						<NativeSelect.Root
+							id="edit-parent-card"
 							name="parentAccountId"
-							class="select w-full rounded-xl"
+							class="w-full"
 							value={editingAccount.parentAccountId ?? ''}
 						>
-							<option value="">None (Primary Card)</option>
+							<NativeSelect.Option value="">None (Primary Card)</NativeSelect.Option>
 							{#each creditCards.filter((c) => c.id !== editingAccount?.id) as card}
-								<option value={card.id}>
+								<NativeSelect.Option value={card.id}>
 									{card.nickname || card.cardName || card.institution} **{card.accountNo.slice(-4)}
-								</option>
+								</NativeSelect.Option>
 							{/each}
-						</select>
-					</label>
+						</NativeSelect.Root>
+					</div>
 				{/if}
 
 				<label class="flex items-center justify-between py-1 cursor-pointer">
 					<span class="text-sm">Include in Net Worth & Cash</span>
-					<input
-						type="checkbox"
-						class="toggle toggle-sm"
-						checked={editingAccount.includeInNetWorth}
-						onchange={(e) => {
-							if (editingAccount) editingAccount.includeInNetWorth = e.currentTarget.checked;
-						}}
-					/>
+					<Switch size="sm" bind:checked={editingAccount.includeInNetWorth} />
 					<input
 						type="hidden"
 						name="includeInNetWorth"
@@ -1026,41 +1067,33 @@
 
 				<label class="flex items-center justify-between py-1 cursor-pointer">
 					<span class="text-sm">Mark Account Closed</span>
-					<input
-						type="checkbox"
-						class="toggle toggle-sm"
-						checked={editingAccount.isClosed}
-						onchange={(e) => {
-							if (editingAccount) editingAccount.isClosed = e.currentTarget.checked;
-						}}
-					/>
+					<Switch size="sm" bind:checked={editingAccount.isClosed} />
 					<input type="hidden" name="isClosed" value={String(editingAccount.isClosed)} />
 				</label>
 
 				<div class="flex justify-between gap-2 mt-2">
-					<button
+					<Button
 						type="submit"
 						formaction="?/delete"
-						class="btn btn-ghost btn-sm text-error rounded-xl"
+						variant="ghost"
+						size="sm"
+						class="text-destructive rounded-xl"
 					>
 						Delete
-					</button>
-					<button class="btn btn-neutral btn-sm rounded-xl" type="submit">Save Changes</button>
+					</Button>
+					<Button size="sm" class="rounded-xl" type="submit">Save Changes</Button>
 				</div>
 			</form>
 		{/if}
-	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button>close</button>
-	</form>
-</dialog>
+	</Dialog.Content>
+</Dialog.Root>
 
-<dialog id="uploadPdfModal" class="modal">
-	<div class="modal-box rounded-2xl">
-		<form method="dialog">
-			<button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
-		</form>
-
+<!-- Upload Statement PDF Modal -->
+<Dialog.Root bind:open={uploadPdfModalOpen}>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Upload Statement PDF</Dialog.Title>
+		</Dialog.Header>
 		<form
 			class="flex flex-col gap-3"
 			action="?/uploadPdf"
@@ -1068,66 +1101,55 @@
 			enctype="multipart/form-data"
 			use:enhance
 		>
-			<h3 class="font-bold text-lg">Upload Statement PDF</h3>
+			<div class="flex flex-col gap-1">
+				<Label for="upload-pdf-file" class="text-xs">Statement PDF</Label>
+				<Input id="upload-pdf-file" type="file" name="pdf" accept="application/pdf,.pdf" required />
+			</div>
 
-			<label class="flex flex-col gap-1">
-				<span class="text-xs font-medium opacity-75">Statement PDF</span>
-				<input
-					type="file"
-					name="pdf"
-					accept="application/pdf,.pdf"
-					class="file-input w-full rounded-xl"
-					required
-				/>
-			</label>
+			<div class="flex flex-col gap-1">
+				<Label for="upload-dob" class="text-xs">Date of Birth (for statement password)</Label>
+				<Input id="upload-dob" type="date" name="dob" bind:value={dob} />
+			</div>
 
-			<label class="flex flex-col gap-1">
-				<span class="text-xs font-medium opacity-75">Date of Birth (for statement password)</span>
-				<input type="date" name="dob" class="input w-full rounded-xl" bind:value={dob} />
-			</label>
-
-			<label class="flex flex-col gap-1">
-				<span class="text-xs font-medium opacity-75">
+			<div class="flex flex-col gap-1">
+				<Label for="upload-phone" class="text-xs">
 					Mobile / Last 5 Digits (for SBI savings PDFs)
-				</span>
-				<input
+				</Label>
+				<Input
+					id="upload-phone"
 					type="tel"
 					name="phone"
-					class="input w-full rounded-xl"
 					bind:value={phone}
 					placeholder="e.g. 9876512345 or 12345"
 				/>
-			</label>
+			</div>
 
-			<label class="flex flex-col gap-1">
-				<span class="text-xs font-medium opacity-75">Customer ID (for HDFC savings PDFs)</span>
-				<input
+			<div class="flex flex-col gap-1">
+				<Label for="upload-cid" class="text-xs">Customer ID (for HDFC savings PDFs)</Label>
+				<Input
+					id="upload-cid"
 					type="text"
 					name="customerId"
-					class="input w-full rounded-xl"
 					bind:value={customerId}
 					placeholder="e.g. 12345678"
 				/>
-			</label>
+			</div>
 
-			<label class="flex flex-col gap-1">
-				<span class="text-xs font-medium opacity-75">Custom PDF Password (optional)</span>
-				<input
+			<div class="flex flex-col gap-1">
+				<Label for="upload-pw" class="text-xs">Custom PDF Password (optional)</Label>
+				<Input
+					id="upload-pw"
 					type="password"
 					name="customPassword"
-					class="input w-full rounded-xl"
 					bind:value={customPassword}
 					placeholder="Leave blank to auto-generate"
 				/>
-			</label>
+			</div>
 
-			<button class="btn btn-neutral rounded-xl mt-1" type="submit">Parse Statement</button>
+			<Button class="mt-1" type="submit">Parse Statement</Button>
 		</form>
-	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button>close</button>
-	</form>
-</dialog>
+	</Dialog.Content>
+</Dialog.Root>
 
 <form
 	class="hidden"
@@ -1147,29 +1169,28 @@
 	<input type="hidden" name="customerId" value={customerId} />
 </form>
 
-<dialog id="discoverModal" class="modal">
-	<div class="modal-box max-w-2xl rounded-2xl">
-		<form method="dialog">
-			<button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
-		</form>
-
-		<h3 class="font-bold text-lg mb-1">
-			Discover Accounts {discovery?.connectionEmail ? `(${discovery.connectionEmail})` : ''}
-		</h3>
+<!-- Discover Accounts Modal -->
+<Dialog.Root bind:open={discoverModalOpen}>
+	<Dialog.Content class="sm:max-w-2xl">
+		<Dialog.Header>
+			<Dialog.Title>
+				Discover Accounts {discovery?.connectionEmail ? `(${discovery.connectionEmail})` : ''}
+			</Dialog.Title>
+		</Dialog.Header>
 
 		{#if discovering}
 			<div class="py-8 flex items-center gap-3">
-				<span class="loading loading-spinner loading-md"></span>
+				<Icon icon="mdi:loading" class="text-xl animate-spin" />
 				<span>Scanning Gmail for bank & credit card statements...</span>
 			</div>
 		{:else if discovery}
-			<p class="text-xs opacity-70 mb-3">
+			<p class="text-xs opacity-70">
 				Found {discovery.emailCount} statement PDF email(s) matching <code>{discovery.query}</code>.
 			</p>
 
 			{#if discovery.needsDobOrPassword || discovery.lockedSubjects.length > 0}
 				<form
-					class="bg-base-200 p-3 rounded-xl mb-4 flex flex-wrap gap-3 items-end"
+					class="bg-muted p-3 rounded-xl flex flex-wrap gap-3 items-end"
 					action="?/discoverAccounts"
 					method="post"
 					use:enhance={() => {
@@ -1181,52 +1202,57 @@
 					}}
 				>
 					{#if discovery.lockedSubjects.length > 0}
-						<div class="w-full text-xs text-warning-content bg-warning/20 px-2.5 py-1.5 rounded-lg">
+						<div
+							class="w-full text-xs text-amber-800 dark:text-amber-200 bg-amber-500/15 px-2.5 py-1.5 rounded-lg"
+						>
 							<strong>Password needed for:</strong>
 							{discovery.lockedSubjects.join(', ')}
 						</div>
 					{/if}
 					<input type="hidden" name="connectionId" value={discovery.connectionId} />
-					<label class="flex flex-col gap-1">
-						<span class="text-xs opacity-75">Date of Birth (for statement passwords)</span>
-						<input type="date" name="dob" class="input input-sm rounded-lg" bind:value={dob} />
-					</label>
-					<label class="flex flex-col gap-1">
-						<span class="text-xs opacity-75">Mobile / Last 5 (SBI)</span>
-						<input
+					<div class="flex flex-col gap-1">
+						<Label for="disc-dob" class="text-xs">Date of Birth (for statement passwords)</Label>
+						<Input id="disc-dob" type="date" name="dob" class="h-8 rounded-lg" bind:value={dob} />
+					</div>
+					<div class="flex flex-col gap-1">
+						<Label for="disc-phone" class="text-xs">Mobile / Last 5 (SBI)</Label>
+						<Input
+							id="disc-phone"
 							type="tel"
 							name="phone"
-							class="input input-sm rounded-lg"
+							class="h-8 rounded-lg"
 							bind:value={phone}
 							placeholder="Last 5 or full no."
 						/>
-					</label>
-					<label class="flex flex-col gap-1">
-						<span class="text-xs opacity-75">Customer ID (HDFC savings)</span>
-						<input
+					</div>
+					<div class="flex flex-col gap-1">
+						<Label for="disc-cid" class="text-xs">Customer ID (HDFC savings)</Label>
+						<Input
+							id="disc-cid"
 							type="text"
 							name="customerId"
-							class="input input-sm rounded-lg"
+							class="h-8 rounded-lg"
 							bind:value={customerId}
 							placeholder="HDFC Customer ID"
 						/>
-					</label>
-					<label class="flex flex-col gap-1 grow">
-						<span class="text-xs opacity-75">Or Custom PDF Password</span>
-						<input
+					</div>
+					<div class="flex flex-col gap-1 grow">
+						<Label for="disc-pw" class="text-xs">Or Custom PDF Password</Label>
+						<Input
+							id="disc-pw"
 							type="password"
 							name="customPassword"
-							class="input input-sm rounded-lg"
+							class="h-8 rounded-lg"
 							bind:value={customPassword}
 							placeholder="Optional override"
 						/>
-					</label>
-					<button class="btn btn-sm btn-neutral rounded-lg" type="submit">Unlock & Scan</button>
+					</div>
+					<Button size="sm" class="rounded-lg" type="submit">Unlock & Scan</Button>
 				</form>
 			{/if}
 
 			{#if discovery.accounts.length > 0}
-				<div class="flex flex-col gap-3 max-h-80 overflow-y-auto mb-4">
+				<div class="flex flex-col gap-3 max-h-80 overflow-y-auto">
 					{#each discovery.accounts as acc}
 						<div class="flex items-start gap-3 border rounded-xl p-3.5">
 							<div class="grow">
@@ -1234,14 +1260,16 @@
 									<BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
 									<span class="font-semibold">{acc.institution}</span>
 									{#if acc.cardName}
-										<span class="badge badge-sm badge-ghost">{acc.cardName}</span>
+										<Badge variant="secondary">{acc.cardName}</Badge>
 									{/if}
-									<span class="badge badge-sm badge-outline">
+									<Badge variant="outline">
 										{acc.type === 'credit' ? 'Credit Card' : 'Savings Account'}
-									</span>
+									</Badge>
 									<span class="font-mono text-sm">**** {acc.accountNo.slice(-4)}</span>
 									{#if acc.alreadyAdded}
-										<span class="badge badge-sm badge-info">Already added (will update)</span>
+										<Badge variant="secondary" class="bg-sky-500/15 text-sky-700 dark:text-sky-300">
+											Already added (will update)
+										</Badge>
 									{/if}
 								</div>
 								<div class="text-xs opacity-75 mt-1">{acc.label}</div>
@@ -1277,18 +1305,18 @@
 							<form action="?/confirmAccounts" method="post" use:enhance>
 								<input type="hidden" name="customPassword" value={customPassword} />
 								<input type="hidden" name="accounts" value={JSON.stringify([acc])} />
-								<button class="btn btn-sm btn-neutral rounded-lg" type="submit">
+								<Button size="sm" class="rounded-lg" type="submit">
 									{acc.alreadyAdded ? 'Review & Update' : 'Review & Add'}
-								</button>
+								</Button>
 							</form>
 						</div>
 					{/each}
 				</div>
 
 				<div class="flex justify-end gap-2">
-					<form method="dialog">
-						<button class="btn btn-ghost rounded-xl">Cancel</button>
-					</form>
+					<Button variant="ghost" class="rounded-xl" onclick={() => (discoverModalOpen = false)}>
+						Cancel
+					</Button>
 					<p class="self-center text-xs opacity-60">Review each account before adding it.</p>
 				</div>
 			{:else if !discovery.needsDobOrPassword}
@@ -1300,15 +1328,12 @@
 			{/if}
 
 			{#if discovery.errors?.length}
-				<div class="mt-3 text-xs text-error bg-error/10 p-2 rounded-xl">
+				<div class="text-xs text-destructive bg-destructive/10 p-2 rounded-xl">
 					{#each discovery.errors as err}
 						<div>{err}</div>
 					{/each}
 				</div>
 			{/if}
 		{/if}
-	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button>close</button>
-	</form>
-</dialog>
+	</Dialog.Content>
+</Dialog.Root>

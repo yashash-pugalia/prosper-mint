@@ -2,26 +2,24 @@
 	import { enhance } from '$app/forms';
 	import { amountToINR } from '#lib';
 	import { CUSTOM_ASSET_CATEGORIES, CUSTOM_LIABILITY_CATEGORIES } from '#lib/categories.ts';
+	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import Icon from '@iconify/svelte';
-	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { slide } from 'svelte/transition';
 
 	let { data, form } = $props();
 
-	let addInvestment: HTMLDialogElement;
-	let addMutualFund: HTMLDialogElement;
-	let addFixedDeposit: HTMLDialogElement;
-	let addCustomModal: HTMLDialogElement;
+	let stockModalOpen = $state(false);
+	let mfModalOpen = $state(false);
+	let fdModalOpen = $state(false);
+	let customModalOpen = $state(false);
 	let customKind = $state<'asset' | 'liability'>('asset');
 	let customDefaultCat = $state('EPF');
-
-	onMount(() => {
-		addInvestment = document.getElementById('addInvestment') as HTMLDialogElement;
-		addMutualFund = document.getElementById('addMutualFund') as HTMLDialogElement;
-		addFixedDeposit = document.getElementById('addFixedDeposit') as HTMLDialogElement;
-		addCustomModal = document.getElementById('addCustomModal') as HTMLDialogElement;
-	});
 
 	$effect(() => {
 		if (form?.message) toast(form.message);
@@ -44,7 +42,7 @@
 	function openCustomModal(kind: 'asset' | 'liability', category = 'EPF') {
 		customKind = kind;
 		customDefaultCat = category;
-		addCustomModal?.showModal();
+		customModalOpen = true;
 	}
 
 	const MONTH_NAMES = [
@@ -153,24 +151,23 @@
 			</p>
 		</div>
 		<div class="flex flex-wrap gap-2">
-			<button
-				class="btn btn-sm btn-neutral rounded-xl"
-				onclick={() => openCustomModal('asset', 'EPF')}
-			>
+			<Button size="sm" class="rounded-xl" onclick={() => openCustomModal('asset', 'EPF')}>
 				<Icon icon="material-symbols:add" /> Add Asset (EPF/Gold/Insurance)
-			</button>
-			<button
-				class="btn btn-sm bg-base-100 border rounded-xl shadow-sm"
+			</Button>
+			<Button
+				variant="outline"
+				size="sm"
+				class="bg-card rounded-xl shadow-sm"
 				onclick={() => openCustomModal('liability', 'Loan')}
 			>
 				<Icon icon="material-symbols:add" /> Add Loan / Liability
-			</button>
+			</Button>
 		</div>
 	</div>
 
 	<!-- Net Worth Hero Card -->
 	<section
-		class="bg-base-100 rounded-2xl border shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12"
+		class="bg-card rounded-2xl border shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12"
 	>
 		<div
 			class="lg:col-span-5 p-5 border-b lg:border-b-0 lg:border-r flex flex-col justify-between gap-4"
@@ -182,9 +179,9 @@
 					</span>
 					{#if !hoveredSnap && data.netWorth.snapshots.length >= 2}
 						<span
-							class="text-xs font-semibold tabular-nums"
-							class:text-success={historyChart.delta >= 0}
-							class:text-error={historyChart.delta < 0}
+							class="text-xs font-semibold tabular-nums {historyChart.delta >= 0
+								? 'text-emerald-600 dark:text-emerald-400'
+								: 'text-destructive'}"
 						>
 							{historyChart.delta >= 0 ? '+' : '-'}₹{Math.abs(historyChart.delta).toLocaleString(
 								'en-IN'
@@ -217,7 +214,7 @@
 				</div>
 				<div>
 					<div class="opacity-60">Liabilities</div>
-					<div class="font-semibold text-sm text-error mt-0.5">
+					<div class="font-semibold text-sm text-destructive mt-0.5">
 						-₹{activeDebt.toLocaleString('en-IN')}
 					</div>
 				</div>
@@ -278,15 +275,15 @@
 
 				{#if hoveredSnap}
 					<div
-						class="absolute inset-y-0 w-px border-l border-dashed border-base-content/35 pointer-events-none"
+						class="absolute inset-y-0 w-px border-l border-dashed border-foreground/35 pointer-events-none"
 						style="left: clamp(6px, {hoveredSnap.xPct}%, calc(100% - 6px));"
 					></div>
 					<div
-						class="absolute w-3 h-3 rounded-full bg-emerald-600 ring-2 ring-base-100 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+						class="absolute w-3 h-3 rounded-full bg-emerald-600 ring-2 ring-card -translate-x-1/2 -translate-y-1/2 pointer-events-none"
 						style="left: clamp(6px, {hoveredSnap.xPct}%, calc(100% - 6px)); top: {hoveredSnap.yPct}%;"
 					></div>
 					<div
-						class="absolute top-2 -translate-x-1/2 bg-base-100/95 border shadow-sm rounded-lg px-2.5 py-1 text-xs pointer-events-none whitespace-nowrap z-10"
+						class="absolute top-2 -translate-x-1/2 bg-card/95 border shadow-sm rounded-lg px-2.5 py-1 text-xs pointer-events-none whitespace-nowrap z-10"
 						style="left: clamp(96px, {hoveredSnap.xPct}%, calc(100% - 96px));"
 					>
 						<span class="opacity-65 mr-1.5">{hoveredSnap.label}</span>
@@ -302,13 +299,15 @@
 	</section>
 
 	<!-- Stocks -->
-	<section class="bg-base-100 rounded-2xl border shadow-sm overflow-hidden">
+	<section class="bg-card rounded-2xl border shadow-sm overflow-hidden">
 		<div class="flex gap-2 items-center border-b px-5 py-3">
 			<span class="font-semibold text-sm uppercase tracking-wider opacity-70">Stocks</span>
-			<span class="ml-auto font-bold tabular-nums text-success">{calculateTotal(stocks)}</span>
-			<button class="btn btn-ghost btn-square btn-sm" onclick={() => addInvestment.showModal()}>
+			<span class="ml-auto font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+				{calculateTotal(stocks)}
+			</span>
+			<Button variant="ghost" size="icon-sm" onclick={() => (stockModalOpen = true)}>
 				<Icon icon="material-symbols:add-circle-outline" class="text-lg" />
-			</button>
+			</Button>
 		</div>
 
 		{#if stocks.length === 0}
@@ -317,14 +316,14 @@
 			<div class="flex gap-4 p-4 overflow-auto">
 				{#each stocks as stock (stock.id)}
 					{@const returns = ((stock.prevClose - stock.amount) / (stock.amount || 1)) * 100}
-					<div class="bg-base-100 border rounded-xl p-4 flex flex-col gap-3 w-72 shrink-0">
+					<div class="bg-card border rounded-xl p-4 flex flex-col gap-3 w-72 shrink-0">
 						<div class="flex justify-between items-center gap-2">
 							<span class="font-semibold text-sm truncate">{stock.companyName}</span>
 							<form action="?/delete" method="post" use:enhance>
 								<input type="hidden" value={stock.id} name="id" />
-								<button class="btn btn-ghost btn-square btn-xs text-error" type="submit">
+								<Button variant="ghost" size="icon-xs" class="text-destructive" type="submit">
 									<Icon icon="material-symbols:delete-outline-rounded" />
-								</button>
+								</Button>
 							</form>
 						</div>
 						<div class="flex justify-between text-xs opacity-70 tabular-nums">
@@ -339,9 +338,9 @@
 								</p>
 							</div>
 							<span
-								class="text-sm font-semibold tabular-nums"
-								class:text-success={returns >= 0}
-								class:text-error={returns < 0}
+								class="text-sm font-semibold tabular-nums {returns >= 0
+									? 'text-emerald-600 dark:text-emerald-400'
+									: 'text-destructive'}"
 							>
 								{returns >= 0 ? '+' : ''}{returns.toFixed(2)}%
 							</span>
@@ -361,27 +360,29 @@
 	</section>
 
 	<!-- Mutual Funds -->
-	<section class="bg-base-100 rounded-2xl border shadow-sm overflow-hidden">
+	<section class="bg-card rounded-2xl border shadow-sm overflow-hidden">
 		<div class="flex gap-2 items-center border-b px-5 py-3">
 			<span class="font-semibold text-sm uppercase tracking-wider opacity-70">Mutual Funds</span>
-			<span class="ml-auto font-bold tabular-nums text-success">{calculateTotal(mfs)}</span>
-			<button class="btn btn-ghost btn-square btn-sm" onclick={() => addMutualFund.showModal()}>
+			<span class="ml-auto font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+				{calculateTotal(mfs)}
+			</span>
+			<Button variant="ghost" size="icon-sm" onclick={() => (mfModalOpen = true)}>
 				<Icon icon="material-symbols:add-circle-outline" class="text-lg" />
-			</button>
+			</Button>
 		</div>
 		{#if mfs.length === 0}
 			<p class="p-5 text-sm opacity-60">No mutual funds added yet.</p>
 		{:else}
 			<div class="flex gap-4 p-4 overflow-auto">
 				{#each mfs as fund (fund.id)}
-					<div class="bg-base-100 border rounded-xl p-4 flex flex-col gap-3 w-72 shrink-0">
+					<div class="bg-card border rounded-xl p-4 flex flex-col gap-3 w-72 shrink-0">
 						<div class="flex justify-between items-center gap-2">
 							<span class="font-semibold text-sm truncate">{fund.name}</span>
 							<form action="?/delete" method="post" use:enhance>
 								<input type="hidden" value={fund.id} name="id" />
-								<button class="btn btn-ghost btn-square btn-xs text-error" type="submit">
+								<Button variant="ghost" size="icon-xs" class="text-destructive" type="submit">
 									<Icon icon="material-symbols:delete-outline-rounded" />
-								</button>
+								</Button>
 							</form>
 						</div>
 						<div class="flex justify-between text-xs opacity-70 tabular-nums">
@@ -401,13 +402,15 @@
 	</section>
 
 	<!-- Fixed Deposits -->
-	<section class="bg-base-100 rounded-2xl border shadow-sm overflow-hidden">
+	<section class="bg-card rounded-2xl border shadow-sm overflow-hidden">
 		<div class="flex gap-2 items-center border-b px-5 py-3">
 			<span class="font-semibold text-sm uppercase tracking-wider opacity-70">Fixed Deposits</span>
-			<span class="ml-auto font-bold tabular-nums text-success">{calculateTotal(fds)}</span>
-			<button class="btn btn-ghost btn-square btn-sm" onclick={() => addFixedDeposit.showModal()}>
+			<span class="ml-auto font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+				{calculateTotal(fds)}
+			</span>
+			<Button variant="ghost" size="icon-sm" onclick={() => (fdModalOpen = true)}>
 				<Icon icon="material-symbols:add-circle-outline" class="text-lg" />
-			</button>
+			</Button>
 		</div>
 		{#if fds.length === 0}
 			<p class="p-5 text-sm opacity-60">No fixed deposits added yet.</p>
@@ -415,7 +418,7 @@
 			<div class="flex gap-4 p-4 overflow-auto">
 				{#each fds as fd (fd.id)}
 					{@const rate = fd.interestRate ?? 7}
-					<div class="bg-base-100 border rounded-xl p-4 flex flex-col gap-2.5 w-72 shrink-0">
+					<div class="bg-card border rounded-xl p-4 flex flex-col gap-2.5 w-72 shrink-0">
 						<div class="flex justify-between items-center gap-2">
 							<div class="min-w-0">
 								<div class="font-semibold text-sm truncate">{fd.name}</div>
@@ -425,9 +428,9 @@
 							</div>
 							<form action="?/delete" method="post" use:enhance>
 								<input type="hidden" value={fd.id} name="id" />
-								<button class="btn btn-ghost btn-square btn-xs text-error" type="submit">
+								<Button variant="ghost" size="icon-xs" class="text-destructive" type="submit">
 									<Icon icon="material-symbols:delete-outline-rounded" />
-								</button>
+								</Button>
 							</form>
 						</div>
 						<div class="flex justify-between text-xs opacity-70 tabular-nums">
@@ -444,7 +447,7 @@
 							</div>
 							<form action="?/renewFd" method="post" use:enhance>
 								<input type="hidden" name="id" value={fd.id} />
-								<button class="btn btn-xs btn-outline rounded-lg" type="submit">Renew</button>
+								<Button variant="outline" size="xs" class="rounded-lg" type="submit">Renew</Button>
 							</form>
 						</div>
 					</div>
@@ -455,12 +458,12 @@
 
 	<!-- EPF / PPF / NPS, Insurance & Custom Assets + Liabilities -->
 	<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-		<section class="bg-base-100 rounded-2xl border shadow-sm overflow-hidden">
+		<section class="bg-card rounded-2xl border shadow-sm overflow-hidden">
 			<div class="flex items-center justify-between border-b px-5 py-3">
 				<span class="font-semibold text-sm uppercase tracking-wider opacity-70">
 					EPF / PPF / NPS, Insurance & Assets
 				</span>
-				<span class="font-bold tabular-nums text-success">
+				<span class="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
 					₹{data.netWorth.customAssets.toLocaleString('en-IN')}
 				</span>
 			</div>
@@ -472,7 +475,7 @@
 						<div class="px-5 py-3 flex items-center justify-between gap-2 text-sm">
 							<div class="min-w-0">
 								<div class="flex items-center gap-2">
-									<span class="badge badge-xs badge-ghost uppercase">{item.category}</span>
+									<Badge variant="secondary" class="text-[10px] uppercase">{item.category}</Badge>
 									<span class="font-medium truncate">{item.name}</span>
 								</div>
 								{#if item.institution || item.renewalDate}
@@ -489,9 +492,9 @@
 								</span>
 								<form action="?/deleteCustomEntry" method="post" use:enhance>
 									<input type="hidden" name="id" value={item.id} />
-									<button class="btn btn-ghost btn-xs btn-square text-error" type="submit">
+									<Button variant="ghost" size="icon-xs" class="text-destructive" type="submit">
 										<Icon icon="material-symbols:delete-outline-rounded" />
-									</button>
+									</Button>
 								</form>
 							</div>
 						</div>
@@ -500,12 +503,12 @@
 			{/if}
 		</section>
 
-		<section class="bg-base-100 rounded-2xl border shadow-sm overflow-hidden">
+		<section class="bg-card rounded-2xl border shadow-sm overflow-hidden">
 			<div class="flex items-center justify-between border-b px-5 py-3">
 				<span class="font-semibold text-sm uppercase tracking-wider opacity-70">
 					Loans & Liabilities
 				</span>
-				<span class="font-bold tabular-nums text-error">
+				<span class="font-bold tabular-nums text-destructive">
 					-₹{customLiabilities.reduce((s, l) => s + l.amount, 0).toLocaleString('en-IN')}
 				</span>
 			</div>
@@ -517,9 +520,7 @@
 						<div class="px-5 py-3 flex items-center justify-between gap-2 text-sm">
 							<div class="min-w-0">
 								<div class="flex items-center gap-2">
-									<span class="badge badge-xs badge-error badge-outline uppercase">
-										{item.category}
-									</span>
+									<Badge variant="destructive" class="text-[10px] uppercase">{item.category}</Badge>
 									<span class="font-medium truncate">{item.name}</span>
 								</div>
 								{#if item.institution || item.notes}
@@ -529,14 +530,14 @@
 								{/if}
 							</div>
 							<div class="flex items-center gap-2 shrink-0">
-								<span class="font-semibold tabular-nums text-error">
+								<span class="font-semibold tabular-nums text-destructive">
 									-₹{item.amount.toLocaleString('en-IN')}
 								</span>
 								<form action="?/deleteCustomEntry" method="post" use:enhance>
 									<input type="hidden" name="id" value={item.id} />
-									<button class="btn btn-ghost btn-xs btn-square text-error" type="submit">
+									<Button variant="ghost" size="icon-xs" class="text-destructive" type="submit">
 										<Icon icon="material-symbols:delete-outline-rounded" />
-									</button>
+									</Button>
 								</form>
 							</div>
 						</div>
@@ -548,166 +549,139 @@
 </div>
 
 <!-- Add Stock Modal -->
-<dialog id="addInvestment" class="modal">
-	<div class="modal-box rounded-2xl">
-		<form method="dialog">
-			<button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
-		</form>
+<Dialog.Root bind:open={stockModalOpen}>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Add Stock</Dialog.Title>
+		</Dialog.Header>
 		<form
-			class="flex flex-col gap-2"
+			class="flex flex-col gap-3"
 			action="?/add"
 			method="post"
 			use:enhance={() => {
 				return async ({ update }) => {
 					await update();
-					addInvestment.close();
+					stockModalOpen = false;
 				};
 			}}
 		>
-			<h3 class="font-bold text-lg">Add Stock</h3>
-			<input class="hidden" name="type" value="stocks" />
-			<label class="flex flex-col gap-1">
-				<span class="text-xs opacity-75">Stock</span>
-				<select class="select w-full rounded-xl" name="name" required>
-					<option disabled selected value="">Select Stock</option>
+			<input type="hidden" name="type" value="stocks" />
+			<div class="flex flex-col gap-1.5">
+				<Label for="stock-name" class="text-xs">Stock</Label>
+				<NativeSelect.Root id="stock-name" name="name" class="w-full" required>
+					<NativeSelect.Option disabled selected value="">Select Stock</NativeSelect.Option>
 					{#each data.allStocks ?? [] as e}
-						<option value={e.symbol}>{e.companyName}</option>
+						<NativeSelect.Option value={e.symbol}>{e.companyName}</NativeSelect.Option>
 					{/each}
-				</select>
-			</label>
-			<label class="flex flex-col gap-1">
-				<span class="text-xs opacity-75">Buy Price (₹)</span>
-				<input type="number" step="0.01" class="input w-full rounded-xl" name="amount" required />
-			</label>
-			<label class="flex flex-col gap-1">
-				<span class="text-xs opacity-75">Quantity</span>
-				<input type="number" class="input w-full rounded-xl" name="quantity" required />
-			</label>
-			<button class="btn btn-neutral rounded-xl mt-2" type="submit">Save</button>
+				</NativeSelect.Root>
+			</div>
+			<div class="flex flex-col gap-1.5">
+				<Label for="stock-amount" class="text-xs">Buy Price (₹)</Label>
+				<Input id="stock-amount" type="number" step="0.01" name="amount" required />
+			</div>
+			<div class="flex flex-col gap-1.5">
+				<Label for="stock-qty" class="text-xs">Quantity</Label>
+				<Input id="stock-qty" type="number" name="quantity" required />
+			</div>
+			<Button class="mt-1" type="submit">Save</Button>
 		</form>
-	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button>close</button>
-	</form>
-</dialog>
+	</Dialog.Content>
+</Dialog.Root>
 
 <!-- Add Mutual Fund Modal -->
-<dialog id="addMutualFund" class="modal">
-	<div class="modal-box rounded-2xl">
-		<form method="dialog">
-			<button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
-		</form>
+<Dialog.Root bind:open={mfModalOpen}>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Add Mutual Fund</Dialog.Title>
+		</Dialog.Header>
 		<form
-			class="flex flex-col gap-2"
+			class="flex flex-col gap-3"
 			action="?/add"
 			method="post"
 			use:enhance={() => {
 				return async ({ update }) => {
 					await update();
-					addMutualFund.close();
+					mfModalOpen = false;
 				};
 			}}
 		>
-			<h3 class="font-bold text-lg">Add Mutual Fund</h3>
-			<input class="hidden" name="type" value="mf" />
-			<label class="flex flex-col gap-1">
-				<span class="text-xs opacity-75">Fund Name</span>
-				<input type="text" class="input w-full rounded-xl" name="name" required />
-			</label>
-			<label class="flex flex-col gap-1">
-				<span class="text-xs opacity-75">NAV / Unit Price (₹)</span>
-				<input type="number" step="0.01" class="input w-full rounded-xl" name="amount" required />
-			</label>
-			<label class="flex flex-col gap-1">
-				<span class="text-xs opacity-75">Units</span>
-				<input type="number" class="input w-full rounded-xl" name="quantity" required />
-			</label>
-			<button class="btn btn-neutral rounded-xl mt-2" type="submit">Save</button>
+			<input type="hidden" name="type" value="mf" />
+			<div class="flex flex-col gap-1.5">
+				<Label for="mf-name" class="text-xs">Fund Name</Label>
+				<Input id="mf-name" type="text" name="name" required />
+			</div>
+			<div class="flex flex-col gap-1.5">
+				<Label for="mf-amount" class="text-xs">NAV / Unit Price (₹)</Label>
+				<Input id="mf-amount" type="number" step="0.01" name="amount" required />
+			</div>
+			<div class="flex flex-col gap-1.5">
+				<Label for="mf-qty" class="text-xs">Units</Label>
+				<Input id="mf-qty" type="number" name="quantity" required />
+			</div>
+			<Button class="mt-1" type="submit">Save</Button>
 		</form>
-	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button>close</button>
-	</form>
-</dialog>
+	</Dialog.Content>
+</Dialog.Root>
 
 <!-- Add Fixed Deposit Modal -->
-<dialog id="addFixedDeposit" class="modal">
-	<div class="modal-box rounded-2xl">
-		<form method="dialog">
-			<button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
-		</form>
+<Dialog.Root bind:open={fdModalOpen}>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Add Fixed Deposit</Dialog.Title>
+		</Dialog.Header>
 		<form
-			class="flex flex-col gap-2"
+			class="flex flex-col gap-3"
 			action="?/add"
 			method="post"
 			use:enhance={() => {
 				return async ({ update }) => {
 					await update();
-					addFixedDeposit.close();
+					fdModalOpen = false;
 				};
 			}}
 		>
-			<h3 class="font-bold text-lg">Add Fixed Deposit</h3>
-			<input class="hidden" name="type" value="fd" />
-			<label class="flex flex-col gap-1">
-				<span class="text-xs opacity-75">FD Name</span>
-				<input
-					type="text"
-					class="input w-full rounded-xl"
-					name="name"
-					placeholder="e.g. Emergency FD"
-					required
-				/>
-			</label>
-			<label class="flex flex-col gap-1">
-				<span class="text-xs opacity-75">Institution</span>
-				<input
-					type="text"
-					class="input w-full rounded-xl"
-					name="institution"
-					placeholder="HDFC Bank"
-				/>
-			</label>
-			<div class="grid grid-cols-2 gap-2">
-				<label class="flex flex-col gap-1">
-					<span class="text-xs opacity-75">Principal (₹)</span>
-					<input type="number" step="0.01" class="input w-full rounded-xl" name="amount" required />
-				</label>
-				<label class="flex flex-col gap-1">
-					<span class="text-xs opacity-75">Interest Rate (%)</span>
-					<input
-						type="number"
-						step="0.1"
-						class="input w-full rounded-xl"
-						name="interestRate"
-						value="7.1"
-					/>
-				</label>
+			<input type="hidden" name="type" value="fd" />
+			<div class="flex flex-col gap-1.5">
+				<Label for="fd-name" class="text-xs">FD Name</Label>
+				<Input id="fd-name" type="text" name="name" placeholder="e.g. Emergency FD" required />
+			</div>
+			<div class="flex flex-col gap-1.5">
+				<Label for="fd-inst" class="text-xs">Institution</Label>
+				<Input id="fd-inst" type="text" name="institution" placeholder="HDFC Bank" />
 			</div>
 			<div class="grid grid-cols-2 gap-2">
-				<label class="flex flex-col gap-1">
-					<span class="text-xs opacity-75">Tenure (Years)</span>
-					<input type="number" class="input w-full rounded-xl" name="quantity" value="1" required />
-				</label>
-				<label class="flex flex-col gap-1">
-					<span class="text-xs opacity-75">Maturity Date</span>
-					<input type="date" class="input w-full rounded-xl" name="maturityDate" />
-				</label>
+				<div class="flex flex-col gap-1.5">
+					<Label for="fd-principal" class="text-xs">Principal (₹)</Label>
+					<Input id="fd-principal" type="number" step="0.01" name="amount" required />
+				</div>
+				<div class="flex flex-col gap-1.5">
+					<Label for="fd-rate" class="text-xs">Interest Rate (%)</Label>
+					<Input id="fd-rate" type="number" step="0.1" name="interestRate" value="7.1" />
+				</div>
 			</div>
-			<button class="btn btn-neutral rounded-xl mt-2" type="submit">Save</button>
+			<div class="grid grid-cols-2 gap-2">
+				<div class="flex flex-col gap-1.5">
+					<Label for="fd-tenure" class="text-xs">Tenure (Years)</Label>
+					<Input id="fd-tenure" type="number" name="quantity" value="1" required />
+				</div>
+				<div class="flex flex-col gap-1.5">
+					<Label for="fd-maturity" class="text-xs">Maturity Date</Label>
+					<Input id="fd-maturity" type="date" name="maturityDate" />
+				</div>
+			</div>
+			<Button class="mt-1" type="submit">Save</Button>
 		</form>
-	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button>close</button>
-	</form>
-</dialog>
+	</Dialog.Content>
+</Dialog.Root>
 
 <!-- Add Custom Asset / Liability Modal -->
-<dialog id="addCustomModal" class="modal">
-	<div class="modal-box rounded-2xl max-w-md">
-		<form method="dialog">
-			<button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
-		</form>
+<Dialog.Root bind:open={customModalOpen}>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>
+				{customKind === 'liability' ? 'Add Loan / Liability' : 'Add Asset (EPF / Gold / Insurance)'}
+			</Dialog.Title>
+		</Dialog.Header>
 		<form
 			class="flex flex-col gap-3"
 			action="?/addCustomEntry"
@@ -715,55 +689,49 @@
 			use:enhance={() => {
 				return async ({ update }) => {
 					await update();
-					addCustomModal.close();
+					customModalOpen = false;
 				};
 			}}
 		>
-			<h3 class="font-bold text-lg">
-				{customKind === 'liability' ? 'Add Loan / Liability' : 'Add Asset (EPF / Gold / Insurance)'}
-			</h3>
 			<input type="hidden" name="kind" value={customKind} />
-			<label class="flex flex-col gap-1">
-				<span class="text-xs opacity-75">Category</span>
-				<select name="category" class="select w-full rounded-xl" value={customDefaultCat}>
+			<div class="flex flex-col gap-1.5">
+				<Label for="custom-cat" class="text-xs">Category</Label>
+				<NativeSelect.Root id="custom-cat" name="category" class="w-full" value={customDefaultCat}>
 					{#each customKind === 'liability' ? CUSTOM_LIABILITY_CATEGORIES : CUSTOM_ASSET_CATEGORIES as cat}
-						<option value={cat}>{cat}</option>
+						<NativeSelect.Option value={cat}>{cat}</NativeSelect.Option>
 					{/each}
-				</select>
-			</label>
-			<label class="flex flex-col gap-1">
-				<span class="text-xs opacity-75">Name</span>
-				<input
+				</NativeSelect.Root>
+			</div>
+			<div class="flex flex-col gap-1.5">
+				<Label for="custom-name" class="text-xs">Name</Label>
+				<Input
+					id="custom-name"
 					type="text"
 					name="name"
-					class="input w-full rounded-xl"
 					placeholder="e.g. EPF Balance or Term Life Cover"
 					required
 				/>
-			</label>
-			<div class="grid grid-cols-2 gap-2">
-				<label class="flex flex-col gap-1">
-					<span class="text-xs opacity-75">Amount / Value (₹)</span>
-					<input type="number" step="0.01" name="amount" class="input w-full rounded-xl" required />
-				</label>
-				<label class="flex flex-col gap-1">
-					<span class="text-xs opacity-75">Renewal / Due Date (optional)</span>
-					<input type="date" name="renewalDate" class="input w-full rounded-xl" />
-				</label>
 			</div>
-			<label class="flex flex-col gap-1">
-				<span class="text-xs opacity-75">Institution / Notes (optional)</span>
-				<input
+			<div class="grid grid-cols-2 gap-2">
+				<div class="flex flex-col gap-1.5">
+					<Label for="custom-amt" class="text-xs">Amount / Value (₹)</Label>
+					<Input id="custom-amt" type="number" step="0.01" name="amount" required />
+				</div>
+				<div class="flex flex-col gap-1.5">
+					<Label for="custom-date" class="text-xs">Renewal / Due Date (optional)</Label>
+					<Input id="custom-date" type="date" name="renewalDate" />
+				</div>
+			</div>
+			<div class="flex flex-col gap-1.5">
+				<Label for="custom-inst" class="text-xs">Institution / Notes (optional)</Label>
+				<Input
+					id="custom-inst"
 					type="text"
 					name="institution"
-					class="input w-full rounded-xl"
 					placeholder="EPFO / HDFC Ergo / SBI Home Loan"
 				/>
-			</label>
-			<button class="btn btn-neutral rounded-xl mt-1" type="submit">Save</button>
+			</div>
+			<Button class="mt-1" type="submit">Save</Button>
 		</form>
-	</div>
-	<form method="dialog" class="modal-backdrop">
-		<button>close</button>
-	</form>
-</dialog>
+	</Dialog.Content>
+</Dialog.Root>

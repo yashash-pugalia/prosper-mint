@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
 
@@ -22,20 +23,20 @@
 
 			<h2 class="text-2xl sm:text-4xl lg:text-5xl font-semibold">Get in charge of your money.</h2>
 
-			<a class="btn btn-primary mt-2" href="/login">Get Started</a>
+			<Button class="mt-2" href="/login">Get Started</Button>
 
 			<p class="text-lg mt-8 text-center">
 				Get a clear picture of your finances. So you can make better decisions and lead a healthier
 				financial life.
 			</p>
 
-			<div class="flex border gap-2 p-2 rounded items-center mt-2 bg-base-100">
+			<div class="flex border gap-2 p-2 rounded items-center mt-2 bg-card">
 				<div class="p-4">
 					<p class="text-lg font-medium">Download the app</p>
-					<p class="text-slate-500">Currently in invite only Beta</p>
+					<p class="text-muted-foreground">Currently in invite only Beta</p>
 				</div>
 				<!-- add a QR code -->
-				<div class="bg-base-200 w-20 h-20 rounded"></div>
+				<div class="bg-muted w-20 h-20 rounded"></div>
 			</div>
 		</section>
 		<section class="flex flex-col gap-4 items-center min-h-[calc(100vh-50px)]">

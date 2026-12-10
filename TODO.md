@@ -30,17 +30,3 @@ This section tracks gaps that are not covered by the current app. Existing suppo
 ### Collaboration
 
 - Shared household spaces and invitations. The app is currently scoped to one user.
-
----
-
-## Future TODOs
-
-### Replace DaisyUI with `shadcn-svelte`
-
-Now that Svelte 5 and Tailwind CSS v4 are in place, replace `daisyui` and `theme-change` with `shadcn-svelte` + `mode-watcher`:
-
-1. Remove `daisyui` and `theme-change` from `package.json` and the `@plugin "daisyui"` block from `src/routes/app.pcss`.
-2. Run `npx shadcn-svelte@latest init` to set up `components.json`, `#lib/utils` (`cn`), and CSS theme variables (`:root` / `.dark`), and install `mode-watcher` (`<ModeWatcher />`, `setMode`, `$mode` for `svelte-sonner`'s `<Toaster />` and footer theme toggle).
-3. Add required primitives: `button`, `dialog`, `input`, `textarea`, `label`, `select`, `checkbox`, `switch`, `badge`, `table`, `card`, `separator`, `alert`, `tooltip`.
-4. Migrate all 11 `<dialog class="modal">` modals (`accounts`, `portfolio`, `transactions`, `ImportModal`) to controlled `<Dialog.Root bind:open>` components, replace `form-control` / `fieldset` / `btn` / `badge` / `table` / `toggle` / `checkbox` / `loading-spinner` classes, and map `bg-base-*`, `bg-neutral`, `text-success`, `text-error` tokens to shadcn semantic variables (`bg-card`, `bg-muted`, `bg-primary`, etc.).
-5. Verify `Select` / `Checkbox` / `Switch` serialization inside SvelteKit `use:enhance` forms and `sveltekit-search-params` filter bindings.
