@@ -586,7 +586,7 @@ export const actions = {
 			const lockedSubjects: string[] = [];
 			const errors: string[] = [];
 
-			for (const email of emails) {
+			const scanEmail = async (email: (typeof emails)[number]) => {
 				try {
 					const { filename, bytes } = await fetchPdfAttachment(accessToken, email.id);
 					const institution = inferInstitutionFromSender(email.from);
@@ -604,45 +604,48 @@ export const actions = {
 					});
 					const { text } = await extractPdfText(bytes, passwords);
 					const parsed = parseStatementPdf({ text, from: email.from, subject: email.subject });
-					if (!parsed) {
-						errors.push(`Unrecognized format: ${email.subject}`);
-						continue;
-					}
+					if (!parsed) return { error: `Unrecognized format: ${email.subject}` };
 
-					const key = `${parsed.type}:${parsed.institution}:${parsed.accountNo}`;
-					const existingCandidate = discoveredMap.get(key);
-					if (existingCandidate) {
-						existingCandidate.extraStatements ??= [];
-						existingCandidate.extraStatements.push({
+					return {
+						candidate: {
 							...parsed,
+							alreadyAdded: existingAccounts.some(
+								(a) =>
+									a.type === parsed.type &&
+									a.institution === parsed.institution &&
+									a.accountNo.slice(-4) === parsed.accountNo.slice(-4)
+							),
 							gmailMessageId: email.id,
 							gmailConnectionId: connection.id,
 							filename
-						});
-						continue;
-					}
-
-					const alreadyAdded = existingAccounts.some(
-						(a) =>
-							a.type === parsed.type &&
-							a.institution === parsed.institution &&
-							a.accountNo.slice(-4) === parsed.accountNo.slice(-4)
-					);
-					discoveredMap.set(key, {
-						...parsed,
-						alreadyAdded,
-						gmailMessageId: email.id,
-						gmailConnectionId: connection.id,
-						filename,
-						extraStatements: []
-					});
+						}
+					};
 				} catch (err) {
 					if (err instanceof Error && err.message === 'PDF_PASSWORD_FAILED') {
-						lockedSubjects.push(email.subject);
+						return { locked: email.subject };
 					} else {
 						const msg = err instanceof Error ? err.message : String(err);
 						console.error('discoverAccounts error:', email.subject, err);
-						errors.push(`${email.subject}: ${msg}`);
+						return { error: `${email.subject}: ${msg}` };
+					}
+				}
+			};
+
+			// Keep the scan bounded while avoiding a slow serial download/decrypt loop.
+			for (let i = 0; i < emails.length; i += 3) {
+				const results = await Promise.all(emails.slice(i, i + 3).map(scanEmail));
+				for (const result of results) {
+					if (result.locked) lockedSubjects.push(result.locked);
+					if (result.error) errors.push(result.error);
+					if (!result.candidate) continue;
+					const candidate = result.candidate;
+					const key = `${candidate.type}:${candidate.institution}:${candidate.accountNo}`;
+					const existingCandidate = discoveredMap.get(key);
+					if (existingCandidate) {
+						existingCandidate.extraStatements ??= [];
+						existingCandidate.extraStatements.push(candidate);
+					} else {
+						discoveredMap.set(key, { ...candidate, extraStatements: [] });
 					}
 				}
 			}
@@ -682,8 +685,8 @@ export const actions = {
 			return fail(400, { message: 'Invalid accounts payload.' });
 		}
 
-		if (!Array.isArray(selected) || selected.length === 0) {
-			return fail(400, { message: 'Select at least one account to add.' });
+		if (!Array.isArray(selected) || selected.length !== 1) {
+			return fail(400, { message: 'Review and add one account at a time.' });
 		}
 
 		const existing = await db.select().from(accountTable).where(eq(accountTable.userId, userId));
@@ -783,7 +786,11 @@ export const actions = {
 
 		return {
 			message: `Added ${added} account(s)${updated ? `, updated ${updated}` : ''}${savedPdfs ? `, saved ${savedPdfs} PDF(s)` : ''}, imported ${importedTxns} transaction(s).`,
-			confirmedDiscovery: true
+			confirmedAccount: {
+				type: selected[0].type,
+				institution: selected[0].institution,
+				accountNo: selected[0].accountNo
+			}
 		};
 	}
 };

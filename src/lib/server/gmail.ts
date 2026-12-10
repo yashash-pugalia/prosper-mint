@@ -1,10 +1,11 @@
 import { GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET } from '$env/static/private';
 import { Google } from 'arctic';
 import { eq } from 'drizzle-orm';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { db } from './db';
 import { parseBankAlertEmail, type ParsedEmailAlert } from './emailAlertParser';
 import { gmailConnectionTable } from './schema';
+
+export { extractPdfText } from './pdfText';
 
 export interface GmailEmailSummary {
 	id: string;
@@ -181,55 +182,6 @@ export async function fetchPdfAttachment(
 	const base64 = att.data.replace(/-/g, '+').replace(/_/g, '/');
 	const bytes = new Uint8Array(Buffer.from(base64, 'base64'));
 	return { filename: pdfPart.filename, bytes };
-}
-
-/** Attempts to unlock `pdfBytes` with `passwords` (and unencrypted) and extracts text. */
-export async function extractPdfText(
-	pdfBytes: Uint8Array,
-	passwords: string[]
-): Promise<{ text: string; pageCount: number; matchedPassword: string }> {
-	const attempts = ['', ...passwords];
-
-	for (const password of attempts) {
-		try {
-			// Pass a copy because pdfjs transfers/detaches the underlying ArrayBuffer
-			const doc = await getDocument({
-				data: pdfBytes.slice(),
-				password: password || undefined,
-				useSystemFonts: true
-			}).promise;
-
-			try {
-				const pages: string[] = [];
-				for (let i = 1; i <= doc.numPages; i++) {
-					const page = await doc.getPage(i);
-					const content = await page.getTextContent();
-					let pageText = '';
-					for (const item of content.items) {
-						if ('str' in item) {
-							pageText += item.str + (item.hasEOL ? '\n' : ' ');
-						}
-					}
-					pages.push(pageText.trim());
-				}
-				return {
-					text: pages.join('\n\n--- PAGE ---\n\n'),
-					pageCount: doc.numPages,
-					matchedPassword: password
-				};
-			} finally {
-				await doc.cleanup();
-			}
-		} catch (err) {
-			const name = err instanceof Error ? err.name : '';
-			if (name === 'PasswordException') {
-				continue;
-			}
-			throw err;
-		}
-	}
-
-	throw new Error('PDF_PASSWORD_FAILED');
 }
 
 interface FullGmailPart {

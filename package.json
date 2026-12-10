@@ -42,9 +42,9 @@
 		"arctic": "^1.9.2",
 		"dotenv": "^16.5.0",
 		"drizzle-orm": "^0.29.5",
-		"pdfjs-dist": "^6.5.438",
 		"svelte-persisted-store": "^0.7.0",
 		"svelte-sonner": "^0.3.28",
-		"theme-change": "^2.5.0"
+		"theme-change": "^2.5.0",
+		"unpdf": "^3.0.0"
 	}
 }

@@ -73,7 +73,7 @@
 		lockedSubjects: string[];
 		errors: string[];
 	} | null = null;
-	let selectedKeys: string[] = [];
+	let lastConfirmedKey = '';
 	let discovering = false;
 	let syncingAlertsId = 0;
 	let syncingStatementsId = 0;
@@ -98,13 +98,6 @@
 			openingPdfId = 0;
 		}
 	}
-
-	const accountKey = (a: DiscoveredAccount) => `${a.type}:${a.institution}:${a.accountNo}`;
-	const toggleSelected = (key: string) => {
-		selectedKeys = selectedKeys.includes(key)
-			? selectedKeys.filter((k) => k !== key)
-			: [...selectedKeys, key];
-	};
 
 	const formatDate = (d: string | Date | null | undefined) => {
 		if (!d) return '—';
@@ -156,13 +149,23 @@
 	$: if (form?.message) toast(form.message);
 	$: if (form?.discovery) {
 		discovery = form.discovery;
+		lastConfirmedKey = '';
 		discovering = false;
-		selectedKeys = form.discovery.accounts.map(accountKey);
 		uploadPdfModal?.close();
 		discoverModal?.showModal();
 	}
-	$: if (form?.confirmedDiscovery) {
-		discoverModal?.close();
+	$: if (form?.confirmedAccount && discovery) {
+		const confirmed = form.confirmedAccount;
+		const key = `${confirmed.type}:${confirmed.institution}:${confirmed.accountNo}`;
+		if (key !== lastConfirmedKey) {
+			lastConfirmedKey = key;
+			discovery = {
+				...discovery,
+				accounts: discovery.accounts.filter(
+					(a) => `${a.type}:${a.institution}:${a.accountNo}` !== key
+				)
+			};
+		}
 	}
 
 	function openEditAccount(account: AccountRow) {
@@ -1216,18 +1219,7 @@
 			{#if discovery.accounts.length > 0}
 				<div class="flex flex-col gap-3 max-h-80 overflow-y-auto mb-4">
 					{#each discovery.accounts as acc}
-						{@const key = accountKey(acc)}
-						{@const checked = selectedKeys.includes(key)}
-						<label
-							class="flex items-start gap-3 border rounded-xl p-3.5 cursor-pointer hover:bg-base-200/50 transition-colors"
-							class:border-neutral={checked}
-						>
-							<input
-								type="checkbox"
-								class="checkbox checkbox-sm mt-1"
-								{checked}
-								on:change={() => toggleSelected(key)}
-							/>
+						<div class="flex items-start gap-3 border rounded-xl p-3.5">
 							<div class="grow">
 								<div class="flex flex-wrap items-center gap-2">
 									<BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
@@ -1238,7 +1230,7 @@
 									<span class="badge badge-sm badge-outline">
 										{acc.type === 'credit' ? 'Credit Card' : 'Savings Account'}
 									</span>
-									<span class="font-mono text-sm">**** {acc.accountNo}</span>
+									<span class="font-mono text-sm">**** {acc.accountNo.slice(-4)}</span>
 									{#if acc.alreadyAdded}
 										<span class="badge badge-sm badge-info">Already added (will update)</span>
 									{/if}
@@ -1273,7 +1265,14 @@
 									{/if}
 								</div>
 							</div>
-						</label>
+							<form action="?/confirmAccounts" method="post" use:enhance>
+								<input type="hidden" name="customPassword" value={customPassword} />
+								<input type="hidden" name="accounts" value={JSON.stringify([acc])} />
+								<button class="btn btn-sm btn-neutral rounded-lg" type="submit">
+									{acc.alreadyAdded ? 'Review & Update' : 'Review & Add'}
+								</button>
+							</form>
+						</div>
 					{/each}
 				</div>
 
@@ -1281,26 +1280,14 @@
 					<form method="dialog">
 						<button class="btn btn-ghost rounded-xl">Cancel</button>
 					</form>
-					<form action="?/confirmAccounts" method="post" use:enhance>
-						<input type="hidden" name="customPassword" value={customPassword} />
-						<input
-							type="hidden"
-							name="accounts"
-							value={JSON.stringify(
-								discovery.accounts.filter((a) => selectedKeys.includes(accountKey(a)))
-							)}
-						/>
-						<button
-							class="btn btn-neutral rounded-xl"
-							type="submit"
-							disabled={selectedKeys.length === 0}
-						>
-							Confirm & Add ({selectedKeys.length})
-						</button>
-					</form>
+					<p class="self-center text-xs opacity-60">Review each account before adding it.</p>
 				</div>
 			{:else if !discovery.needsDobOrPassword}
-				<p class="text-sm opacity-70">No supported bank/card accounts found in those PDFs yet.</p>
+				<p class="text-sm opacity-70">
+					{lastConfirmedKey
+						? 'All discovered accounts have been reviewed.'
+						: 'No supported bank/card accounts found in those PDFs yet.'}
+				</p>
 			{/if}
 
 			{#if discovery.errors?.length}

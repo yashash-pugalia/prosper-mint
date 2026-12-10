@@ -1,8 +1,5 @@
 # Known Risks / Follow-ups
 
-## `pdfjs-dist` on Vercel Serverless (`src/lib/server/gmail.ts`)
+## Vercel deployment
 
-1. **Worker file tracing (`pdf.worker.mjs`):** `pdfjs-dist/legacy/build/pdf.mjs` loads `pdf.worker.mjs` dynamically at runtime. Vercel's Node.js file tracer may omit it in production (and Edge runtime is unsupported).
-   - **Fix later:** Explicitly import `pdfjs-dist/legacy/build/pdf.worker.mjs` (or switch to `unpdf` which packages a serverless-ready build).
-2. **10s Vercel Hobby timeout (`src/routes/(app)/accounts/+page.server.ts`):** `discoverAccounts` currently downloads and decrypts up to 15 PDFs sequentially in a single request, which can time out on Vercel Hobby if many statement emails match.
-   - **Fix later:** Cap `maxResults` lower (e.g. 5–8) or fetch/decrypt in parallel.
+PDF discovery now processes up to 15 matching messages in batches of three and adds one reviewed account per confirmation. The Gmail batch can still approach the Hobby function timeout, and this workspace has not verified `qpdf.wasm` file tracing in a deployed Vercel function. Confirm both against the deployed runtime before removing this file.

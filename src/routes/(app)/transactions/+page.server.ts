@@ -43,7 +43,7 @@ export const load = async ({ locals, url }) => {
 					? asc(sql`ABS(${transactionTable.amount})`)
 					: desc(transactionTable.createdAt);
 
-	const [transactions, groups, allUserTxns, allCounts] = await Promise.all([
+	const [transactions, groups, allUserTxns, allCounts, creditAccounts] = await Promise.all([
 		db.query.transactionTable.findMany({
 			where: and(
 				eq(transactionTable.userId, userId),
@@ -85,7 +85,17 @@ export const load = async ({ locals, url }) => {
 				noMerchantCount: sql<number>`count(*) filter (where ${transactionTable.merchant} is null or ${transactionTable.merchant} = '')::int`
 			})
 			.from(transactionTable)
-			.where(eq(transactionTable.userId, userId))
+			.where(eq(transactionTable.userId, userId)),
+		db
+			.select({
+				id: accountTable.id,
+				institution: accountTable.institution,
+				accountNo: accountTable.accountNo,
+				cardName: accountTable.cardName,
+				nickname: accountTable.nickname
+			})
+			.from(accountTable)
+			.where(and(eq(accountTable.userId, userId), eq(accountTable.type, 'credit')))
 	]);
 
 	const groupSummaries = groups.map((g) => {
@@ -97,6 +107,7 @@ export const load = async ({ locals, url }) => {
 
 	return {
 		transactions,
+		creditAccounts,
 		groups: groupSummaries,
 		recurring: detectRecurringTransactions(allUserTxns),
 		untaggedCount: allCounts[0]?.untaggedCount ?? 0,
@@ -164,7 +175,10 @@ export const actions = {
 		const tag = formData.get('tag')?.toString() || null;
 		const groupRaw = Number(formData.get('groupId'));
 		const groupId = Number.isInteger(groupRaw) && groupRaw > 0 ? groupRaw : null;
-		const excludeFromCashflow = formData.get('excludeFromCashflow') === 'on';
+		const linkedRaw = formData.get('linkedAccountId')?.toString() || '';
+		const linkedAccountId = linkedRaw ? Number(linkedRaw) : null;
+		const excludeFromCashflow =
+			formData.get('excludeFromCashflow') === 'on' || linkedAccountId !== null;
 
 		if (!id) return fail(400, { message: 'Transaction ID is required.' });
 		if (!Number.isInteger(accountId) || accountId <= 0) {
@@ -176,6 +190,22 @@ export const actions = {
 			.from(accountTable)
 			.where(and(eq(accountTable.id, accountId), eq(accountTable.userId, userId)));
 		if (!ownedAccount) return fail(400, { message: 'Account not found.' });
+		if (linkedRaw && (!Number.isInteger(linkedAccountId) || linkedAccountId! <= 0)) {
+			return fail(400, { message: 'Invalid linked credit card.' });
+		}
+		if (linkedAccountId) {
+			const [linkedAccount] = await db
+				.select({ id: accountTable.id })
+				.from(accountTable)
+				.where(
+					and(
+						eq(accountTable.id, linkedAccountId),
+						eq(accountTable.userId, userId),
+						eq(accountTable.type, 'credit')
+					)
+				);
+			if (!linkedAccount) return fail(400, { message: 'Linked credit card not found.' });
+		}
 
 		if (groupId !== null) {
 			const [ownedGroup] = await db
@@ -190,7 +220,7 @@ export const actions = {
 		try {
 			await db
 				.update(transactionTable)
-				.set({ accountId, merchant, notes, tag, groupId, excludeFromCashflow })
+				.set({ accountId, merchant, notes, tag, groupId, linkedAccountId, excludeFromCashflow })
 				.where(and(eq(transactionTable.id, id), eq(transactionTable.userId, userId)));
 			return { message: 'Transaction details updated successfully' };
 		} catch (e) {

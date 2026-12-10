@@ -653,6 +653,28 @@
 								</select>
 							</label>
 
+							{#if data.creditAccounts.length > 0}
+								<label class="form-control">
+									<div class="label">
+										<span class="label-text text-xs">Credit card bill paid (optional)</span>
+									</div>
+									<select
+										class="select select-sm select-bordered rounded-xl"
+										name="linkedAccountId"
+										value={t.linkedAccountId ?? ''}
+									>
+										<option value="">None</option>
+										{#each data.creditAccounts as card}
+											<option value={card.id}>
+												{card.nickname || card.cardName || card.institution} **{card.accountNo.slice(
+													-4
+												)}
+											</option>
+										{/each}
+									</select>
+								</label>
+							{/if}
+
 							<label class="form-control">
 								<div class="label">
 									<span class="label-text text-xs">Merchant/Payee/Payer</span>
