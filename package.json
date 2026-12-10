@@ -10,6 +10,7 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"lint": "prettier --check .",
 		"format": "prettier --write .",
+		"test": "esbuild src/lib/server/parsers.test.ts --bundle --format=esm --platform=node --packages=external --alias:'$lib=./src/lib' --outfile=.svelte-kit/parsers.test.mjs && node --test .svelte-kit/parsers.test.mjs && rm -f .svelte-kit/parsers.test.mjs",
 		"db:push": "drizzle-kit push",
 		"db:studio": "drizzle-kit studio"
 	},
@@ -36,10 +37,12 @@
 	"type": "module",
 	"dependencies": {
 		"@lucia-auth/adapter-drizzle": "^1.1.0",
+		"@neslinesli93/qpdf-wasm": "^0.3.1",
 		"@vercel/postgres": "^0.8.0",
 		"arctic": "^1.9.2",
 		"dotenv": "^16.5.0",
 		"drizzle-orm": "^0.29.5",
+		"pdfjs-dist": "^6.5.438",
 		"svelte-persisted-store": "^0.7.0",
 		"svelte-sonner": "^0.3.28",
 		"theme-change": "^2.5.0"
