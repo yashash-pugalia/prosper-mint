@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { generateState } from 'arctic';
-import { github } from '$lib/server/auth';
+import { github } from '#lib/server/auth.ts';
 
 import type { RequestEvent } from '@sveltejs/kit';
 
@@ -16,5 +16,5 @@ export async function GET(event: RequestEvent): Promise<Response> {
 		sameSite: 'lax'
 	});
 
-	redirect(302, url.toString());
+	redirect(302, url.toString(), { external: ['https://github.com'] });
 }

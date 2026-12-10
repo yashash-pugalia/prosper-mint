@@ -1,11 +1,19 @@
 <script lang="ts">
-	export let accounts: { id: number; institution: string }[] = [];
+	import { untrack } from 'svelte';
 
-	let transactions: { date: string; notes: string; amount: number; accountId: number }[] = [];
-	let selectedAccountId: number = accounts[0]?.id || 0;
-	let csvError = '';
-	let importStatus: 'idle' | 'loading' | 'success' | 'error' = 'idle';
-	let importMessage = '';
+	let { accounts = [] }: { accounts?: { id: number; institution: string }[] } = $props();
+
+	let transactions = $state<{ date: string; notes: string; amount: number; accountId: number }[]>(
+		[]
+	);
+	let selectedAccountId = $state(untrack(() => accounts[0]?.id || 0));
+	let csvError = $state('');
+	let importStatus = $state<'idle' | 'loading' | 'success' | 'error'>('idle');
+	let importMessage = $state('');
+
+	$effect(() => {
+		if (!selectedAccountId && accounts[0]?.id) selectedAccountId = accounts[0].id;
+	});
 
 	const handleFileChange = async (e: Event) => {
 		const input = e.target as HTMLInputElement;
@@ -86,18 +94,14 @@
 
 		<input
 			type="file"
-			class="file-input file-input-bordered w-full max-w-xs"
+			class="file-input w-full max-w-xs"
 			accept=".csv,.txt"
-			on:change={handleFileChange}
+			onchange={handleFileChange}
 		/>
 		{#if accounts.length > 0}
-			<label class="block mt-2"
-				>Select Account:
-				<select
-					class="select select-bordered ml-2"
-					bind:value={selectedAccountId}
-					on:change={handleAccountChange}
-				>
+			<label class="block mt-2">
+				Select Account:
+				<select class="select ml-2" bind:value={selectedAccountId} onchange={handleAccountChange}>
 					{#each accounts as account}
 						<option value={account.id}>{account.institution}</option>
 					{/each}
@@ -130,7 +134,7 @@
 			</div>
 			<button
 				class="btn btn-primary w-fit self-end mt-2"
-				on:click={importTransactions}
+				onclick={importTransactions}
 				disabled={importStatus === 'loading'}
 			>
 				{importStatus === 'loading' ? 'Importing...' : `Import ${transactions.length} Transactions`}

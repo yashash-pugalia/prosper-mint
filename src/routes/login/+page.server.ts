@@ -1,8 +1,8 @@
-import { dev } from '$app/environment';
-import { env } from '$env/dynamic/private';
-import { lucia } from '$lib/server/auth';
-import { db } from '$lib/server/db';
-import { emailOtpTable, userTable } from '$lib/server/schema';
+import { dev } from '$app/env';
+import { RESEND_API_KEY, RESEND_FROM } from '$app/env/private';
+import { lucia } from '#lib/server/auth.ts';
+import { db } from '#lib/server/db.ts';
+import { emailOtpTable, userTable } from '#lib/server/schema.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import { eq, sql } from 'drizzle-orm';
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
@@ -19,7 +19,7 @@ export const actions = {
 		if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
 			return fail(400, { message: 'Enter a valid email address.' });
 		}
-		if (!dev && !env.RESEND_API_KEY) {
+		if (!dev && !RESEND_API_KEY) {
 			return fail(500, { message: 'Email login is not configured.' });
 		}
 
@@ -35,15 +35,15 @@ export const actions = {
 				set: { codeHash, expiresAt, attempts: 0 }
 			});
 
-		if (env.RESEND_API_KEY) {
+		if (RESEND_API_KEY) {
 			const res = await fetch('https://api.resend.com/emails', {
 				method: 'POST',
 				headers: {
-					Authorization: `Bearer ${env.RESEND_API_KEY}`,
+					Authorization: `Bearer ${RESEND_API_KEY}`,
 					'Content-Type': 'application/json'
 				},
 				body: JSON.stringify({
-					from: env.RESEND_FROM || 'Prosper Mint <onboarding@resend.dev>',
+					from: RESEND_FROM || 'Prosper Mint <onboarding@resend.dev>',
 					to: [email],
 					subject: `Your Prosper Mint login code: ${code}`,
 					text: `Your one-time login code is ${code}. It expires in 10 minutes.`
@@ -60,7 +60,7 @@ export const actions = {
 			otpSent: true,
 			email,
 			message: `One-time code sent to ${email}`,
-			...(dev && !env.RESEND_API_KEY ? { devCode: code } : {})
+			...(dev && !RESEND_API_KEY ? { devCode: code } : {})
 		};
 	},
 

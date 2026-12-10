@@ -1,6 +1,6 @@
-import { db } from '$lib/server/db';
-import { computeAndSnapshotNetWorth } from '$lib/server/netWorth';
-import { customEntryTable, investmentTable } from '$lib/server/schema';
+import { db } from '#lib/server/db.ts';
+import { computeAndSnapshotNetWorth } from '#lib/server/netWorth.ts';
+import { customEntryTable, investmentTable } from '#lib/server/schema.ts';
 import { fail } from '@sveltejs/kit';
 import { and, desc, eq } from 'drizzle-orm';
 import { getNseData } from './nsedata';

@@ -1,36 +1,37 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
-	import BankLogo from '$lib/components/BankLogo.svelte';
+	import BankLogo from '#lib/components/BankLogo.svelte';
 	import Icon from '@iconify/svelte';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { fly } from 'svelte/transition';
-	import { queryParam, ssp } from 'sveltekit-search-params';
+	import { queryParameters, ssp } from 'sveltekit-search-params';
 	import { merchants, tags } from '../store';
 	import ImportModal from './ImportModal.svelte';
 
-	export let form;
-	export let data;
+	let { form, data } = $props();
 
-	let selectedTrIds: number[] = [];
-	let showDetailsId = 0;
-	let search = '';
-	let showRecurring = false;
-	let splitAmount = '';
-	let splitTag = '';
-	let splitNotes = '';
+	let selectedTrIds = $state<number[]>([]);
+	let showDetailsId = $state(0);
+	let search = $state('');
+	let showRecurring = $state(false);
+	let splitAmount = $state('');
+	let splitTag = $state('');
+	let splitNotes = $state('');
 
-	const filterTransactionType = queryParam('filterTransactionType', ssp.string('all'));
-	const sortBy = queryParam('sortBy', ssp.string('desc'));
-	const timeRange = queryParam('timeRange', ssp.string('all'));
-	const accountIdParam = queryParam('accountId', ssp.string(''));
-	const tagParam = queryParam('tag', ssp.string(''));
-	const groupIdParam = queryParam('groupId', ssp.string(''));
-	const untagged = queryParam('untagged', ssp.string(''));
-	const noMerchant = queryParam('noMerchant', ssp.string(''));
+	const params = queryParameters({
+		filterTransactionType: ssp.string('all'),
+		sortBy: ssp.string('desc'),
+		timeRange: ssp.string('all'),
+		accountId: ssp.string(''),
+		tag: ssp.string(''),
+		groupId: ssp.string(''),
+		untagged: ssp.string(''),
+		noMerchant: ssp.string('')
+	});
 
-	let addModalKind: 'expense' | 'income' = 'expense';
+	let addModalKind = $state<'expense' | 'income'>('expense');
 
 	const openAddModal = () =>
 		(document.getElementById('addTransactionModal') as HTMLDialogElement | null)?.showModal();
@@ -41,44 +42,47 @@
 	const openGroupsModal = () =>
 		(document.getElementById('groupsModal') as HTMLDialogElement | null)?.showModal();
 
-	$: hasActiveFilters =
+	const hasActiveFilters = $derived(
 		Boolean(search.trim()) ||
-		$filterTransactionType !== 'all' ||
-		$sortBy !== 'desc' ||
-		$timeRange !== 'all' ||
-		Boolean($accountIdParam) ||
-		Boolean($tagParam) ||
-		Boolean($groupIdParam) ||
-		$untagged === '1' ||
-		$noMerchant === '1';
+			params.filterTransactionType !== 'all' ||
+			params.sortBy !== 'desc' ||
+			params.timeRange !== 'all' ||
+			Boolean(params.accountId) ||
+			Boolean(params.tag) ||
+			Boolean(params.groupId) ||
+			params.untagged === '1' ||
+			params.noMerchant === '1'
+	);
 
 	function resetFilters() {
 		search = '';
-		$filterTransactionType = 'all';
-		$sortBy = 'desc';
-		$timeRange = 'all';
-		$accountIdParam = '';
-		$tagParam = '';
-		$groupIdParam = '';
-		$untagged = '';
-		$noMerchant = '';
+		params.filterTransactionType = 'all';
+		params.sortBy = 'desc';
+		params.timeRange = 'all';
+		params.accountId = '';
+		params.tag = '';
+		params.groupId = '';
+		params.untagged = '';
+		params.noMerchant = '';
 	}
 
-	$: visibleTransactions = data.transactions.filter((t) => {
-		const q = search.trim().toLowerCase();
-		if (!q) return true;
-		const acc = data.accounts.find((a) => a.id === t.accountId);
-		return (
-			t.merchant?.toLowerCase().includes(q) ||
-			t.tag?.toLowerCase().includes(q) ||
-			t.notes?.toLowerCase().includes(q) ||
-			acc?.institution.toLowerCase().includes(q) ||
-			acc?.accountNo.includes(q)
-		);
-	});
+	const visibleTransactions = $derived(
+		data.transactions.filter((t) => {
+			const q = search.trim().toLowerCase();
+			if (!q) return true;
+			const acc = data.accounts.find((a) => a.id === t.accountId);
+			return (
+				t.merchant?.toLowerCase().includes(q) ||
+				t.tag?.toLowerCase().includes(q) ||
+				t.notes?.toLowerCase().includes(q) ||
+				acc?.institution.toLowerCase().includes(q) ||
+				acc?.accountNo.includes(q)
+			);
+		})
+	);
 
-	$: groupedMonths = (() => {
-		if ($sortBy === 'amount_desc' || $sortBy === 'amount_asc') {
+	const groupedMonths = $derived.by(() => {
+		if (params.sortBy === 'amount_desc' || params.sortBy === 'amount_asc') {
 			return [{ label: 'All Matching Transactions', items: visibleTransactions }];
 		}
 		const groups = new Map<string, typeof visibleTransactions>();
@@ -89,10 +93,12 @@
 			groups.set(label, arr);
 		}
 		return [...groups.entries()].map(([label, items]) => ({ label, items }));
-	})();
+	});
 
-	$: parentIds = new Set(
-		data.transactions.map((t) => t.parentTransactionId).filter((id): id is number => Boolean(id))
+	const parentIds = $derived(
+		new Set(
+			data.transactions.map((t) => t.parentTransactionId).filter((id): id is number => Boolean(id))
+		)
 	);
 
 	function exportCsv() {
@@ -119,7 +125,9 @@
 		URL.revokeObjectURL(url);
 	}
 
-	$: if (form?.message) toast(form.message);
+	$effect(() => {
+		if (form?.message) toast(form.message);
+	});
 
 	onMount(() => {
 		if (!data.accounts.length) {
@@ -134,7 +142,7 @@
 		<button
 			type="button"
 			class="btn btn-sm sm:btn-md btn-neutral rounded-xl shadow-sm"
-			on:click={openAddModal}
+			onclick={openAddModal}
 		>
 			<Icon icon="material-symbols:add-rounded" class="text-lg" />
 			Add Transaction
@@ -154,14 +162,14 @@
 			{/if}
 			<button
 				class="btn btn-sm sm:btn-md bg-base-100 border rounded-xl shadow-sm"
-				on:click={openGroupsModal}
+				onclick={openGroupsModal}
 			>
 				<Icon icon="material-symbols:workspaces-outline" class="text-base" />
 				Groups ({data.groups.length})
 			</button>
 			<button
 				class="btn btn-sm sm:btn-md bg-base-100 border rounded-xl shadow-sm"
-				on:click={openImportModal}
+				onclick={openImportModal}
 			>
 				<Icon icon="material-symbols:upload" class="mr-1" /> Import CSV
 			</button>
@@ -174,7 +182,7 @@
 			{#if data.recurring.length > 0}
 				<button
 					type="button"
-					on:click={() => (showRecurring = !showRecurring)}
+					onclick={() => (showRecurring = !showRecurring)}
 					class="btn btn-xs sm:btn-sm bg-base-100 border rounded-xl shadow-sm"
 				>
 					<Icon icon="material-symbols:event-repeat-outline-rounded" />
@@ -188,10 +196,10 @@
 			{#each data.groups as g}
 				<button
 					type="button"
-					on:click={() => ($groupIdParam = $groupIdParam === String(g.id) ? '' : String(g.id))}
+					onclick={() => (params.groupId = params.groupId === String(g.id) ? '' : String(g.id))}
 					class="btn btn-xs sm:btn-sm rounded-xl border"
-					class:btn-neutral={$groupIdParam === String(g.id)}
-					class:bg-base-100={$groupIdParam !== String(g.id)}
+					class:btn-neutral={params.groupId === String(g.id)}
+					class:bg-base-100={params.groupId !== String(g.id)}
 				>
 					<span>{g.kind === 'refund' ? '↩' : '◈'} {g.name}</span>
 					<span class="opacity-70 tabular-nums">
@@ -232,28 +240,28 @@
 			<!-- Search + Fold-style filter toolbar -->
 			<div class="flex flex-col gap-2.5">
 				<input
-					class="input input-sm sm:input-md input-bordered rounded-xl w-full"
+					class="input input-sm sm:input-md rounded-xl w-full"
 					type="text"
 					placeholder="Search transactions by merchant, tag, bank, or notes..."
 					bind:value={search}
 				/>
 
 				<div class="flex flex-wrap gap-2 items-center">
-					<select class="select select-sm select-bordered rounded-xl" bind:value={$sortBy}>
+					<select class="select select-sm rounded-xl" bind:value={params.sortBy}>
 						<option value="desc">Newest first</option>
 						<option value="asc">Oldest first</option>
 						<option value="amount_desc">Amount: High to Low</option>
 						<option value="amount_asc">Amount: Low to High</option>
 					</select>
 
-					<select class="select select-sm select-bordered rounded-xl" bind:value={$timeRange}>
+					<select class="select select-sm rounded-xl" bind:value={params.timeRange}>
 						<option value="all">All time</option>
 						<option value="this_month">This month</option>
 						<option value="last_month">Last month</option>
 						<option value="last_30">Last 30 days</option>
 					</select>
 
-					<select class="select select-sm select-bordered rounded-xl" bind:value={$accountIdParam}>
+					<select class="select select-sm rounded-xl" bind:value={params.accountId}>
 						<option value="">All accounts</option>
 						{#each data.accounts as acc}
 							<option value={String(acc.id)}>
@@ -262,7 +270,7 @@
 						{/each}
 					</select>
 
-					<select class="select select-sm select-bordered rounded-xl" bind:value={$tagParam}>
+					<select class="select select-sm rounded-xl" bind:value={params.tag}>
 						<option value="">All tags</option>
 						{#each tags as tag}
 							<option value={tag}>{tag}</option>
@@ -270,7 +278,7 @@
 					</select>
 
 					{#if data.groups.length > 0}
-						<select class="select select-sm select-bordered rounded-xl" bind:value={$groupIdParam}>
+						<select class="select select-sm rounded-xl" bind:value={params.groupId}>
 							<option value="">All groups</option>
 							{#each data.groups as g}
 								<option value={String(g.id)}>{g.name}</option>
@@ -282,10 +290,11 @@
 						{#each [{ icon: 'material-symbols:arrow-circle-down-outline-rounded', type: 'income', tooltip: 'Incoming' }, { icon: 'material-symbols:arrow-circle-up-outline-rounded', type: 'expense', tooltip: 'Outgoing' }] as tab}
 							<button
 								class="btn btn-sm join-item tooltip btn-ghost"
-								class:btn-active={$filterTransactionType === tab.type}
+								class:btn-active={params.filterTransactionType === tab.type}
 								data-tip={tab.tooltip}
-								on:click={() =>
-									($filterTransactionType = $filterTransactionType === tab.type ? 'all' : tab.type)}
+								onclick={() =>
+									(params.filterTransactionType =
+										params.filterTransactionType === tab.type ? 'all' : tab.type)}
 							>
 								<Icon icon={tab.icon} class="text-lg" />
 							</button>
@@ -294,9 +303,9 @@
 
 					<button
 						class="btn btn-sm rounded-xl border"
-						class:btn-neutral={$untagged === '1'}
-						class:btn-ghost={$untagged !== '1'}
-						on:click={() => ($untagged = $untagged === '1' ? '' : '1')}
+						class:btn-neutral={params.untagged === '1'}
+						class:btn-ghost={params.untagged !== '1'}
+						onclick={() => (params.untagged = params.untagged === '1' ? '' : '1')}
 					>
 						Untagged
 						<span class="badge badge-xs">{data.untaggedCount}</span>
@@ -304,9 +313,9 @@
 
 					<button
 						class="btn btn-sm rounded-xl border"
-						class:btn-neutral={$noMerchant === '1'}
-						class:btn-ghost={$noMerchant !== '1'}
-						on:click={() => ($noMerchant = $noMerchant === '1' ? '' : '1')}
+						class:btn-neutral={params.noMerchant === '1'}
+						class:btn-ghost={params.noMerchant !== '1'}
+						onclick={() => (params.noMerchant = params.noMerchant === '1' ? '' : '1')}
 					>
 						No Merchant
 						<span class="badge badge-xs">{data.noMerchantCount}</span>
@@ -316,11 +325,11 @@
 						<button
 							class="btn btn-sm btn-ghost rounded-xl"
 							disabled={!hasActiveFilters}
-							on:click={resetFilters}
+							onclick={resetFilters}
 						>
 							Reset filters
 						</button>
-						<button class="btn btn-sm btn-outline rounded-xl" on:click={exportCsv}>
+						<button class="btn btn-sm btn-outline rounded-xl" onclick={exportCsv}>
 							<Icon icon="material-symbols:download" />
 							Export
 						</button>
@@ -377,9 +386,9 @@
 									{@const acc = data.accounts.find((a) => a.id === t.accountId)}
 									{@const grp = t.groupId ? data.groups.find((g) => g.id === t.groupId) : null}
 									<tr
-										class="hover rounded cursor-pointer"
+										class="row-hover rounded cursor-pointer"
 										class:opacity-60={t.excludeFromCashflow}
-										on:click={() => {
+										onclick={() => {
 											if (selectedTrIds.length)
 												selectedTrIds = selectedTrIds.includes(t.id)
 													? selectedTrIds.filter((i) => i !== t.id)
@@ -399,7 +408,7 @@
 												class="checkbox checkbox-sm"
 												bind:group={selectedTrIds}
 												value={t.id}
-												on:click|stopPropagation
+												onclick={(e) => e.stopPropagation()}
 											/>
 										</td>
 										<td>
@@ -467,9 +476,9 @@
 											{#if acc}
 												<div class="flex items-center gap-1.5">
 													<BankLogo institution={acc.institution} />
-													<span class="text-xs font-mono opacity-60"
-														>**{acc.accountNo.slice(-4)}</span
-													>
+													<span class="text-xs font-mono opacity-60">
+														**{acc.accountNo.slice(-4)}
+													</span>
 												</div>
 											{/if}
 										</td>
@@ -515,7 +524,7 @@
 				<form action="?/bulkUpdate" method="post" use:enhance class="flex gap-1.5">
 					<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
 					<input type="hidden" name="actionType" value="tag" />
-					<select name="value" class="select select-sm select-bordered rounded-xl grow" required>
+					<select name="value" class="select select-sm rounded-xl grow" required>
 						<option value="" disabled selected>Set tag...</option>
 						{#each tags as t}
 							<option value={t}>{t}</option>
@@ -532,7 +541,7 @@
 						name="value"
 						list="merchant-options"
 						placeholder="Set merchant..."
-						class="input input-sm input-bordered rounded-xl grow"
+						class="input input-sm rounded-xl grow"
 						required
 					/>
 					<button class="btn btn-sm btn-neutral rounded-xl" type="submit">Apply</button>
@@ -542,7 +551,7 @@
 					<form action="?/bulkUpdate" method="post" use:enhance class="flex gap-1.5">
 						<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
 						<input type="hidden" name="actionType" value="group" />
-						<select name="value" class="select select-sm select-bordered rounded-xl grow" required>
+						<select name="value" class="select select-sm rounded-xl grow" required>
 							<option value="" disabled selected>Assign group...</option>
 							{#each data.groups as g}
 								<option value={g.id}>{g.name}</option>
@@ -591,7 +600,7 @@
 					</button>
 				</form>
 
-				<button class="btn btn-sm btn-ghost rounded-xl" on:click={() => (selectedTrIds = [])}>
+				<button class="btn btn-sm btn-ghost rounded-xl" onclick={() => (selectedTrIds = [])}>
 					Deselect All
 				</button>
 			</div>
@@ -618,19 +627,15 @@
 								<button
 									class="btn btn-sm btn-square"
 									type="button"
-									on:click={() => (showDetailsId = 0)}
+									onclick={() => (showDetailsId = 0)}
 								>
 									<Icon icon="material-symbols:chevron-left-rounded" class="text-lg" />
 								</button>
 							</div>
 
-							<label class="form-control">
-								<div class="label"><span class="label-text text-xs">Tag</span></div>
-								<select
-									class="select select-sm select-bordered rounded-xl"
-									name="tag"
-									value={t.tag ?? ''}
-								>
+							<label class="flex flex-col gap-1">
+								<span class="text-xs opacity-75">Tag</span>
+								<select class="select select-sm w-full rounded-xl" name="tag" value={t.tag ?? ''}>
 									<option value="">Untagged</option>
 									{#each tags as tag}
 										<option value={tag}>{tag}</option>
@@ -638,10 +643,10 @@
 								</select>
 							</label>
 
-							<label class="form-control">
-								<div class="label"><span class="label-text text-xs">Account</span></div>
+							<label class="flex flex-col gap-1">
+								<span class="text-xs opacity-75">Account</span>
 								<select
-									class="select select-sm select-bordered rounded-xl"
+									class="select select-sm w-full rounded-xl"
 									name="accountId"
 									value={t.accountId}
 								>
@@ -654,12 +659,10 @@
 							</label>
 
 							{#if data.creditAccounts.length > 0}
-								<label class="form-control">
-									<div class="label">
-										<span class="label-text text-xs">Credit card bill paid (optional)</span>
-									</div>
+								<label class="flex flex-col gap-1">
+									<span class="text-xs opacity-75">Credit card bill paid (optional)</span>
 									<select
-										class="select select-sm select-bordered rounded-xl"
+										class="select select-sm w-full rounded-xl"
 										name="linkedAccountId"
 										value={t.linkedAccountId ?? ''}
 									>
@@ -675,26 +678,22 @@
 								</label>
 							{/if}
 
-							<label class="form-control">
-								<div class="label">
-									<span class="label-text text-xs">Merchant/Payee/Payer</span>
-								</div>
+							<label class="flex flex-col gap-1">
+								<span class="text-xs opacity-75">Merchant/Payee/Payer</span>
 								<input
 									type="text"
 									list="merchant-options"
-									class="input input-sm input-bordered rounded-xl"
+									class="input input-sm w-full rounded-xl"
 									name="merchant"
 									value={t.merchant ?? ''}
 								/>
 							</label>
 
 							{#if data.groups.length > 0}
-								<label class="form-control">
-									<div class="label">
-										<span class="label-text text-xs">Group / Refund Group</span>
-									</div>
+								<label class="flex flex-col gap-1">
+									<span class="text-xs opacity-75">Group / Refund Group</span>
 									<select
-										class="select select-sm select-bordered rounded-xl"
+										class="select select-sm w-full rounded-xl"
 										name="groupId"
 										value={t.groupId ?? ''}
 									>
@@ -706,20 +705,19 @@
 								</label>
 							{/if}
 
-							<label class="form-control">
-								<div class="label"><span class="label-text text-xs">Notes</span></div>
+							<label class="flex flex-col gap-1">
+								<span class="text-xs opacity-75">Notes</span>
 								<textarea
-									class="textarea textarea-sm textarea-bordered rounded-xl w-full"
+									class="textarea textarea-sm rounded-xl w-full"
 									placeholder="Notes"
 									name="notes"
-									value={t.notes}
-								/>
+									value={t.notes ?? ''}></textarea>
 							</label>
 
-							<label class="label cursor-pointer">
-								<span class="label-text text-xs"
-									>Exclude from Cash Flow (Self-transfer / CC Bill)</span
-								>
+							<label class="flex items-center justify-between gap-2 py-1 cursor-pointer">
+								<span class="text-xs opacity-75">
+									Exclude from Cash Flow (Self-transfer / CC Bill)
+								</span>
 								<input
 									type="checkbox"
 									name="excludeFromCashflow"
@@ -739,14 +737,15 @@
 						<!-- Split / Merge Split -->
 						<div class="border-t pt-3 flex flex-col gap-2">
 							<div class="flex items-center justify-between">
-								<span class="text-xs font-semibold uppercase tracking-wider opacity-60"
-									>Split Transaction</span
-								>
+								<span class="text-xs font-semibold uppercase tracking-wider opacity-60">
+									Split Transaction
+								</span>
 								{#if t.parentTransactionId || parentIds.has(t.id)}
 									<form action="?/mergeSplit" method="post" use:enhance>
 										<input type="hidden" name="id" value={t.id} />
-										<button class="btn btn-xs btn-ghost text-info" type="submit">Merge Split</button
-										>
+										<button class="btn btn-xs btn-ghost text-info" type="submit">
+											Merge Split
+										</button>
 									</form>
 								{/if}
 							</div>
@@ -759,13 +758,13 @@
 										name="splitAmount"
 										bind:value={splitAmount}
 										placeholder="Split ₹"
-										class="input input-xs input-bordered rounded-lg w-24"
+										class="input input-xs rounded-lg w-24"
 										required
 									/>
 									<select
 										name="splitTag"
 										bind:value={splitTag}
-										class="select select-xs select-bordered rounded-lg grow"
+										class="select select-xs rounded-lg grow"
 									>
 										<option value="">Same tag</option>
 										{#each tags as tag}
@@ -779,7 +778,7 @@
 										name="splitNotes"
 										bind:value={splitNotes}
 										placeholder="Split note (optional)"
-										class="input input-xs input-bordered rounded-lg grow"
+										class="input input-xs rounded-lg grow"
 									/>
 									<button class="btn btn-xs btn-outline rounded-lg" type="submit">Split</button>
 								</div>
@@ -794,7 +793,7 @@
 
 <datalist id="merchant-options">
 	{#each merchants as merchant}
-		<option value={merchant} />
+		<option value={merchant}></option>
 	{/each}
 </datalist>
 
@@ -830,7 +829,7 @@
 					class="btn btn-sm rounded-lg border-0"
 					class:btn-neutral={addModalKind === 'expense'}
 					class:btn-ghost={addModalKind !== 'expense'}
-					on:click={() => (addModalKind = 'expense')}
+					onclick={() => (addModalKind = 'expense')}
 				>
 					Expense (-)
 				</button>
@@ -839,41 +838,41 @@
 					class="btn btn-sm rounded-lg border-0"
 					class:btn-neutral={addModalKind === 'income'}
 					class:btn-ghost={addModalKind !== 'income'}
-					on:click={() => (addModalKind = 'income')}
+					onclick={() => (addModalKind = 'income')}
 				>
 					Income (+)
 				</button>
 			</div>
 
 			<div class="grid grid-cols-2 gap-2">
-				<label class="form-control">
-					<span class="label-text text-xs font-medium">Amount (₹)</span>
+				<label class="flex flex-col gap-1">
+					<span class="text-xs font-medium opacity-75">Amount (₹)</span>
 					<input
 						type="number"
 						step="0.01"
 						min="0.01"
 						name="amount"
 						placeholder="0.00"
-						class="input input-bordered rounded-xl"
+						class="input w-full rounded-xl"
 						required
 					/>
 				</label>
-				<label class="form-control">
-					<span class="label-text text-xs font-medium">Date & Time</span>
+				<label class="flex flex-col gap-1">
+					<span class="text-xs font-medium opacity-75">Date & Time</span>
 					<input
 						type="datetime-local"
 						name="date"
 						value={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
 							.toISOString()
 							.slice(0, 16)}
-						class="input input-bordered rounded-xl text-xs"
+						class="input w-full rounded-xl text-xs"
 					/>
 				</label>
 			</div>
 
-			<label class="form-control">
-				<span class="label-text text-xs font-medium">Account</span>
-				<select name="accountId" class="select select-bordered rounded-xl" required>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs font-medium opacity-75">Account</span>
+				<select name="accountId" class="select w-full rounded-xl" required>
 					{#each data.accounts as acc}
 						<option value={acc.id}>
 							{acc.nickname || acc.cardName || acc.institution}{acc.type === 'savings' ||
@@ -886,19 +885,19 @@
 			</label>
 
 			<div class="grid grid-cols-2 gap-2">
-				<label class="form-control">
-					<span class="label-text text-xs font-medium">Merchant / Payee</span>
+				<label class="flex flex-col gap-1">
+					<span class="text-xs font-medium opacity-75">Merchant / Payee</span>
 					<input
 						type="text"
 						name="merchant"
 						list="merchant-options"
 						placeholder="e.g. Swiggy"
-						class="input input-bordered rounded-xl"
+						class="input w-full rounded-xl"
 					/>
 				</label>
-				<label class="form-control">
-					<span class="label-text text-xs font-medium">Tag</span>
-					<select name="tag" class="select select-bordered rounded-xl">
+				<label class="flex flex-col gap-1">
+					<span class="text-xs font-medium opacity-75">Tag</span>
+					<select name="tag" class="select w-full rounded-xl">
 						<option value="">Auto-detect</option>
 						{#each tags as tag}
 							<option value={tag}>{tag}</option>
@@ -907,14 +906,13 @@
 				</label>
 			</div>
 
-			<label class="form-control">
-				<span class="label-text text-xs font-medium">Notes (optional)</span>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs font-medium opacity-75">Notes (optional)</span>
 				<textarea
 					name="notes"
 					rows="2"
 					placeholder="Add any details..."
-					class="textarea textarea-bordered rounded-xl"
-				></textarea>
+					class="textarea w-full rounded-xl"></textarea>
 			</label>
 
 			<button class="btn btn-neutral rounded-xl mt-1" type="submit">Save Transaction</button>
@@ -941,10 +939,10 @@
 				type="text"
 				name="name"
 				placeholder="e.g. Goa Trip or Amazon Return"
-				class="input input-sm input-bordered rounded-xl grow"
+				class="input input-sm rounded-xl grow"
 				required
 			/>
-			<select name="kind" class="select select-sm select-bordered rounded-xl">
+			<select name="kind" class="select select-sm rounded-xl">
 				<option value="group">Group</option>
 				<option value="refund">Refund</option>
 			</select>

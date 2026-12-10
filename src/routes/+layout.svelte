@@ -1,18 +1,17 @@
 <script lang="ts">
 	import { onNavigate } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import Icon from '@iconify/svelte';
 	import { onMount } from 'svelte';
 	import { Toaster } from 'svelte-sonner';
 	import { slide } from 'svelte/transition';
-	import 'tailwindcss/tailwind.css';
 	import { themeChange } from 'theme-change';
-	import './app.pcss';
+	import './app.css';
 
-	export let data;
+	let { data, children } = $props();
 
-	let showNav = true;
-	let theme: 'system' | 'dark' | 'light' = 'system';
+	let showNav = $state(true);
+	let theme = $state<'system' | 'dark' | 'light'>('system');
 
 	const navItems = [
 		{
@@ -52,6 +51,7 @@
 	});
 
 	onNavigate((navigation) => {
+		if (navigation.shallow && navigation.type === 'goto') return;
 		if (!document.startViewTransition) return;
 
 		return new Promise((resolve) => {
@@ -81,7 +81,7 @@
 			</a>
 		</div>
 
-		<button on:click={() => (showNav = !showNav)} class="btn btn-sm bg-base-100 border sm:hidden">
+		<button onclick={() => (showNav = !showNav)} class="btn btn-sm bg-base-100 border sm:hidden">
 			<Icon icon="material-symbols:menu-rounded" class="text-xl" />
 		</button>
 
@@ -92,7 +92,7 @@
 						class="flex flex-wrap items-center gap-1 bg-base-100/95 backdrop-blur border rounded-2xl p-1.5 shadow-sm w-full sm:w-auto"
 					>
 						{#each navItems as item}
-							{@const active = $page.route.id === item.routeId}
+							{@const active = page.route.id === item.routeId}
 							<a
 								href={item.href}
 								class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold uppercase tracking-wider transition-colors"
@@ -111,8 +111,8 @@
 						href="/profile"
 						class="w-10 h-10 rounded-2xl bg-base-100 border shadow-sm grid place-items-center font-semibold text-sm hover:bg-base-200 transition-colors"
 						title="Profile"
-						class:ring-2={$page.route.id === '/(app)/profile'}
-						class:ring-neutral={$page.route.id === '/(app)/profile'}
+						class:ring-2={page.route.id === '/(app)/profile'}
+						class:ring-neutral={page.route.id === '/(app)/profile'}
 					>
 						{(data.user.name?.[0] ?? data.user.email?.[0] ?? 'U').toUpperCase()}
 					</a>
@@ -129,9 +129,7 @@
 		{/if}
 	</nav>
 
-	<main class="grow">
-		<slot />
-	</main>
+	<main class="grow">{@render children?.()}</main>
 
 	<footer
 		class="mt-10 bg-base-100/80 backdrop-blur border rounded-2xl px-4 py-2 flex items-center gap-2 shadow-sm"

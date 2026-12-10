@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { page } from '$app/stores';
-	import BankLogo from '$lib/components/BankLogo.svelte';
+	import { page } from '$app/state';
+	import BankLogo from '#lib/components/BankLogo.svelte';
 	import Icon from '@iconify/svelte';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
-	export let data;
-	export let form;
+	let { data, form } = $props();
 
 	let uploadPdfModal: HTMLDialogElement;
 	let discoverModal: HTMLDialogElement;
@@ -15,16 +14,16 @@
 	let editAccountModal: HTMLDialogElement;
 	let autoDiscoverForm: HTMLFormElement;
 
-	let dob = data.user?.dob ?? '';
-	let phone = data.user?.phone ?? '';
-	let customerId = data.user?.customerId ?? '';
-	let customPassword = '';
-	let selectedAccountId = 0;
-	let txnPage = 0;
+	let dob = $state(untrack(() => data.user?.dob ?? ''));
+	let phone = $state(untrack(() => data.user?.phone ?? ''));
+	let customerId = $state(untrack(() => data.user?.customerId ?? ''));
+	let customPassword = $state('');
+	let selectedAccountId = $state(0);
+	let txnPage = $state(0);
 	const TXN_PAGE_SIZE = 5;
 
 	type AccountRow = (typeof data.accounts)[number];
-	let editingAccount: AccountRow | null = null;
+	let editingAccount = $state<AccountRow | null>(null);
 
 	type DiscoveredAccount = {
 		type: 'savings' | 'credit';
@@ -63,7 +62,7 @@
 			excludeFromCashflow?: boolean;
 		}[];
 	};
-	let discovery: {
+	let discovery = $state<{
 		connectionId: number;
 		connectionEmail: string;
 		query: string;
@@ -72,12 +71,12 @@
 		accounts: DiscoveredAccount[];
 		lockedSubjects: string[];
 		errors: string[];
-	} | null = null;
-	let lastConfirmedKey = '';
-	let discovering = false;
-	let syncingAlertsId = 0;
-	let syncingStatementsId = 0;
-	let openingPdfId = 0;
+	} | null>(null);
+	let lastConfirmedKey = $state('');
+	let discovering = $state(false);
+	let syncingAlertsId = $state(0);
+	let syncingStatementsId = $state(0);
+	let openingPdfId = $state(0);
 
 	async function openStatementPdf(cycleId: number) {
 		if (openingPdfId === cycleId) return;
@@ -88,7 +87,9 @@
 		try {
 			const res = await fetch(`/api/statements/${cycleId}?format=json`);
 			if (!res.ok) throw new Error(await res.text());
+
 			const { url } = (await res.json()) as { url: string };
+
 			if (tab) tab.location.href = url;
 			else window.open(url, '_blank', 'noopener,noreferrer');
 		} catch (err) {
@@ -114,59 +115,71 @@
 		cash: 'Cash'
 	};
 
-	$: bankAccounts = data.accounts.filter((a) => a.type === 'savings');
-	$: creditCards = data.accounts.filter((a) => a.type === 'credit');
-	$: walletAndCash = data.accounts.filter((a) => a.type === 'wallet' || a.type === 'cash');
-	$: allSelectableAccounts = [...bankAccounts, ...creditCards, ...walletAndCash];
-	$: activeAccount =
-		allSelectableAccounts.find((a) => a.id === selectedAccountId) ??
-		allSelectableAccounts[0] ??
-		null;
-	$: activeAccountTxns = activeAccount
-		? data.accountTransactions.filter((t) => t.accountId === activeAccount.id)
-		: [];
-	$: totalTxnPages = Math.max(1, Math.ceil(activeAccountTxns.length / TXN_PAGE_SIZE));
-	$: if (txnPage >= totalTxnPages) txnPage = totalTxnPages - 1;
-	$: paginatedTxns = activeAccountTxns.slice(
-		txnPage * TXN_PAGE_SIZE,
-		(txnPage + 1) * TXN_PAGE_SIZE
+	const bankAccounts = $derived(data.accounts.filter((a) => a.type === 'savings'));
+	const creditCards = $derived(data.accounts.filter((a) => a.type === 'credit'));
+	const walletAndCash = $derived(
+		data.accounts.filter((a) => a.type === 'wallet' || a.type === 'cash')
 	);
-	$: activeCardCycles =
+	const allSelectableAccounts = $derived([...bankAccounts, ...creditCards, ...walletAndCash]);
+	const activeAccount = $derived(
+		allSelectableAccounts.find((a) => a.id === selectedAccountId) ??
+			allSelectableAccounts[0] ??
+			null
+	);
+	const activeAccountTxns = $derived(
+		activeAccount ? data.accountTransactions.filter((t) => t.accountId === activeAccount.id) : []
+	);
+	const totalTxnPages = $derived(Math.max(1, Math.ceil(activeAccountTxns.length / TXN_PAGE_SIZE)));
+	$effect(() => {
+		if (txnPage >= totalTxnPages) txnPage = totalTxnPages - 1;
+	});
+	const paginatedTxns = $derived(
+		activeAccountTxns.slice(txnPage * TXN_PAGE_SIZE, (txnPage + 1) * TXN_PAGE_SIZE)
+	);
+	const activeCardCycles = $derived(
 		activeAccount?.type === 'credit'
 			? data.cardCycles.filter((c) => c.accountId === activeAccount.id)
-			: [];
-	$: activeSavingsStatements =
+			: []
+	);
+	const activeSavingsStatements = $derived(
 		activeAccount?.type === 'savings'
 			? data.cardCycles.filter((c) => c.accountId === activeAccount.id)
-			: [];
-	$: activeAccountNet = activeAccountTxns.reduce((sum, t) => sum + t.amount, 0);
+			: []
+	);
+	const activeAccountNet = $derived(activeAccountTxns.reduce((sum, t) => sum + t.amount, 0));
 
 	function selectAccount(id: number) {
 		selectedAccountId = id;
 		txnPage = 0;
 	}
 
-	$: if (form?.message) toast(form.message);
-	$: if (form?.discovery) {
-		discovery = form.discovery;
-		lastConfirmedKey = '';
-		discovering = false;
-		uploadPdfModal?.close();
-		discoverModal?.showModal();
-	}
-	$: if (form?.confirmedAccount && discovery) {
-		const confirmed = form.confirmedAccount;
-		const key = `${confirmed.type}:${confirmed.institution}:${confirmed.accountNo}`;
-		if (key !== lastConfirmedKey) {
-			lastConfirmedKey = key;
-			discovery = {
-				...discovery,
-				accounts: discovery.accounts.filter(
-					(a) => `${a.type}:${a.institution}:${a.accountNo}` !== key
-				)
-			};
+	$effect(() => {
+		if (form?.message) toast(form.message);
+	});
+	$effect(() => {
+		if (form?.discovery) {
+			discovery = form.discovery;
+			lastConfirmedKey = '';
+			discovering = false;
+			uploadPdfModal?.close();
+			discoverModal?.showModal();
 		}
-	}
+	});
+	$effect(() => {
+		if (form?.confirmedAccount && discovery) {
+			const confirmed = form.confirmedAccount;
+			const key = `${confirmed.type}:${confirmed.institution}:${confirmed.accountNo}`;
+			if (key !== lastConfirmedKey) {
+				lastConfirmedKey = key;
+				discovery = {
+					...discovery,
+					accounts: discovery.accounts.filter(
+						(a) => `${a.type}:${a.institution}:${a.accountNo}` !== key
+					)
+				};
+			}
+		}
+	});
 
 	function openEditAccount(account: AccountRow) {
 		editingAccount = account;
@@ -178,10 +191,10 @@
 		discoverModal = document.getElementById('discoverModal') as HTMLDialogElement;
 		walletModal = document.getElementById('walletModal') as HTMLDialogElement;
 		editAccountModal = document.getElementById('editAccountModal') as HTMLDialogElement;
-		if ($page.url.searchParams.get('gmail') === 'connected') {
+		if (page.url.searchParams.get('gmail') === 'connected') {
 			toast.success('Gmail connected');
 		}
-		if ($page.url.searchParams.get('discover') === '1' && data.gmailConnections.length > 0) {
+		if (page.url.searchParams.get('discover') === '1' && data.gmailConnections.length > 0) {
 			discovering = true;
 			discoverModal?.showModal();
 			autoDiscoverForm?.requestSubmit();
@@ -204,14 +217,14 @@
 			</a>
 			<button
 				class="btn btn-sm sm:btn-md bg-base-100 border rounded-xl shadow-sm"
-				on:click={() => uploadPdfModal.showModal()}
+				onclick={() => uploadPdfModal.showModal()}
 			>
 				<Icon icon="material-symbols:upload-file-outline" class="text-lg" />
 				Upload Statement PDF
 			</button>
 			<button
 				class="btn btn-sm sm:btn-md bg-base-100 border rounded-xl shadow-sm"
-				on:click={() => walletModal.showModal()}
+				onclick={() => walletModal.showModal()}
 			>
 				<Icon icon="material-symbols:account-balance-wallet-outline" class="text-lg" />
 				Add Wallet / Cash
@@ -344,7 +357,7 @@
 					{@const isSelected = activeAccount?.id === acc.id}
 					<button
 						type="button"
-						on:click={() => selectAccount(acc.id)}
+						onclick={() => selectAccount(acc.id)}
 						class="flex flex-col justify-between min-w-52 max-w-60 p-3 rounded-xl border text-left transition-all shrink-0"
 						class:bg-neutral={isSelected}
 						class:text-neutral-content={isSelected}
@@ -360,9 +373,9 @@
 								</span>
 							</div>
 							{#if acc.type === 'savings' || acc.type === 'credit'}
-								<span class="font-mono text-xs opacity-75 shrink-0"
-									>**{acc.accountNo.slice(-4)}</span
-								>
+								<span class="font-mono text-xs opacity-75 shrink-0">
+									**{acc.accountNo.slice(-4)}
+								</span>
 							{/if}
 						</div>
 						<div class="font-semibold text-sm mt-2 truncate">
@@ -416,7 +429,7 @@
 										type="button"
 										class="btn btn-ghost btn-square btn-xs"
 										title="Edit Account"
-										on:click={() => activeAccount && openEditAccount(activeAccount)}
+										onclick={() => activeAccount && openEditAccount(activeAccount)}
 									>
 										<Icon icon="material-symbols:edit-outline-rounded" class="text-base" />
 									</button>
@@ -434,8 +447,9 @@
 							</div>
 							<div class="px-5 pt-5 pb-3">
 								<div class="text-3xl font-bold tabular-nums">
-									<span class="text-lg align-top opacity-70 mr-0.5">₹</span
-									>{activeAccount.balance.toLocaleString('en-IN')}
+									<span class="text-lg align-top opacity-70 mr-0.5">
+										₹
+									</span>{activeAccount.balance.toLocaleString('en-IN')}
 								</div>
 								{#if activeAccount.lastSyncedAt}
 									<div class="text-[11px] opacity-55 mt-1">
@@ -453,7 +467,7 @@
 								<span class="uppercase text-xs font-medium tracking-wider opacity-60">{name}</span>
 								<button
 									class="btn btn-ghost btn-xs font-semibold tabular-nums"
-									on:click={() => {
+									onclick={() => {
 										if (value !== null) {
 											navigator.clipboard.writeText(value.toString());
 											toast.success('Copied to clipboard');
@@ -468,7 +482,7 @@
 
 						<button
 							class="btn btn-sm bg-base-200 border-0 rounded-xl mt-2"
-							on:click={() => {
+							onclick={() => {
 								if (!activeAccount) return;
 								navigator.clipboard.writeText(
 									`Bank Name: ${activeAccount.institution}\nAccount Number: ${activeAccount.accountNo}\nIFSC Code: ${activeAccount.ifsc ?? ''}\nSwift BIC: ${activeAccount.swift ?? ''}\nHolder's Name: ${data.user?.name ?? ''}`
@@ -518,7 +532,7 @@
 												type="button"
 												class="btn btn-xs btn-ghost rounded-lg"
 												disabled={openingPdfId === stmt.id}
-												on:click={() => openStatementPdf(stmt.id)}
+												onclick={() => openStatementPdf(stmt.id)}
 												title={stmt.storageKey ? 'Open saved PDF (R2)' : 'Fetch PDF from Gmail'}
 											>
 												{#if openingPdfId === stmt.id}
@@ -604,7 +618,7 @@
 										type="button"
 										class="btn btn-ghost btn-xs"
 										title="Edit Card"
-										on:click={() => activeAccount && openEditAccount(activeAccount)}
+										onclick={() => activeAccount && openEditAccount(activeAccount)}
 									>
 										<Icon icon="material-symbols:edit-outline-rounded" class="text-base" />
 									</button>
@@ -667,7 +681,7 @@
 												type="button"
 												class="btn btn-xs btn-ghost rounded-lg"
 												disabled={openingPdfId === cycle.id}
-												on:click={() => openStatementPdf(cycle.id)}
+												onclick={() => openStatementPdf(cycle.id)}
 												title={cycle.storageKey ? 'Open saved PDF (R2)' : 'Fetch PDF from Gmail'}
 											>
 												{#if openingPdfId === cycle.id}
@@ -715,7 +729,7 @@
 								type="button"
 								class="btn btn-ghost btn-sm btn-square"
 								title="Edit"
-								on:click={() => activeAccount && openEditAccount(activeAccount)}
+								onclick={() => activeAccount && openEditAccount(activeAccount)}
 							>
 								<Icon icon="material-symbols:edit-outline-rounded" class="text-lg" />
 							</button>
@@ -779,7 +793,7 @@
 							</thead>
 							<tbody>
 								{#each paginatedTxns as t (t.id)}
-									<tr class="hover">
+									<tr class="row-hover">
 										<td class="w-28">
 											<div class="text-xs font-medium truncate">
 												{t.createdAt.toLocaleString('en-IN', {
@@ -841,18 +855,18 @@
 									type="button"
 									class="btn btn-xs btn-ghost rounded-lg"
 									disabled={txnPage === 0}
-									on:click={() => (txnPage = Math.max(0, txnPage - 1))}
+									onclick={() => (txnPage = Math.max(0, txnPage - 1))}
 								>
 									← Prev
 								</button>
-								<span class="px-1.5 font-medium tabular-nums">
-									{txnPage + 1} / {totalTxnPages}
-								</span>
+
+								<span class="px-1.5 font-medium tabular-nums">{txnPage + 1} / {totalTxnPages}</span>
+
 								<button
 									type="button"
 									class="btn btn-xs btn-ghost rounded-lg"
 									disabled={txnPage >= totalTxnPages - 1}
-									on:click={() => (txnPage = Math.min(totalTxnPages - 1, txnPage + 1))}
+									onclick={() => (txnPage = Math.min(totalTxnPages - 1, txnPage + 1))}
 								>
 									Next →
 								</button>
@@ -883,30 +897,30 @@
 			}}
 		>
 			<h3 class="font-bold text-lg">Add Wallet or Cash</h3>
-			<label class="form-control">
-				<span class="label-text text-xs font-medium">Type</span>
-				<select name="type" class="select select-bordered rounded-xl">
+			<label class="flex flex-col gap-1">
+				<span class="text-xs font-medium opacity-75">Type</span>
+				<select name="type" class="select w-full rounded-xl">
 					<option value="wallet">Prepaid Wallet (Amazon Pay, PayTM, etc.)</option>
 					<option value="cash">Cash on Hand</option>
 				</select>
 			</label>
-			<label class="form-control">
-				<span class="label-text text-xs font-medium">Name</span>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs font-medium opacity-75">Name</span>
 				<input
 					type="text"
 					name="nickname"
-					class="input input-bordered rounded-xl"
+					class="input w-full rounded-xl"
 					placeholder="e.g. Amazon Pay or Wallet Cash"
 					required
 				/>
 			</label>
-			<label class="form-control">
-				<span class="label-text text-xs font-medium">Current Balance (₹)</span>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs font-medium opacity-75">Current Balance (₹)</span>
 				<input
 					type="number"
 					step="0.01"
 					name="balance"
-					class="input input-bordered rounded-xl"
+					class="input w-full rounded-xl"
 					value="0"
 					required
 				/>
@@ -940,47 +954,47 @@
 				<h3 class="font-bold text-lg">Edit {editingAccount.institution}</h3>
 				<input type="hidden" name="id" value={editingAccount.id} />
 
-				<label class="form-control">
-					<span class="label-text text-xs font-medium">Nickname</span>
+				<label class="flex flex-col gap-1">
+					<span class="text-xs font-medium opacity-75">Nickname</span>
 					<input
 						type="text"
 						name="nickname"
-						class="input input-bordered rounded-xl"
+						class="input w-full rounded-xl"
 						value={editingAccount.nickname ?? ''}
 						placeholder={editingAccount.cardName || editingAccount.institution}
 					/>
 				</label>
 
-				<label class="form-control">
-					<span class="label-text text-xs font-medium">
+				<label class="flex flex-col gap-1">
+					<span class="text-xs font-medium opacity-75">
 						{editingAccount.type === 'credit' ? 'Amount Due (₹)' : 'Balance (₹)'}
 					</span>
 					<input
 						type="number"
 						step="0.01"
 						name="balance"
-						class="input input-bordered rounded-xl"
+						class="input w-full rounded-xl"
 						value={editingAccount.balance}
 					/>
 				</label>
 
 				{#if editingAccount.type === 'credit'}
-					<label class="form-control">
-						<span class="label-text text-xs font-medium">Card Name</span>
+					<label class="flex flex-col gap-1">
+						<span class="text-xs font-medium opacity-75">Card Name</span>
 						<input
 							type="text"
 							name="cardName"
-							class="input input-bordered rounded-xl"
+							class="input w-full rounded-xl"
 							value={editingAccount.cardName ?? ''}
 							placeholder="e.g. Millennia, Swiggy, Tata Neu Plus"
 						/>
 					</label>
 
-					<label class="form-control">
-						<span class="label-text text-xs font-medium">Add-on of Primary Card (optional)</span>
+					<label class="flex flex-col gap-1">
+						<span class="text-xs font-medium opacity-75">Add-on of Primary Card (optional)</span>
 						<select
 							name="parentAccountId"
-							class="select select-bordered rounded-xl"
+							class="select w-full rounded-xl"
 							value={editingAccount.parentAccountId ?? ''}
 						>
 							<option value="">None (Primary Card)</option>
@@ -993,13 +1007,13 @@
 					</label>
 				{/if}
 
-				<label class="label cursor-pointer">
-					<span class="label-text text-sm">Include in Net Worth & Cash</span>
+				<label class="flex items-center justify-between py-1 cursor-pointer">
+					<span class="text-sm">Include in Net Worth & Cash</span>
 					<input
 						type="checkbox"
 						class="toggle toggle-sm"
 						checked={editingAccount.includeInNetWorth}
-						on:change={(e) => {
+						onchange={(e) => {
 							if (editingAccount) editingAccount.includeInNetWorth = e.currentTarget.checked;
 						}}
 					/>
@@ -1010,13 +1024,13 @@
 					/>
 				</label>
 
-				<label class="label cursor-pointer">
-					<span class="label-text text-sm">Mark Account Closed</span>
+				<label class="flex items-center justify-between py-1 cursor-pointer">
+					<span class="text-sm">Mark Account Closed</span>
 					<input
 						type="checkbox"
 						class="toggle toggle-sm"
 						checked={editingAccount.isClosed}
-						on:change={(e) => {
+						onchange={(e) => {
 							if (editingAccount) editingAccount.isClosed = e.currentTarget.checked;
 						}}
 					/>
@@ -1056,52 +1070,52 @@
 		>
 			<h3 class="font-bold text-lg">Upload Statement PDF</h3>
 
-			<label class="form-control">
-				<span class="label-text text-xs font-medium">Statement PDF</span>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs font-medium opacity-75">Statement PDF</span>
 				<input
 					type="file"
 					name="pdf"
 					accept="application/pdf,.pdf"
-					class="file-input file-input-bordered w-full rounded-xl"
+					class="file-input w-full rounded-xl"
 					required
 				/>
 			</label>
 
-			<label class="form-control">
-				<span class="label-text text-xs font-medium">Date of Birth (for statement password)</span>
-				<input type="date" name="dob" class="input input-bordered rounded-xl" bind:value={dob} />
+			<label class="flex flex-col gap-1">
+				<span class="text-xs font-medium opacity-75">Date of Birth (for statement password)</span>
+				<input type="date" name="dob" class="input w-full rounded-xl" bind:value={dob} />
 			</label>
 
-			<label class="form-control">
-				<span class="label-text text-xs font-medium"
-					>Mobile / Last 5 Digits (for SBI savings PDFs)</span
-				>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs font-medium opacity-75">
+					Mobile / Last 5 Digits (for SBI savings PDFs)
+				</span>
 				<input
 					type="tel"
 					name="phone"
-					class="input input-bordered rounded-xl"
+					class="input w-full rounded-xl"
 					bind:value={phone}
 					placeholder="e.g. 9876512345 or 12345"
 				/>
 			</label>
 
-			<label class="form-control">
-				<span class="label-text text-xs font-medium">Customer ID (for HDFC savings PDFs)</span>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs font-medium opacity-75">Customer ID (for HDFC savings PDFs)</span>
 				<input
 					type="text"
 					name="customerId"
-					class="input input-bordered rounded-xl"
+					class="input w-full rounded-xl"
 					bind:value={customerId}
 					placeholder="e.g. 12345678"
 				/>
 			</label>
 
-			<label class="form-control">
-				<span class="label-text text-xs font-medium">Custom PDF Password (optional)</span>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs font-medium opacity-75">Custom PDF Password (optional)</span>
 				<input
 					type="password"
 					name="customPassword"
-					class="input input-bordered rounded-xl"
+					class="input w-full rounded-xl"
 					bind:value={customPassword}
 					placeholder="Leave blank to auto-generate"
 				/>
@@ -1173,41 +1187,36 @@
 						</div>
 					{/if}
 					<input type="hidden" name="connectionId" value={discovery.connectionId} />
-					<label class="form-control">
-						<span class="label-text text-xs">Date of Birth (for statement passwords)</span>
-						<input
-							type="date"
-							name="dob"
-							class="input input-bordered input-sm rounded-lg"
-							bind:value={dob}
-						/>
+					<label class="flex flex-col gap-1">
+						<span class="text-xs opacity-75">Date of Birth (for statement passwords)</span>
+						<input type="date" name="dob" class="input input-sm rounded-lg" bind:value={dob} />
 					</label>
-					<label class="form-control">
-						<span class="label-text text-xs">Mobile / Last 5 (SBI)</span>
+					<label class="flex flex-col gap-1">
+						<span class="text-xs opacity-75">Mobile / Last 5 (SBI)</span>
 						<input
 							type="tel"
 							name="phone"
-							class="input input-bordered input-sm rounded-lg"
+							class="input input-sm rounded-lg"
 							bind:value={phone}
 							placeholder="Last 5 or full no."
 						/>
 					</label>
-					<label class="form-control">
-						<span class="label-text text-xs">Customer ID (HDFC savings)</span>
+					<label class="flex flex-col gap-1">
+						<span class="text-xs opacity-75">Customer ID (HDFC savings)</span>
 						<input
 							type="text"
 							name="customerId"
-							class="input input-bordered input-sm rounded-lg"
+							class="input input-sm rounded-lg"
 							bind:value={customerId}
 							placeholder="HDFC Customer ID"
 						/>
 					</label>
-					<label class="form-control grow">
-						<span class="label-text text-xs">Or Custom PDF Password</span>
+					<label class="flex flex-col gap-1 grow">
+						<span class="text-xs opacity-75">Or Custom PDF Password</span>
 						<input
 							type="password"
 							name="customPassword"
-							class="input input-bordered input-sm rounded-lg"
+							class="input input-sm rounded-lg"
 							bind:value={customPassword}
 							placeholder="Optional override"
 						/>

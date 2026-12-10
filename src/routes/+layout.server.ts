@@ -1,5 +1,5 @@
-import { db } from '$lib/server/db.js';
-import { accountTable, transactionTable } from '$lib/server/schema.js';
+import { db } from '#lib/server/db.js';
+import { accountTable, transactionTable } from '#lib/server/schema.js';
 import { desc, eq } from 'drizzle-orm';
 
 export const load = async ({ locals }) => ({

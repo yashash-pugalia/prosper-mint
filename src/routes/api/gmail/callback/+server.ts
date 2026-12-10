@@ -1,6 +1,6 @@
-import { db } from '$lib/server/db';
-import { createGmailOAuthClient } from '$lib/server/gmail';
-import { gmailConnectionTable } from '$lib/server/schema';
+import { db } from '#lib/server/db.ts';
+import { createGmailOAuthClient } from '#lib/server/gmail.ts';
+import { gmailConnectionTable } from '#lib/server/schema.ts';
 import { redirect, type RequestEvent } from '@sveltejs/kit';
 import { OAuth2RequestError } from 'arctic';
 import { and, eq } from 'drizzle-orm';

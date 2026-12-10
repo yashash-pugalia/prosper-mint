@@ -1,9 +1,10 @@
 <script lang="ts">
-	import BankLogo from '$lib/components/BankLogo.svelte';
-	import { buildMonthlyCashSeries } from '$lib/monthlyCash';
+	import BankLogo from '#lib/components/BankLogo.svelte';
+	import { buildMonthlyCashSeries } from '#lib/monthlyCash.ts';
 	import Icon from '@iconify/svelte';
+	import { untrack } from 'svelte';
 
-	export let data;
+	let { data } = $props();
 
 	const now = new Date();
 	const hour = now.getHours();
@@ -19,14 +20,16 @@
 					: 'TH';
 	const monthName = now.toLocaleString('en-US', { month: 'long' }).toUpperCase();
 	const weekday = now.toLocaleString('en-US', { weekday: 'long' }).toUpperCase();
-	const firstName = (data.user?.name?.split(' ')[0] ?? 'THERE').toUpperCase();
+	const firstName = $derived((data.user?.name?.split(' ')[0] ?? 'THERE').toUpperCase());
 
-	let summaryRange: 'this_month' | 'last_month' | 'all' = 'this_month';
+	let summaryRange = $state<'this_month' | 'last_month' | 'all'>('this_month');
 
-	$: cashAccounts = data.accounts.filter((a) => a.type !== 'credit' && !a.isClosed);
-	$: creditCards = data.accounts.filter((a) => a.type === 'credit' && !a.isClosed);
+	const cashAccounts = $derived(data.accounts.filter((a) => a.type !== 'credit' && !a.isClosed));
+	const creditCards = $derived(data.accounts.filter((a) => a.type === 'credit' && !a.isClosed));
 
-	let excludedIds: number[] = data.accounts.filter((a) => !a.includeInNetWorth).map((a) => a.id);
+	let excludedIds = $state<number[]>(
+		untrack(() => data.accounts.filter((a) => !a.includeInNetWorth).map((a) => a.id))
+	);
 
 	const toggleInclude = (id: number) => {
 		excludedIds = excludedIds.includes(id)
@@ -34,28 +37,32 @@
 			: [...excludedIds, id];
 	};
 
-	$: includedCashAccounts = cashAccounts.filter((a) => !excludedIds.includes(a.id));
-	$: includedCash = includedCashAccounts.reduce((sum, a) => sum + (a.balance || 0), 0);
-	$: totalCardDue = creditCards.reduce((sum, a) => sum + (a.balance || 0), 0);
+	const includedCashAccounts = $derived(cashAccounts.filter((a) => !excludedIds.includes(a.id)));
+	const includedCash = $derived(includedCashAccounts.reduce((sum, a) => sum + (a.balance || 0), 0));
+	const totalCardDue = $derived(creditCards.reduce((sum, a) => sum + (a.balance || 0), 0));
 
-	$: filteredCashflowTxns = data.allTransactions.filter((t) => {
-		if (t.excludeFromCashflow) return false;
-		if (summaryRange === 'all') return true;
-		const d = t.createdAt;
-		if (summaryRange === 'this_month') {
-			return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-		}
-		const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-		return d.getFullYear() === prev.getFullYear() && d.getMonth() === prev.getMonth();
-	});
+	const filteredCashflowTxns = $derived(
+		data.allTransactions.filter((t) => {
+			if (t.excludeFromCashflow) return false;
+			if (summaryRange === 'all') return true;
+			const d = t.createdAt;
+			if (summaryRange === 'this_month') {
+				return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+			}
+			const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+			return d.getFullYear() === prev.getFullYear() && d.getMonth() === prev.getMonth();
+		})
+	);
 
-	$: incoming = filteredCashflowTxns.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
-	$: outgoing = filteredCashflowTxns
-		.filter((t) => t.amount < 0)
-		.reduce((s, t) => s + Math.abs(t.amount), 0);
-	$: netFlow = incoming - outgoing;
+	const incoming = $derived(
+		filteredCashflowTxns.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0)
+	);
+	const outgoing = $derived(
+		filteredCashflowTxns.filter((t) => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0)
+	);
+	const netFlow = $derived(incoming - outgoing);
 
-	$: categoryBreakdown = (() => {
+	const categoryBreakdown = $derived.by(() => {
 		const map = new Map<string, number>();
 		for (const t of filteredCashflowTxns) {
 			if (t.amount >= 0) continue;
@@ -71,9 +78,9 @@
 			pct: outgoing ? Math.round((item.total / outgoing) * 100) : 0,
 			barPct: Math.round((item.total / max) * 100)
 		}));
-	})();
+	});
 
-	$: topMerchants = (() => {
+	const topMerchants = $derived.by(() => {
 		const map = new Map<string, number>();
 		for (const t of filteredCashflowTxns) {
 			if (t.amount >= 0) continue;
@@ -84,18 +91,20 @@
 			.map(([merchant, total]) => ({ merchant, total }))
 			.sort((a, b) => b.total - a.total)
 			.slice(0, 5);
-	})();
+	});
 
 	const formatInr = (val: number, maxFrac = 0) =>
 		Math.abs(val).toLocaleString('en-IN', {
 			maximumFractionDigits: maxFrac
 		});
 
-	let hoverIdx: number | null = null;
+	let hoverIdx = $state<number | null>(null);
 
-	$: monthlyPoints = buildMonthlyCashSeries(includedCashAccounts, data.statementCycles ?? [], now);
+	const monthlyPoints = $derived(
+		buildMonthlyCashSeries(includedCashAccounts, data.statementCycles ?? [], now)
+	);
 
-	$: sparkChart = (() => {
+	const sparkChart = $derived.by(() => {
 		const w = 520;
 		const h = 150;
 		const vals = monthlyPoints.map((p) => p.balance);
@@ -128,10 +137,11 @@
 			.join(' ');
 		const area = `${line} L${w},${h} L0,${h} Z`;
 		return { line, area, coords };
-	})();
+	});
 
-	$: hoveredPoint =
-		hoverIdx !== null && sparkChart.coords[hoverIdx] ? sparkChart.coords[hoverIdx] : null;
+	const hoveredPoint = $derived(
+		hoverIdx !== null && sparkChart.coords[hoverIdx] ? sparkChart.coords[hoverIdx] : null
+	);
 
 	const handleChartPointer = (clientX: number, target: EventTarget | null) => {
 		if (!(target instanceof HTMLElement) || sparkChart.coords.length === 0) return;
@@ -191,7 +201,7 @@
 						{@const included = !excludedIds.includes(account.id)}
 						<button
 							type="button"
-							on:click={() => toggleInclude(account.id)}
+							onclick={() => toggleInclude(account.id)}
 							class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-colors"
 							class:bg-base-200={included}
 							class:opacity-50={!included}
@@ -253,15 +263,15 @@
 				</span>
 			</div>
 
-			<!-- svelte-ignore a11y-no-static-element-interactions -->
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div
 				class="mt-4 -mx-5 relative h-36 select-none cursor-crosshair"
-				on:mousemove={(e) => handleChartPointer(e.clientX, e.currentTarget)}
-				on:touchmove={(e) => {
+				onmousemove={(e) => handleChartPointer(e.clientX, e.currentTarget)}
+				ontouchmove={(e) => {
 					if (e.touches[0]) handleChartPointer(e.touches[0].clientX, e.currentTarget);
 				}}
-				on:mouseleave={() => (hoverIdx = null)}
-				on:touchend={() => (hoverIdx = null)}
+				onmouseleave={() => (hoverIdx = null)}
+				ontouchend={() => (hoverIdx = null)}
 			>
 				<svg viewBox="0 0 520 150" class="w-full h-full block" preserveAspectRatio="none">
 					<defs>
@@ -321,7 +331,7 @@
 					<Icon icon="material-symbols:swap-vert-rounded" class="text-base" />
 					Cash Flow
 				</span>
-				<select bind:value={summaryRange} class="select select-xs select-bordered rounded-lg">
+				<select bind:value={summaryRange} class="select select-xs rounded-lg">
 					<option value="this_month">This Month</option>
 					<option value="last_month">Last Month</option>
 					<option value="all">All Time</option>

@@ -1,5 +1,5 @@
-import { db } from '$lib/server/db';
-import { userTable } from '$lib/server/schema';
+import { db } from '#lib/server/db.ts';
+import { userTable } from '#lib/server/schema.ts';
 import { fail } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 

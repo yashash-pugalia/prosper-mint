@@ -1,4 +1,4 @@
-import { inferTransactionMeta } from '$lib/categories';
+import { inferTransactionMeta } from '#lib/categories.ts';
 import { inferInstitutionFromSender } from './pdfPasswords';
 
 export interface ParsedTransaction {

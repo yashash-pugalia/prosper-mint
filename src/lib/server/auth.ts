@@ -2,14 +2,14 @@ import { DrizzlePostgreSQLAdapter } from '@lucia-auth/adapter-drizzle';
 import { GitHub, Google } from 'arctic';
 import { Lucia } from 'lucia';
 
-import { dev } from '$app/environment';
+import { dev } from '$app/env';
 import {
 	GITHUB_CLIENT_ID,
 	GITHUB_CLIENT_SECRET,
 	GOOGLE_OAUTH_CLIENT_ID,
 	GOOGLE_OAUTH_CLIENT_SECRET,
 	GOOGLE_OAUTH_REDIRECT_URI
-} from '$env/static/private';
+} from '$app/env/private';
 
 import { db } from './db';
 import { sessionTable, userTable } from './schema';

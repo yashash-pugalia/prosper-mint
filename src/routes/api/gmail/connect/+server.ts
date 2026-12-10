@@ -1,4 +1,4 @@
-import { createGmailOAuthClient } from '$lib/server/gmail';
+import { createGmailOAuthClient } from '#lib/server/gmail.ts';
 import { redirect, type RequestEvent } from '@sveltejs/kit';
 import { generateCodeVerifier, generateState } from 'arctic';
 
@@ -34,5 +34,5 @@ export async function GET(event: RequestEvent): Promise<Response> {
 		sameSite: 'lax'
 	});
 
-	redirect(302, url.toString());
+	redirect(302, url.toString(), { external: ['https://accounts.google.com'] });
 }

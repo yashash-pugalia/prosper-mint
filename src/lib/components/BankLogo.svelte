@@ -1,6 +1,6 @@
 <script lang="ts">
-	export let institution: string;
-	export let sizeClass = 'w-6 h-6';
+	let { institution, sizeClass = 'w-6 h-6' }: { institution: string; sizeClass?: string } =
+		$props();
 
 	const pngLogos = new Set(['HDFC BANK', 'ICICI BANK', 'STATE BANK OF INDIA']);
 
@@ -14,9 +14,9 @@
 		CASH: 'bg-emerald-700 text-white'
 	};
 
-	$: upper = (institution || '').toUpperCase().trim();
-	$: hasPng = pngLogos.has(upper);
-	$: initials =
+	const upper = $derived((institution || '').toUpperCase().trim());
+	const hasPng = $derived(pngLogos.has(upper));
+	const initials = $derived(
 		upper
 			.replace(/\bBANK\b/g, '')
 			.trim()
@@ -24,7 +24,8 @@
 			.filter(Boolean)
 			.slice(0, 2)
 			.map((w) => w[0])
-			.join('') || 'BK';
+			.join('') || 'BK'
+	);
 </script>
 
 {#if hasPng}

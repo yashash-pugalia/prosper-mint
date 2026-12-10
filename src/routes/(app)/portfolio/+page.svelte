@@ -1,21 +1,20 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { amountToINR } from '$lib';
-	import { CUSTOM_ASSET_CATEGORIES, CUSTOM_LIABILITY_CATEGORIES } from '$lib/categories';
+	import { amountToINR } from '#lib';
+	import { CUSTOM_ASSET_CATEGORIES, CUSTOM_LIABILITY_CATEGORIES } from '#lib/categories.ts';
 	import Icon from '@iconify/svelte';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { slide } from 'svelte/transition';
 
-	export let data;
-	export let form;
+	let { data, form } = $props();
 
 	let addInvestment: HTMLDialogElement;
 	let addMutualFund: HTMLDialogElement;
 	let addFixedDeposit: HTMLDialogElement;
 	let addCustomModal: HTMLDialogElement;
-	let customKind: 'asset' | 'liability' = 'asset';
-	let customDefaultCat = 'EPF';
+	let customKind = $state<'asset' | 'liability'>('asset');
+	let customDefaultCat = $state('EPF');
 
 	onMount(() => {
 		addInvestment = document.getElementById('addInvestment') as HTMLDialogElement;
@@ -24,7 +23,9 @@
 		addCustomModal = document.getElementById('addCustomModal') as HTMLDialogElement;
 	});
 
-	$: if (form?.message) toast(form.message);
+	$effect(() => {
+		if (form?.message) toast(form.message);
+	});
 
 	const calculateTotal = (inv: typeof data.investments) =>
 		amountToINR(
@@ -34,11 +35,11 @@
 			)
 		);
 
-	$: stocks = data.investments.filter((i) => i.type === 'stocks');
-	$: mfs = data.investments.filter((i) => i.type === 'mf');
-	$: fds = data.investments.filter((i) => i.type === 'fd');
-	$: customAssets = data.customEntries.filter((e) => e.kind === 'asset');
-	$: customLiabilities = data.customEntries.filter((e) => e.kind === 'liability');
+	const stocks = $derived(data.investments.filter((i) => i.type === 'stocks'));
+	const mfs = $derived(data.investments.filter((i) => i.type === 'mf'));
+	const fds = $derived(data.investments.filter((i) => i.type === 'fd'));
+	const customAssets = $derived(data.customEntries.filter((e) => e.kind === 'asset'));
+	const customLiabilities = $derived(data.customEntries.filter((e) => e.kind === 'liability'));
 
 	function openCustomModal(kind: 'asset' | 'liability', category = 'EPF') {
 		customKind = kind;
@@ -70,9 +71,9 @@
 		return d && mon && y ? `${d} ${mon} ${y}` : ymd;
 	};
 
-	let hoverIdx: number | null = null;
+	let hoverIdx = $state<number | null>(null);
 
-	$: historyChart = (() => {
+	const historyChart = $derived.by(() => {
 		const rawSnaps = data.netWorth.snapshots.length
 			? data.netWorth.snapshots
 			: [
@@ -120,17 +121,18 @@
 		const delta = last - first;
 		const deltaPct = first !== 0 ? (delta / Math.abs(first)) * 100 : null;
 		return { line, area: `${line} L${w},${h} L0,${h} Z`, coords, delta, deltaPct };
-	})();
+	});
 
-	$: hoveredSnap =
-		hoverIdx !== null && historyChart.coords[hoverIdx] ? historyChart.coords[hoverIdx] : null;
-	$: activeNetWorth = hoveredSnap ? hoveredSnap.netWorth : data.netWorth.netWorth;
-	$: activeLiquid = hoveredSnap ? hoveredSnap.liquid : data.netWorth.liquid;
-	$: activeInv = hoveredSnap
-		? hoveredSnap.investments
-		: data.netWorth.investments + data.netWorth.customAssets;
-	$: activeDebt = hoveredSnap ? hoveredSnap.debt : data.netWorth.debt;
-	$: activeAssets = activeLiquid + activeInv;
+	const hoveredSnap = $derived(
+		hoverIdx !== null && historyChart.coords[hoverIdx] ? historyChart.coords[hoverIdx] : null
+	);
+	const activeNetWorth = $derived(hoveredSnap ? hoveredSnap.netWorth : data.netWorth.netWorth);
+	const activeLiquid = $derived(hoveredSnap ? hoveredSnap.liquid : data.netWorth.liquid);
+	const activeInv = $derived(
+		hoveredSnap ? hoveredSnap.investments : data.netWorth.investments + data.netWorth.customAssets
+	);
+	const activeDebt = $derived(hoveredSnap ? hoveredSnap.debt : data.netWorth.debt);
+	const activeAssets = $derived(activeLiquid + activeInv);
 
 	const handleHistoryPointer = (clientX: number, target: EventTarget | null) => {
 		if (!(target instanceof HTMLElement) || historyChart.coords.length === 0) return;
@@ -153,13 +155,13 @@
 		<div class="flex flex-wrap gap-2">
 			<button
 				class="btn btn-sm btn-neutral rounded-xl"
-				on:click={() => openCustomModal('asset', 'EPF')}
+				onclick={() => openCustomModal('asset', 'EPF')}
 			>
 				<Icon icon="material-symbols:add" /> Add Asset (EPF/Gold/Insurance)
 			</button>
 			<button
 				class="btn btn-sm bg-base-100 border rounded-xl shadow-sm"
-				on:click={() => openCustomModal('liability', 'Loan')}
+				onclick={() => openCustomModal('liability', 'Loan')}
 			>
 				<Icon icon="material-symbols:add" /> Add Loan / Liability
 			</button>
@@ -224,9 +226,9 @@
 
 		<div class="lg:col-span-7 p-5 pb-0 flex flex-col justify-between">
 			<div class="flex items-center justify-between gap-2">
-				<span class="text-xs font-semibold uppercase tracking-wider opacity-60"
-					>Net Worth History</span
-				>
+				<span class="text-xs font-semibold uppercase tracking-wider opacity-60">
+					Net Worth History
+				</span>
 				<span class="text-xs opacity-50 tabular-nums">
 					{#if hoveredSnap}
 						{hoveredSnap.label}
@@ -239,15 +241,15 @@
 				</span>
 			</div>
 
-			<!-- svelte-ignore a11y-no-static-element-interactions -->
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div
 				class="mt-3 -mx-5 relative h-32 select-none cursor-crosshair"
-				on:mousemove={(e) => handleHistoryPointer(e.clientX, e.currentTarget)}
-				on:touchmove={(e) => {
+				onmousemove={(e) => handleHistoryPointer(e.clientX, e.currentTarget)}
+				ontouchmove={(e) => {
 					if (e.touches[0]) handleHistoryPointer(e.touches[0].clientX, e.currentTarget);
 				}}
-				on:mouseleave={() => (hoverIdx = null)}
-				on:touchend={() => (hoverIdx = null)}
+				onmouseleave={() => (hoverIdx = null)}
+				ontouchend={() => (hoverIdx = null)}
 			>
 				<svg viewBox="0 0 520 132" class="w-full h-full block" preserveAspectRatio="none">
 					<defs>
@@ -304,7 +306,7 @@
 		<div class="flex gap-2 items-center border-b px-5 py-3">
 			<span class="font-semibold text-sm uppercase tracking-wider opacity-70">Stocks</span>
 			<span class="ml-auto font-bold tabular-nums text-success">{calculateTotal(stocks)}</span>
-			<button class="btn btn-ghost btn-square btn-sm" on:click={() => addInvestment.showModal()}>
+			<button class="btn btn-ghost btn-square btn-sm" onclick={() => addInvestment.showModal()}>
 				<Icon icon="material-symbols:add-circle-outline" class="text-lg" />
 			</button>
 		</div>
@@ -363,7 +365,7 @@
 		<div class="flex gap-2 items-center border-b px-5 py-3">
 			<span class="font-semibold text-sm uppercase tracking-wider opacity-70">Mutual Funds</span>
 			<span class="ml-auto font-bold tabular-nums text-success">{calculateTotal(mfs)}</span>
-			<button class="btn btn-ghost btn-square btn-sm" on:click={() => addMutualFund.showModal()}>
+			<button class="btn btn-ghost btn-square btn-sm" onclick={() => addMutualFund.showModal()}>
 				<Icon icon="material-symbols:add-circle-outline" class="text-lg" />
 			</button>
 		</div>
@@ -403,7 +405,7 @@
 		<div class="flex gap-2 items-center border-b px-5 py-3">
 			<span class="font-semibold text-sm uppercase tracking-wider opacity-70">Fixed Deposits</span>
 			<span class="ml-auto font-bold tabular-nums text-success">{calculateTotal(fds)}</span>
-			<button class="btn btn-ghost btn-square btn-sm" on:click={() => addFixedDeposit.showModal()}>
+			<button class="btn btn-ghost btn-square btn-sm" onclick={() => addFixedDeposit.showModal()}>
 				<Icon icon="material-symbols:add-circle-outline" class="text-lg" />
 			</button>
 		</div>
@@ -482,9 +484,9 @@
 								{/if}
 							</div>
 							<div class="flex items-center gap-2 shrink-0">
-								<span class="font-semibold tabular-nums"
-									>₹{item.amount.toLocaleString('en-IN')}</span
-								>
+								<span class="font-semibold tabular-nums">
+									₹{item.amount.toLocaleString('en-IN')}
+								</span>
 								<form action="?/deleteCustomEntry" method="post" use:enhance>
 									<input type="hidden" name="id" value={item.id} />
 									<button class="btn btn-ghost btn-xs btn-square text-error" type="submit">
@@ -500,9 +502,9 @@
 
 		<section class="bg-base-100 rounded-2xl border shadow-sm overflow-hidden">
 			<div class="flex items-center justify-between border-b px-5 py-3">
-				<span class="font-semibold text-sm uppercase tracking-wider opacity-70"
-					>Loans & Liabilities</span
-				>
+				<span class="font-semibold text-sm uppercase tracking-wider opacity-70">
+					Loans & Liabilities
+				</span>
 				<span class="font-bold tabular-nums text-error">
 					-₹{customLiabilities.reduce((s, l) => s + l.amount, 0).toLocaleString('en-IN')}
 				</span>
@@ -515,9 +517,9 @@
 						<div class="px-5 py-3 flex items-center justify-between gap-2 text-sm">
 							<div class="min-w-0">
 								<div class="flex items-center gap-2">
-									<span class="badge badge-xs badge-error badge-outline uppercase"
-										>{item.category}</span
-									>
+									<span class="badge badge-xs badge-error badge-outline uppercase">
+										{item.category}
+									</span>
 									<span class="font-medium truncate">{item.name}</span>
 								</div>
 								{#if item.institution || item.notes}
@@ -564,28 +566,22 @@
 		>
 			<h3 class="font-bold text-lg">Add Stock</h3>
 			<input class="hidden" name="type" value="stocks" />
-			<label class="form-control">
-				<span class="label-text text-xs">Stock</span>
-				<select class="select select-bordered rounded-xl" name="name" required>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs opacity-75">Stock</span>
+				<select class="select w-full rounded-xl" name="name" required>
 					<option disabled selected value="">Select Stock</option>
 					{#each data.allStocks ?? [] as e}
 						<option value={e.symbol}>{e.companyName}</option>
 					{/each}
 				</select>
 			</label>
-			<label class="form-control">
-				<span class="label-text text-xs">Buy Price (₹)</span>
-				<input
-					type="number"
-					step="0.01"
-					class="input input-bordered rounded-xl"
-					name="amount"
-					required
-				/>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs opacity-75">Buy Price (₹)</span>
+				<input type="number" step="0.01" class="input w-full rounded-xl" name="amount" required />
 			</label>
-			<label class="form-control">
-				<span class="label-text text-xs">Quantity</span>
-				<input type="number" class="input input-bordered rounded-xl" name="quantity" required />
+			<label class="flex flex-col gap-1">
+				<span class="text-xs opacity-75">Quantity</span>
+				<input type="number" class="input w-full rounded-xl" name="quantity" required />
 			</label>
 			<button class="btn btn-neutral rounded-xl mt-2" type="submit">Save</button>
 		</form>
@@ -614,23 +610,17 @@
 		>
 			<h3 class="font-bold text-lg">Add Mutual Fund</h3>
 			<input class="hidden" name="type" value="mf" />
-			<label class="form-control">
-				<span class="label-text text-xs">Fund Name</span>
-				<input type="text" class="input input-bordered rounded-xl" name="name" required />
+			<label class="flex flex-col gap-1">
+				<span class="text-xs opacity-75">Fund Name</span>
+				<input type="text" class="input w-full rounded-xl" name="name" required />
 			</label>
-			<label class="form-control">
-				<span class="label-text text-xs">NAV / Unit Price (₹)</span>
-				<input
-					type="number"
-					step="0.01"
-					class="input input-bordered rounded-xl"
-					name="amount"
-					required
-				/>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs opacity-75">NAV / Unit Price (₹)</span>
+				<input type="number" step="0.01" class="input w-full rounded-xl" name="amount" required />
 			</label>
-			<label class="form-control">
-				<span class="label-text text-xs">Units</span>
-				<input type="number" class="input input-bordered rounded-xl" name="quantity" required />
+			<label class="flex flex-col gap-1">
+				<span class="text-xs opacity-75">Units</span>
+				<input type="number" class="input w-full rounded-xl" name="quantity" required />
 			</label>
 			<button class="btn btn-neutral rounded-xl mt-2" type="submit">Save</button>
 		</form>
@@ -659,61 +649,49 @@
 		>
 			<h3 class="font-bold text-lg">Add Fixed Deposit</h3>
 			<input class="hidden" name="type" value="fd" />
-			<label class="form-control">
-				<span class="label-text text-xs">FD Name</span>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs opacity-75">FD Name</span>
 				<input
 					type="text"
-					class="input input-bordered rounded-xl"
+					class="input w-full rounded-xl"
 					name="name"
 					placeholder="e.g. Emergency FD"
 					required
 				/>
 			</label>
-			<label class="form-control">
-				<span class="label-text text-xs">Institution</span>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs opacity-75">Institution</span>
 				<input
 					type="text"
-					class="input input-bordered rounded-xl"
+					class="input w-full rounded-xl"
 					name="institution"
 					placeholder="HDFC Bank"
 				/>
 			</label>
 			<div class="grid grid-cols-2 gap-2">
-				<label class="form-control">
-					<span class="label-text text-xs">Principal (₹)</span>
-					<input
-						type="number"
-						step="0.01"
-						class="input input-bordered rounded-xl"
-						name="amount"
-						required
-					/>
+				<label class="flex flex-col gap-1">
+					<span class="text-xs opacity-75">Principal (₹)</span>
+					<input type="number" step="0.01" class="input w-full rounded-xl" name="amount" required />
 				</label>
-				<label class="form-control">
-					<span class="label-text text-xs">Interest Rate (%)</span>
+				<label class="flex flex-col gap-1">
+					<span class="text-xs opacity-75">Interest Rate (%)</span>
 					<input
 						type="number"
 						step="0.1"
-						class="input input-bordered rounded-xl"
+						class="input w-full rounded-xl"
 						name="interestRate"
 						value="7.1"
 					/>
 				</label>
 			</div>
 			<div class="grid grid-cols-2 gap-2">
-				<label class="form-control">
-					<span class="label-text text-xs">Tenure (Years)</span>
-					<input
-						type="number"
-						class="input input-bordered rounded-xl"
-						name="quantity"
-						value="1"
-						required
-					/>
+				<label class="flex flex-col gap-1">
+					<span class="text-xs opacity-75">Tenure (Years)</span>
+					<input type="number" class="input w-full rounded-xl" name="quantity" value="1" required />
 				</label>
-				<label class="form-control">
-					<span class="label-text text-xs">Maturity Date</span>
-					<input type="date" class="input input-bordered rounded-xl" name="maturityDate" />
+				<label class="flex flex-col gap-1">
+					<span class="text-xs opacity-75">Maturity Date</span>
+					<input type="date" class="input w-full rounded-xl" name="maturityDate" />
 				</label>
 			</div>
 			<button class="btn btn-neutral rounded-xl mt-2" type="submit">Save</button>
@@ -745,46 +723,40 @@
 				{customKind === 'liability' ? 'Add Loan / Liability' : 'Add Asset (EPF / Gold / Insurance)'}
 			</h3>
 			<input type="hidden" name="kind" value={customKind} />
-			<label class="form-control">
-				<span class="label-text text-xs">Category</span>
-				<select name="category" class="select select-bordered rounded-xl" value={customDefaultCat}>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs opacity-75">Category</span>
+				<select name="category" class="select w-full rounded-xl" value={customDefaultCat}>
 					{#each customKind === 'liability' ? CUSTOM_LIABILITY_CATEGORIES : CUSTOM_ASSET_CATEGORIES as cat}
 						<option value={cat}>{cat}</option>
 					{/each}
 				</select>
 			</label>
-			<label class="form-control">
-				<span class="label-text text-xs">Name</span>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs opacity-75">Name</span>
 				<input
 					type="text"
 					name="name"
-					class="input input-bordered rounded-xl"
+					class="input w-full rounded-xl"
 					placeholder="e.g. EPF Balance or Term Life Cover"
 					required
 				/>
 			</label>
 			<div class="grid grid-cols-2 gap-2">
-				<label class="form-control">
-					<span class="label-text text-xs">Amount / Value (₹)</span>
-					<input
-						type="number"
-						step="0.01"
-						name="amount"
-						class="input input-bordered rounded-xl"
-						required
-					/>
+				<label class="flex flex-col gap-1">
+					<span class="text-xs opacity-75">Amount / Value (₹)</span>
+					<input type="number" step="0.01" name="amount" class="input w-full rounded-xl" required />
 				</label>
-				<label class="form-control">
-					<span class="label-text text-xs">Renewal / Due Date (optional)</span>
-					<input type="date" name="renewalDate" class="input input-bordered rounded-xl" />
+				<label class="flex flex-col gap-1">
+					<span class="text-xs opacity-75">Renewal / Due Date (optional)</span>
+					<input type="date" name="renewalDate" class="input w-full rounded-xl" />
 				</label>
 			</div>
-			<label class="form-control">
-				<span class="label-text text-xs">Institution / Notes (optional)</span>
+			<label class="flex flex-col gap-1">
+				<span class="text-xs opacity-75">Institution / Notes (optional)</span>
 				<input
 					type="text"
 					name="institution"
-					class="input input-bordered rounded-xl"
+					class="input w-full rounded-xl"
 					placeholder="EPFO / HDFC Ergo / SBI Home Loan"
 				/>
 			</label>

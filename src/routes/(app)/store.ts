@@ -1,4 +1,4 @@
-import { TAGS } from '$lib/categories';
+import { TAGS } from '#lib/categories.ts';
 
 export const banks = [
 	'HDFC Bank',

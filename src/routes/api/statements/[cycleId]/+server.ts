@@ -1,15 +1,15 @@
-import { db } from '$lib/server/db';
-import { fetchPdfAttachment, getValidAccessToken } from '$lib/server/gmail';
-import { decryptPdfBytes } from '$lib/server/pdfDecrypt';
-import { getCandidatePdfPasswords } from '$lib/server/pdfPasswords';
+import { db } from '#lib/server/db.ts';
+import { fetchPdfAttachment, getValidAccessToken } from '#lib/server/gmail.ts';
+import { decryptPdfBytes } from '#lib/server/pdfDecrypt.ts';
+import { getCandidatePdfPasswords } from '#lib/server/pdfPasswords.ts';
 import {
 	buildStatementStorageKey,
 	createPresignedPdfUrl,
 	isR2Configured,
 	putPdfObject,
 	sha256Hex
-} from '$lib/server/r2';
-import { accountTable, creditCardCycleTable, gmailConnectionTable } from '$lib/server/schema';
+} from '#lib/server/r2.ts';
+import { accountTable, creditCardCycleTable, gmailConnectionTable } from '#lib/server/schema.ts';
 import type { RequestHandler } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
 

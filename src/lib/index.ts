@@ -1,4 +1,4 @@
-// place files you want to import through the `$lib` alias in this folder.
+// place files you want to import through the `#lib` alias in this folder.
 
 export const amountToINR = (amount: number) => {
 	return amount.toLocaleString('en-IN', {

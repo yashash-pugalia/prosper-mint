@@ -3,15 +3,20 @@
 	import Icon from '@iconify/svelte';
 	import { toast } from 'svelte-sonner';
 
-	export let data;
-	export let form;
+	let { data, form } = $props();
 
-	let email = '';
-	let otpSent = false;
+	let email = $state('');
+	let otpSent = $state(false);
 
-	$: if (form?.message) toast(form.message);
-	$: if (form?.email) email = form.email;
-	$: if (typeof form?.otpSent === 'boolean') otpSent = form.otpSent;
+	$effect(() => {
+		if (form?.message) toast(form.message);
+	});
+	$effect(() => {
+		if (form?.email) email = form.email;
+	});
+	$effect(() => {
+		if (typeof form?.otpSent === 'boolean') otpSent = form.otpSent;
+	});
 </script>
 
 <div class="hero mt-32">
@@ -34,12 +39,12 @@
 				{:else}
 					{#if !otpSent}
 						<form class="flex flex-col gap-2" action="?/sendOtp" method="post" use:enhance>
-							<label class="form-control">
-								<span class="label-text text-xs">Email</span>
+							<label class="flex flex-col gap-1">
+								<span class="text-xs opacity-75">Email</span>
 								<input
 									type="email"
 									name="email"
-									class="input input-bordered"
+									class="input w-full"
 									placeholder="you@example.com"
 									bind:value={email}
 									required
@@ -56,20 +61,20 @@
 									<span class="badge badge-sm badge-info ml-1">Dev: {form.devCode}</span>
 								{/if}
 							</div>
-							<label class="form-control">
-								<span class="label-text text-xs">6-Digit Code</span>
+							<label class="flex flex-col gap-1">
+								<span class="text-xs opacity-75">6-Digit Code</span>
 								<input
 									type="text"
 									name="code"
 									inputmode="numeric"
 									maxlength="6"
-									class="input input-bordered font-mono tracking-widest"
+									class="input w-full font-mono tracking-widest"
 									placeholder="123456"
 									required
 								/>
 							</label>
 							<button class="btn btn-primary" type="submit">Verify & Sign In</button>
-							<button type="button" class="btn btn-ghost btn-xs" on:click={() => (otpSent = false)}>
+							<button type="button" class="btn btn-ghost btn-xs" onclick={() => (otpSent = false)}>
 								Use a different email
 							</button>
 						</form>

@@ -1,4 +1,4 @@
-import { google } from '$lib/server/auth';
+import { google } from '#lib/server/auth.ts';
 import { redirect } from '@sveltejs/kit';
 import { generateCodeVerifier, generateState } from 'arctic';
 
@@ -26,5 +26,5 @@ export async function GET(event: RequestEvent): Promise<Response> {
 		sameSite: 'lax'
 	});
 
-	redirect(302, url.toString());
+	redirect(302, url.toString(), { external: ['https://accounts.google.com'] });
 }

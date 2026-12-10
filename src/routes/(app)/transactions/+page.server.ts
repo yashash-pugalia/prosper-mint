@@ -1,7 +1,7 @@
-import { inferTransactionMeta } from '$lib/categories';
-import { detectRecurringTransactions } from '$lib/recurring';
-import { db } from '$lib/server/db';
-import { accountTable, transactionGroupTable, transactionTable } from '$lib/server/schema';
+import { inferTransactionMeta } from '#lib/categories.ts';
+import { detectRecurringTransactions } from '#lib/recurring.ts';
+import { db } from '#lib/server/db.ts';
+import { accountTable, transactionGroupTable, transactionTable } from '#lib/server/schema.ts';
 import { fail } from '@sveltejs/kit';
 import { and, asc, desc, eq, gte, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 

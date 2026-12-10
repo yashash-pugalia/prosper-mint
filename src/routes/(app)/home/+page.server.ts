@@ -1,7 +1,7 @@
-import { detectRecurringTransactions } from '$lib/recurring';
-import { db } from '$lib/server/db';
-import { computeAndSnapshotNetWorth } from '$lib/server/netWorth';
-import { creditCardCycleTable, transactionTable } from '$lib/server/schema';
+import { detectRecurringTransactions } from '#lib/recurring.ts';
+import { db } from '#lib/server/db.ts';
+import { computeAndSnapshotNetWorth } from '#lib/server/netWorth.ts';
+import { creditCardCycleTable, transactionTable } from '#lib/server/schema.ts';
 import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
 
 export const load = async ({ locals }) => {

@@ -1,38 +1,38 @@
-import { db } from '$lib/server/db';
+import { db } from '#lib/server/db.ts';
 import {
 	extractPdfText,
 	fetchBankAlertEmails,
 	fetchPdfAttachment,
 	getValidAccessToken,
 	searchGmailMessages
-} from '$lib/server/gmail';
+} from '#lib/server/gmail.ts';
 import {
 	getCandidatePdfPasswords,
 	inferAccountTypeFromHeader,
 	inferInstitutionFromSender
-} from '$lib/server/pdfPasswords';
-import { decryptPdfBytes } from '$lib/server/pdfDecrypt';
-import { parseStatementPdf, type ParsedAccountCandidate } from '$lib/server/statementParser';
+} from '#lib/server/pdfPasswords.ts';
+import { decryptPdfBytes } from '#lib/server/pdfDecrypt.ts';
+import { parseStatementPdf, type ParsedAccountCandidate } from '#lib/server/statementParser.ts';
 import {
 	buildStatementStorageKey,
 	deletePdfObject,
 	isR2Configured,
 	putPdfObject,
 	sha256Hex
-} from '$lib/server/r2';
+} from '#lib/server/r2.ts';
 import {
 	DEFAULT_STATEMENT_QUERY,
 	findOrCreateStatementAccount,
 	persistStatementRecordAndPdf,
 	syncStatementsForConnection
-} from '$lib/server/statementSync';
+} from '#lib/server/statementSync.ts';
 import {
 	accountTable,
 	creditCardCycleTable,
 	gmailConnectionTable,
 	transactionTable,
 	userTable
-} from '$lib/server/schema';
+} from '#lib/server/schema.ts';
 import { fail } from '@sveltejs/kit';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 

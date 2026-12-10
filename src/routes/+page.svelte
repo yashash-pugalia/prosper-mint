@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
 
-	let loaded = false;
+	let loaded = $state(false);
 
 	onMount(() => (loaded = true));
 </script>

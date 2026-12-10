@@ -1,6 +1,6 @@
-import { db } from '$lib/server/db';
-import { gmailConnectionTable, userTable } from '$lib/server/schema';
-import { syncStatementsForConnection } from '$lib/server/statementSync';
+import { db } from '#lib/server/db.ts';
+import { gmailConnectionTable, userTable } from '#lib/server/schema.ts';
+import { syncStatementsForConnection } from '#lib/server/statementSync.ts';
 import type { RequestHandler } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { timingSafeEqual } from 'node:crypto';

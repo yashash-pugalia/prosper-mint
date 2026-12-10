@@ -1,4 +1,4 @@
-import { GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET } from '$env/static/private';
+import { GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET } from '$app/env/private';
 import { Google } from 'arctic';
 import { eq } from 'drizzle-orm';
 import { db } from './db';
@@ -249,6 +249,7 @@ export async function fetchBankAlertEmails(
 		const profileRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
 			headers: { Authorization: `Bearer ${accessToken}` }
 		});
+
 		if (profileRes.ok) {
 			const profile: { historyId?: string } = await profileRes.json();
 			newHistoryId = profile.historyId ?? newHistoryId;

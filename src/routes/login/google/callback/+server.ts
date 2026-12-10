@@ -1,6 +1,6 @@
-import { google, lucia } from '$lib/server/auth';
-import { db } from '$lib/server/db';
-import { oauthAccountTable, userTable } from '$lib/server/schema';
+import { google, lucia } from '#lib/server/auth.ts';
+import { db } from '#lib/server/db.ts';
+import { oauthAccountTable, userTable } from '#lib/server/schema.ts';
 import { OAuth2RequestError } from 'arctic';
 import { and, eq } from 'drizzle-orm';
 
