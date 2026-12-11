@@ -13,7 +13,6 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import Icon from '@iconify/svelte';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -34,7 +33,7 @@
 
 	let addModalOpen = $state(false);
 	let groupsModalOpen = $state(false);
-	let mobileFiltersOpen = $state(false);
+	let filtersOpen = $state(false);
 
 	const params = queryParameters({
 		filterTransactionType: ssp.string('all'),
@@ -181,8 +180,8 @@
 </script>
 
 <div class="flex flex-col gap-3 sm:gap-4 py-1 sm:py-2">
-	<!-- Mobile compact action bar -->
-	<div class="flex sm:hidden flex-wrap items-center gap-1.5">
+	<!-- Action bar -->
+	<div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
 		<Button size="sm" class="rounded-xl shrink-0" onclick={() => (addModalOpen = true)}>
 			<Icon icon="material-symbols:add-rounded" class="text-base" />
 			Add
@@ -205,30 +204,6 @@
 			<Icon icon="material-symbols:download" class="text-base" />
 			Export
 		</Button>
-	</div>
-
-	<!-- Desktop action bar -->
-	<div class="hidden sm:flex flex-wrap gap-3 justify-between items-center">
-		<Button
-			size="default"
-			class="h-10 px-4 rounded-xl shadow-sm"
-			onclick={() => (addModalOpen = true)}
-		>
-			<Icon icon="material-symbols:add-rounded" class="text-lg" />
-			Add Transaction
-		</Button>
-
-		<div class="flex flex-wrap gap-2">
-			<Button
-				variant="outline"
-				size="default"
-				class="h-10 px-4 bg-card rounded-xl shadow-sm"
-				onclick={() => (groupsModalOpen = true)}
-			>
-				<Icon icon="material-symbols:workspaces-outline" class="text-base" />
-				Groups ({data.groups.length})
-			</Button>
-		</div>
 	</div>
 
 	<!-- Recurring Expenses & Refund Groups Summary -->
@@ -291,7 +266,7 @@
 
 	<div class="flex flex-col lg:flex-row gap-4 w-full items-start">
 		<div class="bg-card flex flex-col w-full min-w-0 p-3 sm:p-4 gap-3 border rounded-2xl shadow-sm">
-			<!-- Search + Mobile filter trigger / Desktop filter toolbar -->
+			<!-- Search + filter modal trigger -->
 			<div class="flex flex-col gap-2.5">
 				<div class="flex items-center gap-2">
 					<div class="relative grow">
@@ -309,9 +284,9 @@
 					<Button
 						variant={activeFilterCount > 0 ? 'default' : 'outline'}
 						size="icon"
-						class="sm:hidden rounded-xl shrink-0 relative"
+						class="rounded-xl shrink-0 relative"
 						aria-label="Filter transactions"
-						onclick={() => (mobileFiltersOpen = true)}
+						onclick={() => (filtersOpen = true)}
 					>
 						<Icon icon="material-symbols:tune-rounded" class="text-lg" />
 						{#if activeFilterCount > 0}
@@ -325,7 +300,7 @@
 				</div>
 
 				{#if activeFilterCount > 0}
-					<div class="flex sm:hidden items-center justify-between text-xs px-1">
+					<div class="flex items-center justify-between text-xs px-1">
 						<span class="text-muted-foreground">
 							{activeFilterCount} filter{activeFilterCount > 1 ? 's' : ''} active · {visibleTransactions.length}
 							shown
@@ -339,128 +314,6 @@
 						</button>
 					</div>
 				{/if}
-
-				<div class="hidden sm:flex flex-wrap gap-1.5 items-center">
-					<NativeSelect.Root size="sm" class="rounded-xl" bind:value={params.sortBy}>
-						<NativeSelect.Option value="desc">Newest first</NativeSelect.Option>
-						<NativeSelect.Option value="asc">Oldest first</NativeSelect.Option>
-						<NativeSelect.Option value="amount_desc">Amount: High to Low</NativeSelect.Option>
-						<NativeSelect.Option value="amount_asc">Amount: Low to High</NativeSelect.Option>
-					</NativeSelect.Root>
-
-					<NativeSelect.Root size="sm" class="rounded-xl" bind:value={params.timeRange}>
-						<NativeSelect.Option value="all">All time</NativeSelect.Option>
-						<NativeSelect.Option value="this_month">This month</NativeSelect.Option>
-						<NativeSelect.Option value="last_month">Last month</NativeSelect.Option>
-						<NativeSelect.Option value="last_30">Last 30 days</NativeSelect.Option>
-					</NativeSelect.Root>
-
-					<NativeSelect.Root size="sm" class="rounded-xl max-w-44" bind:value={params.accountId}>
-						<NativeSelect.Option value="">All accounts</NativeSelect.Option>
-						{#each data.accounts as acc}
-							<NativeSelect.Option value={String(acc.id)}>
-								{acc.cardName || acc.institution} **{acc.accountNo.slice(-4)}
-							</NativeSelect.Option>
-						{/each}
-					</NativeSelect.Root>
-
-					<NativeSelect.Root size="sm" class="rounded-xl max-w-36" bind:value={params.tag}>
-						<NativeSelect.Option value="">All tags</NativeSelect.Option>
-						{#each tags as tag}
-							<NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
-						{/each}
-					</NativeSelect.Root>
-
-					{#if data.groups.length > 0}
-						<NativeSelect.Root size="sm" class="rounded-xl max-w-36" bind:value={params.groupId}>
-							<NativeSelect.Option value="">All groups</NativeSelect.Option>
-							{#each data.groups as g}
-								<NativeSelect.Option value={String(g.id)}>{g.name}</NativeSelect.Option>
-							{/each}
-						</NativeSelect.Root>
-					{/if}
-
-					<div class="inline-flex items-center border rounded-xl bg-card p-0.5">
-						{#each [{ icon: 'material-symbols:arrow-circle-down-outline-rounded', type: 'income', tooltip: 'Incoming' }, { icon: 'material-symbols:arrow-circle-up-outline-rounded', type: 'expense', tooltip: 'Outgoing' }] as tab}
-							{@const activeTab = params.filterTransactionType === tab.type}
-							<Tooltip.Root>
-								<Tooltip.Trigger>
-									{#snippet child({ props })}
-										<Button
-											{...props}
-											variant={activeTab ? 'secondary' : 'ghost'}
-											size="icon-sm"
-											class="rounded-lg"
-											aria-label={tab.tooltip}
-											aria-pressed={activeTab}
-											onclick={() => (params.filterTransactionType = activeTab ? 'all' : tab.type)}
-										>
-											<Icon icon={tab.icon} class="text-lg" />
-										</Button>
-									{/snippet}
-								</Tooltip.Trigger>
-								<Tooltip.Content>{tab.tooltip}</Tooltip.Content>
-							</Tooltip.Root>
-						{/each}
-						<Tooltip.Root>
-							<Tooltip.Trigger>
-								{#snippet child({ props })}
-									<Button
-										{...props}
-										variant={excludedOnly ? 'secondary' : 'ghost'}
-										size="icon-sm"
-										class="rounded-lg"
-										aria-label="Excluded from cash flow"
-										aria-pressed={excludedOnly}
-										onclick={() => (excludedOnly = !excludedOnly)}
-									>
-										<Icon
-											icon="material-symbols:visibility-off-outline-rounded"
-											class="text-base"
-										/>
-									</Button>
-								{/snippet}
-							</Tooltip.Trigger>
-							<Tooltip.Content>Excluded from cash flow</Tooltip.Content>
-						</Tooltip.Root>
-					</div>
-
-					<Button
-						variant={params.untagged === '1' ? 'default' : 'outline'}
-						size="sm"
-						class="rounded-xl"
-						onclick={() => (params.untagged = params.untagged === '1' ? '' : '1')}
-					>
-						Untagged
-						<Badge variant="secondary" class="text-[10px] px-1.5 h-4">{data.untaggedCount}</Badge>
-					</Button>
-
-					<Button
-						variant={params.noMerchant === '1' ? 'default' : 'outline'}
-						size="sm"
-						class="rounded-xl"
-						onclick={() => (params.noMerchant = params.noMerchant === '1' ? '' : '1')}
-					>
-						No Merchant
-						<Badge variant="secondary" class="text-[10px] px-1.5 h-4">{data.noMerchantCount}</Badge>
-					</Button>
-
-					<div class="ml-auto flex gap-1.5">
-						<Button
-							variant="ghost"
-							size="sm"
-							class="rounded-xl"
-							disabled={!hasActiveFilters}
-							onclick={resetFilters}
-						>
-							Reset filters
-						</Button>
-						<Button variant="outline" size="sm" class="rounded-xl" onclick={exportCsv}>
-							<Icon icon="material-symbols:download" />
-							Export
-						</Button>
-					</div>
-				</div>
 			</div>
 
 			{#if visibleTransactions.length === 0}
@@ -1284,8 +1137,8 @@
 	</Dialog.Content>
 </Dialog.Root>
 
-<!-- Mobile Filter Modal (Fold-inspired) -->
-<Dialog.Root bind:open={mobileFiltersOpen}>
+<!-- Filter Modal -->
+<Dialog.Root bind:open={filtersOpen}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
 			<Dialog.Title>Filter transactions</Dialog.Title>
@@ -1454,12 +1307,12 @@
 					disabled={!hasActiveFilters}
 					onclick={() => {
 						resetFilters();
-						mobileFiltersOpen = false;
+						filtersOpen = false;
 					}}
 				>
 					Reset
 				</Button>
-				<Button class="rounded-xl flex-2" onclick={() => (mobileFiltersOpen = false)}>
+				<Button class="rounded-xl flex-2" onclick={() => (filtersOpen = false)}>
 					Show {visibleTransactions.length} transactions
 				</Button>
 			</div>
