@@ -31,37 +31,37 @@
 		{
 			id: 'HDFC BANK',
 			label: 'HDFC Bank',
-			query:
-				'from:(hdfc.bank.in OR hdfcbank.bank.in OR hdfcbank.net OR hdfcbank.com) has:attachment filename:pdf newer_than:90d'
+			query: 'from:Emailstatements.cards@hdfcbank.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'ICICI BANK',
 			label: 'ICICI Bank',
-			query:
-				'from:(icici.bank.in OR icicibank.bank.in OR icicibank.com) has:attachment filename:pdf newer_than:90d'
+			query: 'from:credit_cards@icici.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'STATE BANK OF INDIA',
 			label: 'State Bank of India',
-			query:
-				'from:(alerts.sbi.bank.in OR sbi.bank.in OR onlinesbi.sbi OR sbi.co.in OR sbicard.com) has:attachment filename:pdf newer_than:90d'
+			query: 'from:yonobysbi@alerts.sbi.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'AXIS BANK',
 			label: 'Axis Bank',
-			query:
-				'from:(axis.bank.in OR axisbank.bank.in OR axisbank.com) has:attachment filename:pdf newer_than:90d'
+			query: 'from:cc.statements@axis.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'KOTAK MAHINDRA BANK',
 			label: 'Kotak Mahindra Bank',
-			query: 'from:(kotak.bank.in OR kotak.com) has:attachment filename:pdf newer_than:90d'
+			query: 'from:cardstatement@kotak.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'IDFC FIRST BANK',
 			label: 'IDFC FIRST Bank',
-			query:
-				'from:(idfcfirstbank.com OR idfcfirst.bank.in) has:attachment filename:pdf newer_than:90d'
+			query: 'from:statement@idfcfirst.bank.in has:attachment filename:pdf newer_than:90d'
+		},
+		{
+			id: 'DCB BANK',
+			label: 'DCB Bank',
+			query: 'from:bankstatement@dcb.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'YES BANK',
@@ -71,7 +71,7 @@
 		{
 			id: 'INDUSIND BANK',
 			label: 'IndusInd Bank',
-			query: 'from:(indusind.com OR indusind.bank.in) has:attachment filename:pdf newer_than:90d'
+			query: 'from:creditcard.estatements@indusind.com has:attachment filename:pdf newer_than:90d'
 		}
 	] as const;
 
@@ -113,6 +113,7 @@
 		gmailMessageId?: string;
 		gmailConnectionId?: number;
 		filename?: string;
+		unsupported?: boolean;
 		stagedStorageKey?: string | null;
 		sha256?: string | null;
 		sizeBytes?: number | null;
@@ -122,6 +123,7 @@
 			gmailMessageId?: string;
 			gmailConnectionId?: number;
 			filename?: string;
+		unsupported?: boolean;
 		}[];
 		transactions: {
 			date: string;
@@ -140,9 +142,11 @@
 		needsDobOrPassword: boolean;
 		accounts: DiscoveredAccount[];
 		lockedSubjects: string[];
+		lockedHints?: string[];
 		errors: string[];
 	} | null>(null);
 	let lastConfirmedKey = $state('');
+	let confirmingKey = $state('');
 	let discovering = $state(false);
 	let syncingId = $state(0);
 	let openingPdfId = $state(0);
@@ -1124,13 +1128,17 @@
 				<Dialog.Title>Edit {editingAccount.institution}</Dialog.Title>
 			</Dialog.Header>
 			<form
+				id="account-edit-form"
 				class="flex flex-col gap-3"
 				action="?/updateAccountMeta"
 				method="post"
+				onchange={(e) => {
+					if (e.currentTarget.dataset.skipAutoSave) return;
+					e.currentTarget.requestSubmit();
+				}}
 				use:enhance={() => {
 					return async ({ update }) => {
-						await update();
-						editAccountModalOpen = false;
+						await update({ reset: false });
 					};
 				}}
 			>
@@ -1206,14 +1214,23 @@
 							disabled={clearPdfPassword}
 							placeholder={editingAccount.hasPdfPassword
 								? 'Saved (enter new to replace)'
-								: 'Optional (e.g. HDFC Customer ID)'}
+								: 'Optional'}
 						/>
 					</div>
 				{/if}
 
 				<label class="flex items-center justify-between py-1 cursor-pointer">
 					<span class="text-sm">Include in Net Worth & Cash</span>
-					<Switch size="sm" bind:checked={editingAccount.includeInNetWorth} />
+					<Switch
+						size="sm"
+						bind:checked={editingAccount.includeInNetWorth}
+						onCheckedChange={(checked) => {
+							const f = document.getElementById('account-edit-form') as HTMLFormElement | null;
+							const hidden = f?.querySelector<HTMLInputElement>('input[name="includeInNetWorth"]');
+							if (hidden) hidden.value = String(checked);
+							f?.requestSubmit();
+						}}
+					/>
 					<input
 						type="hidden"
 						name="includeInNetWorth"
@@ -1223,7 +1240,16 @@
 
 				<label class="flex items-center justify-between py-1 cursor-pointer">
 					<span class="text-sm">Mark Account Closed</span>
-					<Switch size="sm" bind:checked={editingAccount.isClosed} />
+					<Switch
+						size="sm"
+						bind:checked={editingAccount.isClosed}
+						onCheckedChange={(checked) => {
+							const f = document.getElementById('account-edit-form') as HTMLFormElement | null;
+							const hidden = f?.querySelector<HTMLInputElement>('input[name="isClosed"]');
+							if (hidden) hidden.value = String(checked);
+							f?.requestSubmit();
+						}}
+					/>
 					<input type="hidden" name="isClosed" value={String(editingAccount.isClosed)} />
 				</label>
 
@@ -1234,10 +1260,19 @@
 						variant="ghost"
 						size="sm"
 						class="text-destructive rounded-xl"
+						onclick={() => (editAccountModalOpen = false)}
 					>
 						Delete
 					</Button>
-					<Button size="sm" class="rounded-xl" type="submit">Save Changes</Button>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						class="rounded-xl"
+						onclick={() => (editAccountModalOpen = false)}
+					>
+						Done
+					</Button>
 				</div>
 			</form>
 		{/if}
@@ -1567,47 +1602,45 @@
 				>
 					{#if discovery.lockedSubjects.length > 0}
 						<div
-							class="w-full text-xs text-amber-800 dark:text-amber-200 bg-amber-500/15 px-2.5 py-1.5 rounded-lg"
+							class="w-full text-xs text-amber-800 dark:text-amber-200 bg-amber-500/15 px-2.5 py-1.5 rounded-lg flex flex-col gap-1"
 						>
-							<strong>Password needed for:</strong>
-							{discovery.lockedSubjects.join(', ')}
+							<div>
+								<strong>Password needed for:</strong>
+								{discovery.lockedSubjects.join(', ')}
+							</div>
+							{#if discovery.lockedHints?.length}
+								{#each discovery.lockedHints as hint}
+									<div class="text-[11px] opacity-90">Hint: {hint}</div>
+								{/each}
+							{/if}
 						</div>
 					{/if}
 					<input type="hidden" name="connectionId" value={discovery.connectionId} />
 					<input type="hidden" name="query" value={discovery.query} />
-					<div class="flex flex-col gap-1">
-						<Label for="disc-dob" class="text-xs">Date of Birth</Label>
-						<Input id="disc-dob" type="date" name="dob" class="h-8 rounded-lg" bind:value={dob} />
-					</div>
-					<div class="flex flex-col gap-1">
-						<Label for="disc-phone" class="text-xs">Mobile / Last 5 (SBI)</Label>
-						<Input
-							id="disc-phone"
-							type="tel"
-							name="phone"
-							class="h-8 rounded-lg"
-							bind:value={phone}
-							placeholder="Last 5 or full no."
-						/>
-					</div>
 					<div class="flex flex-col gap-1 grow">
-						<Label for="disc-pw" class="text-xs">PDF Password / HDFC Customer ID</Label>
+						<Label for="disc-pw" class="text-xs">PDF Password</Label>
 						<Input
 							id="disc-pw"
 							type="password"
 							name="customPassword"
 							class="h-8 rounded-lg"
 							bind:value={customPassword}
-							placeholder="Optional override"
+							placeholder="Enter PDF password"
 						/>
 					</div>
 					<Button size="sm" class="rounded-lg" type="submit">Unlock & Scan</Button>
+					<p class="w-full text-[11px] text-muted-foreground">
+						Tip: Adding your DOB and phone number on your
+						<a href="/profile" class="underline hover:text-foreground">Profile page</a>
+						helps auto-unlock statements for supported banks (e.g. HDFC, SBI) — more banks are being added case by case.
+					</p>
 				</form>
 			{/if}
 
 			{#if actionableAccounts.length > 0}
 				<div class="flex flex-col gap-2.5 max-h-72 overflow-y-auto">
 					{#each actionableAccounts as acc}
+						{@const accKey = `${acc.type}:${acc.institution}:${acc.accountNo}`}
 						<div
 							class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border rounded-xl p-3.5"
 						>
@@ -1622,7 +1655,11 @@
 										{acc.type === 'credit' ? 'Credit Card' : 'Savings'}
 									</Badge>
 									<span class="font-mono text-xs">**{acc.accountNo.slice(-4)}</span>
-									{#if acc.alreadyAdded}
+									{#if acc.unsupported}
+										<Badge variant="secondary" class="bg-amber-500/15 text-amber-700 dark:text-amber-300">
+											Unsupported (coming soon)
+										</Badge>
+									{:else if acc.alreadyAdded}
 										<Badge variant="secondary" class="bg-sky-500/15 text-sky-700 dark:text-sky-300">
 											Existing account
 										</Badge>
@@ -1635,7 +1672,7 @@
 										<strong>₹{acc.balance.toLocaleString('en-IN')}</strong>
 									</span>
 									{#if acc.dueDate}
-										<span>Due: <strong>{formatDate(acc.dueDate)}</strong></span>
+										<span>Due Date: <strong>{formatDate(acc.dueDate)}</strong></span>
 									{/if}
 									<span>Txns: <strong>{acc.transactions.length}</strong></span>
 									{#if acc.extraStatements?.length}
@@ -1643,13 +1680,39 @@
 									{/if}
 								</div>
 							</div>
-							<form action="?/confirmAccounts" method="post" use:enhance>
-								<input type="hidden" name="customPassword" value={customPassword} />
-								<input type="hidden" name="accounts" value={JSON.stringify([acc])} />
-								<Button size="sm" class="rounded-xl w-full sm:w-auto" type="submit">
-									{acc.alreadyAdded ? 'Import Statement' : 'Add Account'}
+							{#if acc.unsupported}
+								<Button size="sm" variant="outline" class="rounded-xl w-full sm:w-auto" disabled>
+									Not Supported
 								</Button>
-							</form>
+							{:else}
+								<form
+									action="?/confirmAccounts"
+									method="post"
+									use:enhance={() => {
+										confirmingKey = accKey;
+										return async ({ update }) => {
+											await update();
+											confirmingKey = '';
+										};
+									}}
+								>
+									<input type="hidden" name="customPassword" value={customPassword} />
+									<input type="hidden" name="accounts" value={JSON.stringify([acc])} />
+									<Button
+										size="sm"
+										class="rounded-xl w-full sm:w-auto"
+										type="submit"
+										disabled={confirmingKey === accKey}
+									>
+										{#if confirmingKey === accKey}
+											<Icon icon="mdi:loading" class="animate-spin" />
+											{acc.alreadyAdded ? 'Importing...' : 'Adding...'}
+										{:else}
+											{acc.alreadyAdded ? 'Import Statement' : 'Add Account'}
+										{/if}
+									</Button>
+								</form>
+							{/if}
 						</div>
 					{/each}
 				</div>

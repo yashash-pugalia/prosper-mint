@@ -256,10 +256,10 @@
 			class="flex flex-col gap-3.5"
 			action="?/update"
 			method="post"
+			onchange={(e) => e.currentTarget.requestSubmit()}
 			use:enhance={() =>
-				async ({ result, update }) => {
+				async ({ update }) => {
 					await update({ reset: false });
-					if (result.type === 'success') editProfileOpen = false;
 				}}
 		>
 			<div class="flex flex-col gap-1">
@@ -281,29 +281,28 @@
 			</div>
 
 			<div class="flex flex-col gap-1">
-				<Label for="profile-phone" class="text-xs">Registered Mobile (or last 5 digits)</Label>
+				<Label for="profile-phone" class="text-xs">Registered Mobile</Label>
 				<Input
 					id="profile-phone"
 					type="tel"
 					name="phone"
 					value={data.user?.phone ?? ''}
-					placeholder="e.g. 9876512345 or 12345"
+					placeholder="e.g. 9876512345"
 				/>
 				<span class="text-[11px] text-muted-foreground">
-					Used for SBI savings statement PDFs (last 5 digits + DDMMYY)
+					Used to auto-unlock statement PDFs for supported banks (e.g. SBI)
 				</span>
 			</div>
 
-			<div class="flex justify-end gap-2 mt-1">
+			<div class="flex justify-end mt-1">
 				<Button
 					type="button"
-					variant="ghost"
+					variant="outline"
 					class="rounded-xl"
 					onclick={() => (editProfileOpen = false)}
 				>
-					Cancel
+					Done
 				</Button>
-				<Button type="submit" class="rounded-xl">Save Changes</Button>
 			</div>
 		</form>
 	</Dialog.Content>

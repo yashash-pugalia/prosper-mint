@@ -1,3 +1,5 @@
+import { decryptSecret } from './crypto';
+
 export interface PasswordRuleInput {
 	name?: string | null;
 	dob?: string | Date | null; // YYYY-MM-DD
@@ -41,6 +43,16 @@ const BANK_PASSWORD_RULES: Record<string, PasswordGenerator> = {
 	]
 };
 
+const BANK_PASSWORD_HINTS: Record<string, string> = {
+	'DCB BANK': 'Your password is your Customer ID or 10-digit PAN in uppercase.'
+};
+
+/** Returns a user-facing PDF password hint for banks that cannot be auto-unlocked. */
+export function getPdfPasswordHint(institution?: string | null): string | null {
+	if (!institution) return null;
+	return BANK_PASSWORD_HINTS[institution.toUpperCase()] ?? null;
+}
+
 /** Infers statement account type from email headers or filename when unambiguous. */
 export function inferAccountTypeFromHeader(header: string): 'savings' | 'credit' | null {
 	const lower = header.toLowerCase();
@@ -59,6 +71,7 @@ export function inferInstitutionFromSender(from: string): string | null {
 	if (upper.includes('IDFC')) return 'IDFC FIRST BANK';
 	if (upper.includes('YESBANK') || upper.includes('YES BANK')) return 'YES BANK';
 	if (upper.includes('INDUSIND')) return 'INDUSIND BANK';
+	if (upper.includes('DCB')) return 'DCB BANK';
 	if (
 		upper.includes('SBI') ||
 		upper.includes('STATE BANK') ||
@@ -83,7 +96,8 @@ export function getSavedAccountPdfPasswords(
 				(!inst || a.institution.toUpperCase() === inst) &&
 				(!accountType || a.type === accountType)
 		)
-		.map((a) => a.pdfPassword!.trim());
+		.map((a) => decryptSecret(a.pdfPassword))
+		.filter((pwd): pwd is string => Boolean(pwd));
 }
 
 /** Builds an ordered, deduplicated list of candidate PDF passwords to try. */

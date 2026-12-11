@@ -1,4 +1,5 @@
 import { db } from '#lib/server/db.ts';
+import { decryptSecret } from '#lib/server/crypto.ts';
 import { fetchPdfAttachment, getValidAccessToken } from '#lib/server/gmail.ts';
 import { decryptPdfBytes } from '#lib/server/pdfDecrypt.ts';
 import { getCandidatePdfPasswords } from '#lib/server/pdfPasswords.ts';
@@ -74,7 +75,7 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
 		name: locals.user?.name,
 		dob: locals.user?.dob,
 		phone: locals.user?.phone,
-		customPassword: account?.pdfPassword,
+		customPassword: decryptSecret(account?.pdfPassword),
 		institution: account?.institution,
 		accountType: account?.type === 'credit' || account?.type === 'savings' ? account.type : null
 	});

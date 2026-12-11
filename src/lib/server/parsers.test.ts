@@ -4,6 +4,7 @@ import { inferTransactionMeta } from '../categories';
 import { buildMonthlyCashSeries } from '../monthlyCash';
 import { detectRecurringTransactions } from '../recurring';
 import { verifyCronRequest } from './cronAuth';
+import { decryptSecret, encryptSecret } from './crypto';
 import { parseBankAlertEmail } from './emailAlertParser';
 import { calculateNetWorthBreakdown } from './netWorth';
 import {
@@ -72,12 +73,14 @@ test('parses non-HDFC (ICICI) credit card statement via generic multi-issuer par
 	const parsed = parseStatementPdf({
 		text,
 		from: 'credit_cards@icicibank.com',
-		subject: 'ICICI Bank Credit Card Statement'
+		subject: 'ICICI Bank Credit Card Statement',
+		filename: '6528XXXXXXXX8006_123891_Retail_Coral_NORM.pdf'
 	});
 
 	assert.ok(parsed);
 	assert.equal(parsed.institution, 'ICICI BANK');
 	assert.equal(parsed.accountNo, '9012');
+	assert.equal(parsed.cardName, 'Coral');
 	assert.equal(parsed.balance, 11500);
 	assert.equal(parsed.minimumDue, 575);
 	assert.equal(parsed.dueDate, '2026-12-03');
@@ -87,6 +90,126 @@ test('parses non-HDFC (ICICI) credit card statement via generic multi-issuer par
 	assert.equal(parsed.transactions[1].amount, 250);
 	assert.equal(parsed.transactions[1].tag, 'Cashback');
 	assert.equal(parsed.transactions[1].excludeFromCashflow, false);
+
+	const yesParsed = parseStatementPdf({
+		text: 'YES Bank Credit Card Statement\nCard No: XX1122\nTotal Amount Due: INR 500.00',
+		from: 'cards@yesbank.in',
+		subject: 'YES Bank Credit Card Statement'
+	});
+	assert.ok(yesParsed);
+	assert.equal(yesParsed.unsupported, true);
+});
+
+test('parses IndusInd, Axis, IDFC FIRST, and Kotak credit card statements', () => {
+	const indusindText = `
+INDUSIND BANK TIGER CREDIT CARD STATEMENT
+04/11/2026 To 03/12/2026
+03/12/2026
+1,78,000.00   1,77,221.88   35,600.00   35,600.00
+778.00 DR
+100.00
+778.12 DR
+23/12/2026   100.00
+4147XXXXXXXX0327 (Mention your full Credit Card No.)
+15/11/2026   DISTRICT DINING GURUGRAM IN   RESTAURANTS   0   2.00 CR
+15/11/2026   BIG TREE ENTERTAINMENT MUMBAI IN   CINEMA   8   778.18 DR
+	`;
+	const indus = parseStatementPdf({
+		text: indusindText,
+		from: 'creditcard.estatements@indusind.com',
+		subject: 'Your IndusInd Bank Credit Card statement for period 04-Nov-26 to 03-Dec-26'
+	});
+	assert.ok(indus);
+	assert.equal(indus.institution, 'INDUSIND BANK');
+	assert.equal(indus.accountNo, '0327');
+	assert.equal(indus.cardName, 'TIGER');
+	assert.equal(indus.balance, 778);
+	assert.equal(indus.minimumDue, 100);
+	assert.equal(indus.dueDate, '2026-12-23');
+	assert.equal(indus.statementDate, '2026-12-03');
+	assert.equal(indus.creditLimit, 178000);
+	assert.equal(indus.availableLimit, 177221.88);
+	assert.equal(indus.transactions.length, 2);
+	assert.equal(indus.transactions[0].amount, 2);
+	assert.equal(indus.transactions[1].amount, -778.18);
+
+	const axisText = `
+PAYMENT SUMMARY
+Total Payment Due   Minimum Payment Due   Statement Period   Payment Due Date   Statement Generation Date
+03/11/2026 - 01/12/2026   21/12/2026   01/12/2026 415.80   Dr   100.00   Dr
+653047******8350   32,000.00   31,584.20   3,200.00
+Account Summary
+15/11/2026   DISTRICT DINING RZP   RESTAURANTS   2.00 Dr
+22/11/2026   UPI/DOMINOSPIZZA   RESTAURANTS   415.80 Dr
+**** End of Statement ****
+Neo Rupay Credit Card Statement
+	`;
+	const axis = parseStatementPdf({
+		text: axisText,
+		from: 'cc.statements@axis.bank.in',
+		subject: 'Your Axis Bank Neo Rupay Credit Card Statement ending XX50 - December 2026'
+	});
+	assert.ok(axis);
+	assert.equal(axis.accountNo, '8350');
+	assert.equal(axis.balance, 415.8);
+	assert.equal(axis.dueDate, '2026-12-21');
+	assert.equal(axis.transactions.length, 2);
+
+	const idfcText = `
+Credit Card Statement
+Payments & Refunds
+16/Dec/2026
+r 14,602.82 DR
+Minimum Amount Due
+r 293.00 DR
+Credit Limit
+r 2,30,000
+(FIRST Select XX4534)
+Statement Date: 01/Dec/2026
+Card Number: XXXX 4534
+30 Oct 26   AGODA.COM ABIAN HARM, Internet   Convert   3,352.46 DR
+03 Nov 26   BillDesk BBPS CC
+Payment/DP116307130145hUbggq   81,094.36 CR
+	`;
+	const idfc = parseStatementPdf({
+		text: idfcText,
+		from: 'statement@idfcfirst.bank.in',
+		subject: 'Your FIRST Select Credit Card Statement'
+	});
+	assert.ok(idfc);
+	assert.equal(idfc.accountNo, '4534');
+	assert.equal(idfc.cardName, 'FIRST Select');
+	assert.equal(idfc.balance, 14602.82);
+	assert.equal(idfc.minimumDue, 293);
+	assert.equal(idfc.dueDate, '2026-12-16');
+	assert.equal(idfc.transactions.length, 2);
+	assert.equal(idfc.transactions[0].amount, -3352.46);
+	assert.equal(idfc.transactions[1].amount, 81094.36);
+
+	const kotakText = `
+Monthly statement for your   League Credit Card   X7272
+Credit limit   ₹ 1,17,000.00
+Available Credit limit   ₹ 1,17,000.00
+Billing Date   01-Dec-2026
+Total Amount Due (TAD)   ₹ 0.00
+Minimum Amount Due (MAD)   ₹ 0.00
+Due Date   No Payment Due
+Transactions Details from 02-Nov-2026 to 01-Dec-2026
+02-Nov-2026   AS0163061123262IP2R9   720.00 Cr
+15-Nov-2026   DISTRICT DINING RZP   GURUGRAM   IN   Restaurants   2.00
+Total Purchases   0.00
+	`;
+	const kotak = parseStatementPdf({
+		text: kotakText,
+		from: 'cardstatement@kotak.bank.in',
+		subject: 'Dec-2026 Statement for League Credit Card X7272'
+	});
+	assert.ok(kotak);
+	assert.equal(kotak.accountNo, '7272');
+	assert.equal(kotak.cardName, 'League');
+	assert.equal(kotak.balance, 0);
+	assert.equal(kotak.dueDate, null);
+	assert.equal(kotak.transactions.length, 2);
 });
 
 test('parses UPI savings debit and credit card spend email alerts', () => {
@@ -115,6 +238,24 @@ test('parses UPI savings debit and credit card spend email alerts', () => {
 	assert.equal(ccAlert.amount, -1499);
 	assert.equal(ccAlert.availableLimit, 85000);
 	assert.equal(ccAlert.tag, 'Shopping');
+
+	const rupayCcUpiAlert = parseBankAlertEmail({
+		from: 'alerts@hdfcbank.bank.in',
+		subject: '❗ You have done a UPI txn. Check details!',
+		body: `We're sharing this alert to help you quickly check a recent UPI transaction made using your RuPay Credit Card.
+
+Transaction Details:
+Rs.3936.00 has been debited from your RuPay Credit Card (ending 5121)
+Paid to ******ITCH@ybl
+Date: 11-12-26
+UPI Transaction Reference Number: 465310092564`
+	});
+	assert.ok(rupayCcUpiAlert);
+	assert.equal(rupayCcUpiAlert.accountType, 'credit');
+	assert.equal(rupayCcUpiAlert.institution, 'HDFC BANK');
+	assert.equal(rupayCcUpiAlert.last4, '5121');
+	assert.equal(rupayCcUpiAlert.amount, -3936);
+	assert.equal(rupayCcUpiAlert.merchant, '******ITCH@ybl');
 });
 
 test('parses SBI YONO savings account statement and generates SBI mobile+DOB password', () => {
@@ -197,21 +338,28 @@ test('generates candidate PDF passwords and detects monthly recurring expenses',
 	});
 	assert.equal(sbiPwds[0], '12345160982');
 
-	const hdfcSavingsPwds = getCandidatePdfPasswords({
-		name: 'Yashash Pugalia',
-		dob: '1998-05-14',
-		customPasswords: getSavedAccountPdfPasswords(
-			[
-				{ institution: 'HDFC BANK', type: 'savings', pdfPassword: '12345678' },
-				{ institution: 'ICICI BANK', type: 'savings', pdfPassword: 'other' }
-			],
-			'HDFC BANK',
-			'savings'
-		),
-		institution: 'HDFC BANK',
-		accountType: 'savings'
-	});
-	assert.deepEqual(hdfcSavingsPwds, ['12345678']);
+	const prevKey = process.env.DATA_ENCRYPTION_KEY;
+	process.env.DATA_ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+	try {
+		const hdfcSavingsPwds = getCandidatePdfPasswords({
+			name: 'Yashash Pugalia',
+			dob: '1998-05-14',
+			customPasswords: getSavedAccountPdfPasswords(
+				[
+					{ institution: 'HDFC BANK', type: 'savings', pdfPassword: encryptSecret('12345678') },
+					{ institution: 'ICICI BANK', type: 'savings', pdfPassword: encryptSecret('other') }
+				],
+				'HDFC BANK',
+				'savings'
+			),
+			institution: 'HDFC BANK',
+			accountType: 'savings'
+		});
+		assert.deepEqual(hdfcSavingsPwds, ['12345678']);
+	} finally {
+		if (prevKey === undefined) delete process.env.DATA_ENCRYPTION_KEY;
+		else process.env.DATA_ENCRYPTION_KEY = prevKey;
+	}
 
 	const hdfcCcPwds = getCandidatePdfPasswords({
 		name: 'Yashash Pugalia',
@@ -551,4 +699,27 @@ test('calculateNetWorthBreakdown computes liquid, investments, custom entries, a
 		totalAssets: 302500,
 		netWorth: 260500
 	});
+});
+
+test('encryptSecret and decryptSecret roundtrip AES-256-GCM and reject plaintext', () => {
+	const prev = process.env.DATA_ENCRYPTION_KEY;
+	process.env.DATA_ENCRYPTION_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+	try {
+		const enc = encryptSecret('ABCDE1234F');
+		assert.ok(enc.startsWith('enc:v1:'));
+		assert.notEqual(enc, 'ABCDE1234F');
+		assert.equal(decryptSecret(enc), 'ABCDE1234F');
+		assert.throws(() => decryptSecret('legacy_plain'), /Invalid encrypted secret format/);
+		assert.deepEqual(
+			getSavedAccountPdfPasswords(
+				[{ institution: 'DCB BANK', type: 'savings', pdfPassword: enc }],
+				'DCB BANK',
+				'savings'
+			),
+			['ABCDE1234F']
+		);
+	} finally {
+		if (prev === undefined) delete process.env.DATA_ENCRYPTION_KEY;
+		else process.env.DATA_ENCRYPTION_KEY = prev;
+	}
 });

@@ -1,3 +1,4 @@
+import { decryptSecret, encryptSecret } from '#lib/server/crypto.ts';
 import { db } from '#lib/server/db.ts';
 import {
 	extractPdfText,
@@ -8,6 +9,7 @@ import {
 } from '#lib/server/gmail.ts';
 import {
 	getCandidatePdfPasswords,
+	getPdfPasswordHint,
 	getSavedAccountPdfPasswords,
 	inferAccountTypeFromHeader,
 	inferInstitutionFromSender
@@ -315,7 +317,7 @@ export const actions = {
 			patch.pdfPassword = null;
 		} else {
 			const pdfPwd = formData.get('pdfPassword')?.toString().trim();
-			if (pdfPwd) patch.pdfPassword = pdfPwd;
+			if (pdfPwd) patch.pdfPassword = encryptSecret(pdfPwd);
 		}
 		if (formData.has('parentAccountId')) {
 			const p = Number(formData.get('parentAccountId'));
@@ -483,9 +485,9 @@ export const actions = {
 				customPasswords: getSavedAccountPdfPasswords(existingAccounts, null, accountType)
 			});
 			const { text, matchedPassword } = await extractPdfText(bytes, passwords);
-			const parsed = parseStatementPdf({ text, subject: file.name });
+			const parsed = parseStatementPdf({ text, subject: file.name, filename: file.name });
 
-			if (!parsed) {
+			if (!parsed || parsed.unsupported) {
 				return fail(400, {
 					message: `Unsupported statement format in ${file.name}.`
 				});
@@ -541,7 +543,7 @@ export const actions = {
 			if (e instanceof Error && e.message === 'PDF_PASSWORD_FAILED') {
 				return fail(400, {
 					message:
-						'Could not unlock PDF. Check your DOB / mobile or enter the PDF password (or HDFC Customer ID).'
+						'Could not unlock PDF. Check your Profile DOB / mobile or enter the PDF password.'
 				});
 			}
 			return fail(500, { message: `Error parsing PDF: ${e}` });
@@ -584,6 +586,7 @@ export const actions = {
 						needsDobOrPassword: emails.length > 0,
 						accounts: [] as DiscoveredCandidate[],
 						lockedSubjects: emails.map((e) => e.subject),
+						lockedHints: [] as string[],
 						errors: [] as string[]
 					}
 				};
@@ -591,6 +594,7 @@ export const actions = {
 
 			const discoveredMap = new Map<string, DiscoveredCandidate>();
 			const lockedSubjects: string[] = [];
+			const lockedHints = new Set<string>();
 			const errors: string[] = [];
 
 			const scanEmail = async (email: (typeof emails)[number]) => {
@@ -610,7 +614,7 @@ export const actions = {
 						customPasswords: getSavedAccountPdfPasswords(existingAccounts, institution, accountType)
 					});
 					const { text, matchedPassword } = await extractPdfText(bytes, passwords);
-					const parsed = parseStatementPdf({ text, from: email.from, subject: email.subject });
+					const parsed = parseStatementPdf({ text, from: email.from, subject: email.subject, filename });
 					if (!parsed) return { error: `Unrecognized format: ${email.subject}` };
 
 					return {
@@ -632,7 +636,8 @@ export const actions = {
 					};
 				} catch (err) {
 					if (err instanceof Error && err.message === 'PDF_PASSWORD_FAILED') {
-						return { locked: email.subject };
+						const institution = inferInstitutionFromSender(email.from);
+						return { locked: email.subject, hint: getPdfPasswordHint(institution) };
 					} else {
 						const msg = err instanceof Error ? err.message : String(err);
 						console.error('discoverAccounts error:', email.subject, err);
@@ -646,6 +651,7 @@ export const actions = {
 				const results = await Promise.all(emails.slice(i, i + 3).map(scanEmail));
 				for (const result of results) {
 					if (result.locked) lockedSubjects.push(result.locked);
+					if (result.hint) lockedHints.add(result.hint);
 					if (result.error) errors.push(result.error);
 					if (!result.candidate) continue;
 					const candidate = result.candidate;
@@ -670,6 +676,7 @@ export const actions = {
 					needsDobOrPassword: discoveredMap.size === 0 && lockedSubjects.length > 0,
 					accounts: [...discoveredMap.values()],
 					lockedSubjects,
+					lockedHints: [...lockedHints],
 					errors
 				}
 			};
@@ -698,6 +705,9 @@ export const actions = {
 
 		if (!Array.isArray(selected) || selected.length !== 1) {
 			return fail(400, { message: 'Review and add one account at a time.' });
+		}
+		if (selected[0]?.unsupported) {
+			return fail(400, { message: `${selected[0].institution} is not supported yet.` });
 		}
 
 		const existing = await db.select().from(accountTable).where(eq(accountTable.userId, userId));
@@ -769,7 +779,7 @@ export const actions = {
 									phone: locals.user?.phone,
 									institution: stmt.institution,
 									accountType: stmt.type,
-									customPassword: account.pdfPassword ?? customPassword
+									customPassword: decryptSecret(account.pdfPassword) ?? customPassword
 								});
 								({ bytes: pdfBytes } = await decryptPdfBytes(att.bytes, passwords));
 							} catch (err) {

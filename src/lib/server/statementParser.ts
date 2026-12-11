@@ -25,6 +25,7 @@ export interface ParsedAccountCandidate {
 	periodStart?: string | null; // YYYY-MM-DD (bank statements)
 	label: string;
 	sourceSubject: string;
+	unsupported?: boolean;
 	transactions: ParsedTransaction[];
 }
 
@@ -56,21 +57,46 @@ function isValidYmd(yyyy: string, mm: string, dd: string): boolean {
 	return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
-/** Parses DD/MM/YYYY, DD/MM/YY, DD-MM-YYYY, or DD MMM YYYY into YYYY-MM-DD. */
+const FULL_MONTHS: Record<string, string> = {
+	JANUARY: '01',
+	FEBRUARY: '02',
+	MARCH: '03',
+	APRIL: '04',
+	MAY: '05',
+	JUNE: '06',
+	JULY: '07',
+	AUGUST: '08',
+	SEPTEMBER: '09',
+	OCTOBER: '10',
+	NOVEMBER: '11',
+	DECEMBER: '12'
+};
+
+function expandYear(rawYear: string): string {
+	return rawYear.length === 2 ? `${Number(rawYear) >= 70 ? '19' : '20'}${rawYear}` : rawYear;
+}
+
+/** Parses DD/MM/YYYY, DD/MM/YY, DD-MM-YYYY, DD MMM YYYY, DD/MMM/YYYY, DD-MMM-YY, or Month D, YYYY into YYYY-MM-DD. */
 export function parseStatementDate(raw?: string | null): string | null {
 	if (!raw) return null;
 	const numeric = raw.match(/\b(\d{2})[\/\-](\d{2})[\/\-](\d{2,4})\b/);
 	if (numeric) {
 		const [, dd, mm, rawYear] = numeric;
-		const yyyy =
-			rawYear.length === 2 ? `${Number(rawYear) >= 70 ? '19' : '20'}${rawYear}` : rawYear;
+		const yyyy = expandYear(rawYear);
 		return isValidYmd(yyyy, mm, dd) ? `${yyyy}-${mm}-${dd}` : null;
 	}
-	const named = raw.match(/\b(\d{1,2})[\s\-]+([A-Za-z]{3})[a-z]*[\s,\-]+(\d{4})\b/);
+	const named = raw.match(/\b(\d{1,2})[\s\/\-]+([A-Za-z]{3})[a-z]*[\s,\/\-]+(\d{2,4})\b/);
 	if (named) {
 		const dd = named[1].padStart(2, '0');
 		const mm = MONTHS[named[2].toUpperCase()];
-		if (mm && isValidYmd(named[3], mm, dd)) return `${named[3]}-${mm}-${dd}`;
+		const yyyy = expandYear(named[3]);
+		if (mm && isValidYmd(yyyy, mm, dd)) return `${yyyy}-${mm}-${dd}`;
+	}
+	const monthFirst = raw.match(/\b([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})\b/);
+	if (monthFirst) {
+		const mm = FULL_MONTHS[monthFirst[1].toUpperCase()] ?? MONTHS[monthFirst[1].slice(0, 3).toUpperCase()];
+		const dd = monthFirst[2].padStart(2, '0');
+		if (mm && isValidYmd(monthFirst[3], mm, dd)) return `${monthFirst[3]}-${mm}-${dd}`;
 	}
 	return null;
 }
@@ -203,7 +229,336 @@ export function parseHdfcCreditCardStatement(
 	};
 }
 
-/** Parses non-HDFC Indian credit card e-statements (ICICI, Axis, Kotak, IDFC, YES, IndusInd, SBI). */
+/** Parses IndusInd Bank Credit Card e-statement PDF text. */
+export function parseIndusIndCreditCardStatement(
+	text: string,
+	sourceSubject = ''
+): ParsedAccountCandidate | null {
+	const cardMatch = text.match(/\b\d{4,6}[X*]{4,10}(\d{4})\b/);
+	if (!cardMatch) return null;
+	const accountNo = cardMatch[1];
+
+	const limitMatch = text.match(
+		/\b([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+[\d,]+\.\d{2}\s+[\d,]+\.\d{2}\b/
+	);
+	const creditLimit = limitMatch ? parseIndianNumber(limitMatch[1]) : null;
+	const availableLimit = limitMatch ? parseIndianNumber(limitMatch[2]) : null;
+
+	const periodMatch = text.match(
+		/\d{2}\/\d{2}\/\d{4}\s+To\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})/i
+	);
+	const statementDate = parseStatementDate(periodMatch?.[2] ?? periodMatch?.[1]);
+
+	const stubMatch = text.match(
+		/(\d{2}\/\d{2}\/\d{4})\s+([\d,]+\.\d{2})\s*\n\s*\d{4,6}[X*]{4,10}\d{4}/
+	);
+	const dueDate = parseStatementDate(stubMatch?.[1]);
+	const minimumDue = stubMatch ? parseIndianNumber(stubMatch[2]) : null;
+
+	const duesBlock = text.match(
+		/\b([\d,]+\.\d{2})\s+(DR|CR)\s*\n\s*([\d,]+\.\d{2})\s*\n\s*[\d,]+\.\d{2}\s*(?:DR|CR)?/i
+	);
+	const balance = duesBlock
+		? duesBlock[2].toUpperCase() === 'CR'
+			? 0
+			: parseIndianNumber(duesBlock[1])
+		: 0;
+
+	const cardNameMatch = text.match(/INDUSIND\s+BANK\s+([A-Za-z0-9 ]{2,25}?)\s+CREDIT\s+CARD\s+STATEMENT/i);
+	const cardName = cardNameMatch ? cardNameMatch[1].trim() : 'IndusInd Card';
+
+	const transactions: ParsedTransaction[] = [];
+	const txnRegex = /^(\d{2}\/\d{2}\/\d{4})\s+(.+?)\s+\d+\s+([\d,]+\.\d{2})\s+(CR|DR)\b/gm;
+	for (const m of text.matchAll(txnRegex)) {
+		const isoDate = parseStatementDate(m[1]);
+		const absAmt = parseIndianNumber(m[3]);
+		if (!isoDate || !absAmt) continue;
+		const amount = m[4].toUpperCase() === 'CR' ? absAmt : -absAmt;
+		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), m[2], amount));
+	}
+
+	return {
+		type: 'credit',
+		institution: 'INDUSIND BANK',
+		accountNo,
+		balance,
+		creditLimit,
+		availableLimit,
+		cardName,
+		minimumDue,
+		dueDate,
+		statementDate,
+		label: `${cardName} Credit Card`.trim(),
+		sourceSubject,
+		transactions
+	};
+}
+
+/** Parses Axis Bank Credit Card e-statement PDF text. */
+export function parseAxisCreditCardStatement(
+	text: string,
+	sourceSubject = ''
+): ParsedAccountCandidate | null {
+	const cardMatch = text.match(/\b\d{4,6}[*X]{4,10}(\d{4})\b/);
+	if (!cardMatch) return null;
+	const accountNo = cardMatch[1];
+
+	const summaryMatch = text.match(
+		/\d{2}\/\d{2}\/\d{4}\s*-\s*\d{2}\/\d{2}\/\d{4}\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})\s+([\d,]+\.\d{2})\s*(Dr|Cr)\s+([\d,]+\.\d{2})\s*(Dr|Cr)/i
+	);
+	const dueDate = parseStatementDate(summaryMatch?.[1]);
+	const statementDate = parseStatementDate(summaryMatch?.[2]);
+	const balance = summaryMatch
+		? summaryMatch[4].toUpperCase() === 'CR'
+			? 0
+			: parseIndianNumber(summaryMatch[3])
+		: 0;
+	const minimumDue = summaryMatch ? parseIndianNumber(summaryMatch[5]) : null;
+
+	const limitMatch = text.match(
+		/\d{6}[*X]+\d{4}\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+[\d,]+\.\d{2}/
+	);
+	const creditLimit = limitMatch ? parseIndianNumber(limitMatch[1]) : null;
+	const availableLimit = limitMatch ? parseIndianNumber(limitMatch[2]) : null;
+
+	const cardNameMatch =
+		text.match(/([A-Za-z0-9 ]{3,30}?)\s+Credit Card Statement/i) ??
+		sourceSubject.match(/Axis Bank\s+([A-Za-z0-9 ]{3,30}?)\s+Credit Card/i);
+	const rawName = cardNameMatch?.[1]?.trim();
+	const cardName = rawName && /[A-Za-z]/.test(rawName) ? rawName : 'Axis Card';
+
+	const transactions: ParsedTransaction[] = [];
+	const txnSection = text.split(/Account Summary/i)[1]?.split(/\*\*\*\*\s*End of Statement/i)[0] ?? text;
+	const txnRegex = /^(\d{2}\/\d{2}\/\d{4})\s+(.+?)\s+([\d,]+\.\d{2})\s+(Dr|Cr)\b/gm;
+	for (const m of txnSection.matchAll(txnRegex)) {
+		const isoDate = parseStatementDate(m[1]);
+		const absAmt = parseIndianNumber(m[3]);
+		if (!isoDate || !absAmt) continue;
+		const amount = m[4].toUpperCase() === 'CR' ? absAmt : -absAmt;
+		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), m[2], amount));
+	}
+
+	return {
+		type: 'credit',
+		institution: 'AXIS BANK',
+		accountNo,
+		balance,
+		creditLimit,
+		availableLimit,
+		cardName,
+		minimumDue,
+		dueDate,
+		statementDate,
+		label: `${cardName} Credit Card`.trim(),
+		sourceSubject,
+		transactions
+	};
+}
+
+/** Parses IDFC FIRST Bank Credit Card e-statement PDF text. */
+export function parseIdfcCreditCardStatement(
+	text: string,
+	sourceSubject = ''
+): ParsedAccountCandidate | null {
+	const cardMatch =
+		text.match(/\(([A-Za-z0-9 ]+?)\s+[X*]+(\d{4})\)/i) ??
+		text.match(/Card Number:\s*[X*]+\s*(\d{4})\b/i);
+	const accountNo = cardMatch?.[2] ?? cardMatch?.[1];
+	if (!accountNo || !/^\d{4}$/.test(accountNo)) return null;
+
+	const cardName =
+		(cardMatch?.[2] ? cardMatch[1].trim() : null) ??
+		sourceSubject.match(/Your\s+([A-Za-z0-9 ]+?)\s+Credit Card/i)?.[1]?.trim() ??
+		'IDFC FIRST Card';
+
+	const dueMatch = text.match(/Payments\s*&\s*Refunds\s*\n\s*(\d{2}\/[A-Za-z]{3}\/\d{4})/i);
+	const dueDate = parseStatementDate(dueMatch?.[1]);
+
+	const stmtDateMatch = text.match(/Statement Date:[\s\S]{0,80}?(\d{2}\/[A-Za-z]{3}\/\d{4})/i);
+	const statementDate = parseStatementDate(stmtDateMatch?.[1]);
+
+	const duesMatch = text.match(
+		/(?:r|₹|INR|Rs\.?)\s*([\d,]+\.\d{2})\s+(DR|CR)\s*\n\s*Minimum Amount Due\s*\n\s*(?:r|₹|INR|Rs\.?)\s*([\d,]+\.\d{2})\s+(DR|CR)/i
+	);
+	const balance = duesMatch
+		? duesMatch[2].toUpperCase() === 'CR'
+			? 0
+			: parseIndianNumber(duesMatch[1])
+		: 0;
+	const minimumDue = duesMatch ? parseIndianNumber(duesMatch[3]) : null;
+
+	const limitMatch = text.match(/Credit Limit\s*\n\s*(?:r|₹|INR|Rs\.?)?\s*([\d,]+(?:\.\d+)?)/i);
+	const creditLimit = limitMatch ? parseIndianNumber(limitMatch[1]) : null;
+
+	const transactions: ParsedTransaction[] = [];
+	const txnSection = text.split(/Card Number:\s*[X*]+\s*\d{4}/i)[1] ?? '';
+	const txnRegex = /\b(\d{2}\s+[A-Za-z]{3}\s+\d{2})\s+([\s\S]{3,160}?)\s+([\d,]+\.\d{2})\s+(DR|CR)\b/g;
+	for (const m of txnSection.matchAll(txnRegex)) {
+		const isoDate = parseStatementDate(m[1]);
+		const absAmt = parseIndianNumber(m[3]);
+		if (!isoDate || !absAmt) continue;
+		const cleanedDesc = m[2]
+			.replace(/\bConvert\b/gi, ' ')
+			.replace(/\b[A-Z]{3}\s+[\d,]+\.\d{2}\b/g, ' ')
+			.replace(/\s+/g, ' ')
+			.trim();
+		const amount = m[4].toUpperCase() === 'CR' ? absAmt : -absAmt;
+		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), cleanedDesc, amount));
+	}
+
+	return {
+		type: 'credit',
+		institution: 'IDFC FIRST BANK',
+		accountNo,
+		balance,
+		creditLimit,
+		availableLimit: null,
+		cardName,
+		minimumDue,
+		dueDate,
+		statementDate,
+		label: `${cardName} Credit Card`.trim(),
+		sourceSubject,
+		transactions
+	};
+}
+
+/** Parses Kotak Mahindra Bank Credit Card e-statement PDF text. */
+export function parseKotakCreditCardStatement(
+	text: string,
+	sourceSubject = ''
+): ParsedAccountCandidate | null {
+	const cardMatch =
+		text.match(/Credit Card\s+[X*]+(\d{4})\b/i) ?? sourceSubject.match(/\b[X*]+(\d{4})\b/);
+	if (!cardMatch) return null;
+	const accountNo = cardMatch[1];
+
+	const cardNameMatch =
+		text.match(/Monthly statement for your\s+([A-Za-z0-9 ]+?)\s+Credit Card/i) ??
+		sourceSubject.match(/Statement for\s+([A-Za-z0-9 ]+?)\s+Credit Card/i);
+	const cardName = cardNameMatch?.[1]?.trim() || 'Kotak Card';
+
+	const creditLimit = extractAmountAfterLabel(text, /Credit limit\s+₹\s*([\d,]+\.\d{2})/i);
+	const availableLimit = extractAmountAfterLabel(
+		text,
+		/Available Credit limit\s+₹\s*([\d,]+\.\d{2})/i
+	);
+	const statementDate = extractDateAfterLabel(text, /Billing Date\s+(\d{2}-[A-Za-z]{3}-\d{4})/i);
+	const balance =
+		extractAmountAfterLabel(text, /Total Amount Due\s*\(TAD\)\s+₹\s*([\d,]+\.\d{2})/i) ?? 0;
+	const minimumDue = extractAmountAfterLabel(
+		text,
+		/Minimum Amount Due\s*\(MAD\)\s+₹\s*([\d,]+\.\d{2})/i
+	);
+	const dueDate = extractDateAfterLabel(text, /Due Date\s+(\d{2}-[A-Za-z]{3}-\d{4})/i);
+
+	const transactions: ParsedTransaction[] = [];
+	const txnSection = text.split(/Transactions Details from/i)[1]?.split(/Total Purchases/i)[0] ?? '';
+	const txnRegex = /^(\d{2}-[A-Za-z]{3}-\d{4})\s+(.+?)\s+([\d,]+\.\d{2})(?:\s+(Cr|Dr))?\s*$/gm;
+	for (const m of txnSection.matchAll(txnRegex)) {
+		const isoDate = parseStatementDate(m[1]);
+		const absAmt = parseIndianNumber(m[3]);
+		if (!isoDate || !absAmt) continue;
+		const amount = m[4]?.toUpperCase() === 'CR' ? absAmt : -absAmt;
+		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), m[2], amount));
+	}
+
+	return {
+		type: 'credit',
+		institution: 'KOTAK MAHINDRA BANK',
+		accountNo,
+		balance,
+		creditLimit,
+		availableLimit,
+		cardName,
+		minimumDue,
+		dueDate,
+		statementDate,
+		label: `${cardName} Credit Card`.trim(),
+		sourceSubject,
+		transactions
+	};
+}
+
+/** Parses ICICI Bank Credit Card e-statement PDF text. */
+export function parseIciciCreditCardStatement(
+	text: string,
+	sourceSubject = '',
+	filename = ''
+): ParsedAccountCandidate | null {
+	const cardMatch = text.match(/\b\d{4,6}[X*]{4,10}(\d{4})\b/);
+	if (!cardMatch) return null;
+	const accountNo = cardMatch[1];
+
+	const summaryMatch = text.match(
+		/[`₹]\s*([\d,]+\.\d{2})\s*\n\s*[`₹]\s*([\d,]+\.\d{2})\s+SPENDS OVERVIEW\s*\n\s*([A-Za-z]+\s+\d{1,2},\s*\d{4})\s*\n\s*([A-Za-z]+\s+\d{1,2},\s*\d{4})/i
+	);
+	const balance = summaryMatch
+		? parseIndianNumber(summaryMatch[1])
+		: extractAmountAfterLabel(
+				text,
+				/TOTAL AMOUNT DUE\s*(?:\((?:INR|Rs\.?|₹)\))?[\s:]*(?:INR|Rs\.?|₹|`)?\s*([\d,]+(?:\.\d+)?)/i
+			) ?? 0;
+	const minimumDue = summaryMatch
+		? parseIndianNumber(summaryMatch[2])
+		: extractAmountAfterLabel(
+				text,
+				/MINIMUM AMOUNT DUE\s*(?:\((?:INR|Rs\.?|₹)\))?[\s:]*(?:INR|Rs\.?|₹|`)?\s*([\d,]+(?:\.\d+)?)/i
+			);
+	const statementDate =
+		parseStatementDate(summaryMatch?.[3]) ??
+		extractDateAfterLabel(text, /STATEMENT DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{2,4}|[A-Za-z]+\s+\d{1,2},\s*\d{4})/i);
+	const dueDate =
+		parseStatementDate(summaryMatch?.[4]) ??
+		extractDateAfterLabel(text, /PAYMENT DUE DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{2,4}|[A-Za-z]+\s+\d{1,2},\s*\d{4})/i);
+
+	const limitMatch = text.match(
+		/Credit Limit\s*\(Including cash\)\s+Available Credit\s*\(Including cash\)[\s\S]{0,80}?[`₹]\s*([\d,]+\.\d{2})\s+[`₹]\s*([\d,]+\.\d{2})/i
+	);
+	const creditLimit = limitMatch
+		? parseIndianNumber(limitMatch[1])
+		: extractAmountAfterLabel(text, /CREDIT LIMIT[\s:]*(?:INR|Rs\.?|₹|`)?\s*([\d,]+(?:\.\d+)?)/i);
+	const availableLimit = limitMatch
+		? parseIndianNumber(limitMatch[2])
+		: extractAmountAfterLabel(text, /AVAILABLE CREDIT LIMIT[\s:]*(?:INR|Rs\.?|₹|`)?\s*([\d,]+(?:\.\d+)?)/i);
+
+	const transactions: ParsedTransaction[] = [];
+	const iciciTxnRegex = /^(\d{2}\/\d{2}\/\d{4})\s+\d+\s+(.+?)\s+\d+\s+([\d,]+\.\d{2})(?:\s+(CR|DR))?\s*$/gm;
+	for (const m of text.matchAll(iciciTxnRegex)) {
+		const isoDate = parseStatementDate(m[1]);
+		const absAmt = parseIndianNumber(m[3]);
+		if (!isoDate || !absAmt) continue;
+		const amount = m[4]?.toUpperCase() === 'CR' ? absAmt : -absAmt;
+		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), m[2], amount));
+	}
+
+	const filenameCardMatch = filename.match(
+		/(?:Retail|Wealth|Corporate|Business)?[_\s-]*([A-Za-z][A-Za-z0-9 ]{2,24}?)(?:_NORM|_STMT)?\.pdf$/i
+	);
+	const rawCardName =
+		text.match(/(Coral|Rubyx|Sapphiro|Emeralde|Amazon Pay|Platinum|HPCL|Manchester|Adani|MakeMyTrip)\b/i)?.[1] ??
+		sourceSubject.match(/ICICI Bank\s+([A-Za-z0-9 ]{3,25}?)\s+Credit Card/i)?.[1] ??
+		filenameCardMatch?.[1]?.replace(/_/g, ' ');
+	const cardName = rawCardName && /[A-Za-z]/.test(rawCardName) ? rawCardName.trim() : 'ICICI Card';
+
+	return {
+		type: 'credit',
+		institution: 'ICICI BANK',
+		accountNo,
+		balance,
+		creditLimit,
+		availableLimit,
+		cardName,
+		minimumDue,
+		dueDate,
+		statementDate,
+		label: `${cardName} Credit Card`.trim(),
+		sourceSubject,
+		transactions: transactions.length > 0 ? transactions : parseGenericStatementTransactions(text)
+	};
+}
+
+/** Parses non-HDFC Indian credit card e-statements (fallback). */
 export function parseGenericCreditCardStatement(
 	text: string,
 	institution: string,
@@ -211,7 +566,8 @@ export function parseGenericCreditCardStatement(
 ): ParsedAccountCandidate | null {
 	const cardMatch =
 		text.match(/\b\d{4,6}[X*]{4,10}(\d{4})\b/) ??
-		text.match(/(?:Card\s*(?:No|Number|ending)|XX+)\s*[:\-]?\s*[X*]*(\d{4})\b/i);
+		text.match(/(?:Card\s*(?:No|Number|ending)|Credit\s*Card|XX+)\s*[:\-]?\s*[X*]*(\d{4})\b/i) ??
+		sourceSubject.match(/\b[X*]+(\d{4})\b/);
 	if (!cardMatch) return null;
 
 	const accountNo = cardMatch[1];
@@ -226,26 +582,28 @@ export function parseGenericCreditCardStatement(
 	const balance =
 		extractAmountAfterLabel(
 			text,
-			/(?:TOTAL AMOUNT DUE|TOTAL DUES|CURRENT OUTSTANDING)[\s:]*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?)/i
+			/(?:TOTAL AMOUNT DUE|TOTAL DUES?|CURRENT OUTSTANDING|TOTAL OUTSTANDING)\s*(?:\((?:INR|Rs\.?|₹)\))?[\s:]*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?)/i
 		) ?? 0;
 	const minimumDue = extractAmountAfterLabel(
 		text,
-		/(?:MINIMUM AMOUNT DUE|MIN\.?\s*AMOUNT DUE|MAD)[\s:]*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?)/i
+		/(?:MINIMUM AMOUNT DUE|MINIMUM DUE|MIN\.?\s*(?:AMOUNT )?DUE|MAD)\s*(?:\((?:INR|Rs\.?|₹)\))?[\s:]*(?:INR|Rs\.?|₹)?\s*([\d,]+(?:\.\d+)?)/i
 	);
 	const dueDate = extractDateAfterLabel(
 		text,
-		/(?:PAYMENT )?DUE DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4}|[0-9]{1,2}[\s\-]+[A-Za-z]{3}[\s\-]+[0-9]{4})/i
+		/(?:PAYMENT )?DUE DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{2,4}|[0-9]{1,2}[\s\-]+[A-Za-z]{3}[\s\-]+[0-9]{2,4})/i
 	);
 	const statementDate = extractDateAfterLabel(
 		text,
-		/STATEMENT DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4}|[0-9]{1,2}[\s\-]+[A-Za-z]{3}[\s\-]+[0-9]{4})/i
+		/STATEMENT DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{2,4}|[0-9]{1,2}[\s\-]+[A-Za-z]{3}[\s\-]+[0-9]{2,4})/i
 	);
 
-	const cardNameMatch =
+	const rawCardName = (
 		text.match(/([A-Za-z0-9 ]{3,30}?)\s+Credit Card\s+Statement/i) ??
-		sourceSubject.match(/([A-Za-z0-9 ]{3,30}?)\s+Credit Card/i);
+		sourceSubject.match(/([A-Za-z0-9 ]{3,30}?)\s+Credit Card/i)
+	)?.[1]?.trim();
 	const shortBank = institution.replace(/\s*BANK$/i, '').trim();
-	const cardName = cardNameMatch ? cardNameMatch[1].trim() : `${shortBank} Card`;
+	const cardName =
+		rawCardName && /[A-Za-z]/.test(rawCardName) ? rawCardName : `${shortBank} Card`;
 
 	return {
 		type: 'credit',
@@ -559,6 +917,7 @@ export function parseStatementPdf(input: {
 	text: string;
 	from?: string;
 	subject?: string;
+	filename?: string;
 }): ParsedAccountCandidate | null {
 	const institution =
 		inferInstitutionFromSender(input.from ?? '') ??
@@ -577,10 +936,28 @@ export function parseStatementPdf(input: {
 		!isBankTable &&
 		/credit\s*card|total\s*amount\s*due|minimum\s*amount\s*due|credit\s*limit/i.test(headerWindow);
 	if (isCreditCard) {
-		if (institution === 'HDFC BANK') {
-			return parseHdfcCreditCardStatement(input.text, input.subject ?? '');
+		switch (institution) {
+			case 'HDFC BANK':
+				return parseHdfcCreditCardStatement(input.text, input.subject ?? '');
+			case 'INDUSIND BANK':
+				return parseIndusIndCreditCardStatement(input.text, input.subject ?? '');
+			case 'AXIS BANK':
+				return parseAxisCreditCardStatement(input.text, input.subject ?? '');
+			case 'IDFC FIRST BANK':
+				return parseIdfcCreditCardStatement(input.text, input.subject ?? '');
+			case 'KOTAK MAHINDRA BANK':
+				return parseKotakCreditCardStatement(input.text, input.subject ?? '');
+			case 'ICICI BANK':
+				return parseIciciCreditCardStatement(input.text, input.subject ?? '', input.filename ?? '');
+			default: {
+				const generic = parseGenericCreditCardStatement(
+					input.text,
+					institution,
+					input.subject ?? ''
+				);
+				return generic ? { ...generic, unsupported: true } : null;
+			}
 		}
-		return parseGenericCreditCardStatement(input.text, institution, input.subject ?? '');
 	}
 
 	const isBankStatement =
@@ -588,7 +965,10 @@ export function parseStatementPdf(input: {
 			headerWindow
 		);
 	if (isBankStatement) {
-		return parseBankAccountStatement(input.text, institution, input.subject ?? '');
+		const parsed = parseBankAccountStatement(input.text, institution, input.subject ?? '');
+		if (!parsed) return null;
+		const supportedSavings = ['STATE BANK OF INDIA', 'DCB BANK', 'HDFC BANK'].includes(institution);
+		return supportedSavings ? parsed : { ...parsed, unsupported: true };
 	}
 
 	return null;

@@ -29,8 +29,14 @@ export function parseBankAlertEmail(input: {
 		inferInstitutionFromSender(input.body.slice(0, 400));
 	if (!institution) return null;
 
-	// Skip statement attachments or promotional/OTP emails
-	if (/\b(?:OTP|one time password|statement is ready|e-statement)\b/i.test(combined)) {
+	// Skip statement attachments, support/grievance threads, e-mandate setups, or promotional/OTP emails
+	if (
+		/^\s*(?:re:|fwd?:|<auto>)/i.test(input.subject) ||
+		/\b(?:customerservices|grievance\.redressal)\b/i.test(input.from) ||
+		/\b(?:OTP|one time password|statement is ready|e-statement|e-mandate|set-up an e-mandate|query reference|Lifetime Free)\b/i.test(
+			combined
+		)
+	) {
 		return null;
 	}
 
@@ -44,7 +50,7 @@ export function parseBankAlertEmail(input: {
 	);
 	const acctMatch =
 		combined.match(
-			/(?:card|a\/c|acct|account)\s*(?:no\.?|number|ending(?:\s+with|\s+in)?|xx+|\*+)?\s*[:\-]?\s*[X*]*(\d{4})\b/i
+			/(?:card|a\/c|acct|account)\s*\(?\s*(?:no\.?|number|ending(?:\s+with|\s+in)?|xx+|\*+)?\s*[:\-]?\s*[X*]*(\d{4})\b/i
 		) ?? combined.match(/\b(?:XX|\*\*|xxxx)(\d{4})\b/i);
 	if (!acctMatch) return null;
 	const last4 = acctMatch[1];
@@ -56,9 +62,13 @@ export function parseBankAlertEmail(input: {
 
 	const amount = isCredit && !isStrictDebit ? absAmount : -absAmount;
 
-	const merchantMatch = combined.match(
-		/\b(?:at|to|towards|for|VPA)\s+([A-Za-z0-9@._\- &]{2,48}?)(?:\s+on\b|\s+via\b|\s+using\b|\s+Avl|\s+Info|\.|,|$)/i
-	);
+	const merchantMatch =
+		combined.match(
+			/\b(?:Paid\s+to|VPA)\s+([A-Za-z0-9@._\- &*]{2,48}?)(?:\s+(?:on|via|using|Date)\b|\s+Avl|\s+Info|\.|,|$)/i
+		) ??
+		combined.match(
+			/\b(?:at|to|towards|for)\s+([A-Za-z0-9@._\- &*]{2,48}?)(?:\s+(?:on|via|using|Date)\b|\s+Avl|\s+Info|\.|,|$)/i
+		);
 	const merchant = merchantMatch?.[1]?.trim() || input.subject.slice(0, 60);
 
 	const availMatch = combined.match(

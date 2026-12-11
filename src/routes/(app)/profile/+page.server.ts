@@ -73,8 +73,8 @@ export const actions = {
 				return fail(400, { message: 'Invalid DOB format.' });
 			}
 		}
-		if (phoneRaw && phoneRaw.replace(/\D/g, '').length < 5) {
-			return fail(400, { message: 'Enter at least the last 5 digits of your mobile number.' });
+		if (phoneRaw && phoneRaw.replace(/\D/g, '').length < 10) {
+			return fail(400, { message: 'Enter your full mobile number.' });
 		}
 
 		try {

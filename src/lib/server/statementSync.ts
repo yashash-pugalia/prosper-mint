@@ -1,4 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
+import { encryptSecret } from './crypto';
 import { db } from './db';
 import {
 	extractPdfText,
@@ -24,7 +25,7 @@ import {
 import { parseStatementPdf, type ParsedAccountCandidate } from './statementParser';
 
 export const DEFAULT_STATEMENT_QUERY =
-	'from:(bank.in OR alerts.sbi.bank.in OR sbi.bank.in OR onlinesbi.sbi OR sbi.co.in OR sbicard.com OR hdfc.bank.in OR hdfcbank.bank.in OR hdfcbank.net OR hdfcbank.com OR icici.bank.in OR icicibank.bank.in OR icicibank.com OR axis.bank.in OR axisbank.bank.in OR axisbank.com OR kotak.bank.in OR kotak.com OR idfcfirstbank.com OR yesbank.in OR indusind.com) has:attachment filename:pdf newer_than:90d';
+	'from:(bank.in OR bankstatement@dcb.bank.in OR yonobysbi@alerts.sbi.bank.in OR Emailstatements.cards@hdfcbank.bank.in OR credit_cards@icici.bank.in OR cc.statements@axis.bank.in OR cardstatement@kotak.bank.in OR statement@idfcfirst.bank.in OR creditcard.estatements@indusind.com) has:attachment filename:pdf newer_than:90d';
 
 type AccountRow = typeof accountTable.$inferSelect;
 
@@ -45,6 +46,7 @@ export async function findOrCreateStatementAccount(opts: {
 	pdfPassword?: string | null;
 }): Promise<{ account: AccountRow; created: boolean }> {
 	const trimmedPdfPassword = opts.pdfPassword?.trim() || null;
+	const encryptedPdfPassword = trimmedPdfPassword ? encryptSecret(trimmedPdfPassword) : null;
 	const institution = opts.item.institution.toUpperCase();
 	const match = opts.existingAccounts.find(
 		(a) =>
@@ -70,7 +72,7 @@ export async function findOrCreateStatementAccount(opts: {
 					: {}),
 				cardName: match.cardName ?? opts.item.cardName,
 				ifsc: opts.item.ifsc ?? match.ifsc,
-				...(trimmedPdfPassword ? { pdfPassword: trimmedPdfPassword } : {}),
+				...(encryptedPdfPassword ? { pdfPassword: encryptedPdfPassword } : {}),
 				lastSyncedAt: new Date()
 			})
 			.where(and(eq(accountTable.id, match.id), eq(accountTable.userId, opts.userId)))
@@ -94,7 +96,7 @@ export async function findOrCreateStatementAccount(opts: {
 			minimumDue: opts.item.minimumDue ?? null,
 			dueDate: opts.item.dueDate ?? null,
 			statementDate: opts.item.statementDate ?? null,
-			pdfPassword: trimmedPdfPassword,
+			pdfPassword: encryptedPdfPassword,
 			lastSyncedAt: new Date()
 		})
 		.returning();
@@ -294,8 +296,8 @@ export async function syncStatementsForConnection(opts: {
 				customPasswords: getSavedAccountPdfPasswords(existingAccounts, institution, accountType)
 			});
 			const { text, matchedPassword } = await extractPdfText(bytes, passwords);
-			const parsed = parseStatementPdf({ text, from: email.from, subject: email.subject });
-			if (!parsed) continue;
+			const parsed = parseStatementPdf({ text, from: email.from, subject: email.subject, filename });
+			if (!parsed || parsed.unsupported) continue;
 
 			const { account } = await findOrCreateStatementAccount({
 				userId: opts.user.id,
