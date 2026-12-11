@@ -8,7 +8,7 @@ export async function GET(event: RequestEvent): Promise<Response> {
 	const state = generateState();
 	const codeVerifier = generateCodeVerifier();
 
-	const url = await google.createAuthorizationURL(state, codeVerifier, { scopes: ['email'] });
+	const url = google.createAuthorizationURL(state, codeVerifier, ['email']);
 
 	event.cookies.set('GOOGLE_OAUTH_STATE', state, {
 		path: '/',

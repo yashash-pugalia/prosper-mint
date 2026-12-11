@@ -44,15 +44,16 @@ export async function getValidAccessToken(
 	const oauth = createGmailOAuthClient(origin);
 	try {
 		const refreshed = await oauth.refreshAccessToken(connection.refreshToken);
+		const accessToken = refreshed.accessToken();
 		await db
 			.update(gmailConnectionTable)
 			.set({
-				accessToken: refreshed.accessToken,
-				tokenExpiresAt: refreshed.accessTokenExpiresAt,
+				accessToken,
+				tokenExpiresAt: refreshed.accessTokenExpiresAt(),
 				status: 'active'
 			})
 			.where(eq(gmailConnectionTable.id, connection.id));
-		return refreshed.accessToken;
+		return accessToken;
 	} catch (err) {
 		await db
 			.update(gmailConnectionTable)

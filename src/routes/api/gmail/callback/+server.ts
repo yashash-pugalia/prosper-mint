@@ -26,8 +26,12 @@ export async function GET(event: RequestEvent): Promise<Response> {
 		const gmailOAuth = createGmailOAuthClient(event.url.origin);
 		const tokens = await gmailOAuth.validateAuthorizationCode(code, storedCodeVerifier);
 
+		const accessToken = tokens.accessToken();
+		const refreshToken = tokens.hasRefreshToken() ? tokens.refreshToken() : null;
+		const tokenExpiresAt = tokens.accessTokenExpiresAt();
+
 		const userInfoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
-			headers: { Authorization: `Bearer ${tokens.accessToken}` }
+			headers: { Authorization: `Bearer ${accessToken}` }
 		});
 		if (!userInfoRes.ok) {
 			return new Response('Failed to fetch Google userinfo', { status: 400 });
@@ -39,7 +43,7 @@ export async function GET(event: RequestEvent): Promise<Response> {
 
 		let historyId: string | null = null;
 		const profileRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
-			headers: { Authorization: `Bearer ${tokens.accessToken}` }
+			headers: { Authorization: `Bearer ${accessToken}` }
 		});
 		if (profileRes.ok) {
 			const profile: { historyId?: string } = await profileRes.json();
@@ -60,9 +64,9 @@ export async function GET(event: RequestEvent): Promise<Response> {
 			await db
 				.update(gmailConnectionTable)
 				.set({
-					accessToken: tokens.accessToken,
-					refreshToken: tokens.refreshToken ?? existing.refreshToken,
-					tokenExpiresAt: tokens.accessTokenExpiresAt,
+					accessToken,
+					refreshToken: refreshToken ?? existing.refreshToken,
+					tokenExpiresAt,
 					historyId: historyId ?? existing.historyId,
 					status: 'active'
 				})
@@ -71,9 +75,9 @@ export async function GET(event: RequestEvent): Promise<Response> {
 			await db.insert(gmailConnectionTable).values({
 				userId: event.locals.user.id,
 				email: googleUser.email,
-				accessToken: tokens.accessToken,
-				refreshToken: tokens.refreshToken,
-				tokenExpiresAt: tokens.accessTokenExpiresAt,
+				accessToken,
+				refreshToken,
+				tokenExpiresAt,
 				historyId,
 				status: 'active'
 			});

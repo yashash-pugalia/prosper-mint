@@ -19,7 +19,7 @@ export async function GET(event: RequestEvent): Promise<Response> {
 	try {
 		const tokens = await google.validateAuthorizationCode(code, storedCodeVerifier);
 		const googleUserResponse = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
-			headers: { Authorization: `Bearer ${tokens.accessToken}` }
+			headers: { Authorization: `Bearer ${tokens.accessToken()}` }
 		});
 
 		const googleUser: GoogleUser = await googleUserResponse.json();

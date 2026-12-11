@@ -11,9 +11,10 @@ export async function GET(event: RequestEvent): Promise<Response> {
 	const codeVerifier = generateCodeVerifier();
 	const gmailOAuth = createGmailOAuthClient(event.url.origin);
 
-	const url = await gmailOAuth.createAuthorizationURL(state, codeVerifier, {
-		scopes: ['email', 'https://www.googleapis.com/auth/gmail.readonly']
-	});
+	const url = gmailOAuth.createAuthorizationURL(state, codeVerifier, [
+		'email',
+		'https://www.googleapis.com/auth/gmail.readonly'
+	]);
 	// Request offline access + consent so Google returns a refresh_token for background/later sync
 	url.searchParams.set('access_type', 'offline');
 	url.searchParams.set('prompt', 'consent');
