@@ -20,7 +20,6 @@
 	import { fly } from 'svelte/transition';
 	import { queryParameters, ssp } from 'sveltekit-search-params';
 	import { merchants, tags } from '../store';
-	import ImportModal from './ImportModal.svelte';
 
 	let { form, data } = $props();
 
@@ -34,7 +33,6 @@
 	let splitNotes = $state('');
 
 	let addModalOpen = $state(false);
-	let importModalOpen = $state(false);
 	let groupsModalOpen = $state(false);
 	let mobileFiltersOpen = $state(false);
 
@@ -189,14 +187,6 @@
 			<Icon icon="material-symbols:add-rounded" class="text-base" />
 			Add
 		</Button>
-		{#if data.untaggedCount > 0}
-			<form action="?/autoTag" method="post" use:enhance class="shrink-0">
-				<Button variant="outline" size="sm" class="bg-card rounded-xl" type="submit">
-					<Icon icon="material-symbols:auto-fix-high" class="text-base" />
-					Auto-tag ({data.untaggedCount})
-				</Button>
-			</form>
-		{/if}
 		<Button
 			variant="outline"
 			size="sm"
@@ -209,13 +199,9 @@
 		<Button
 			variant="outline"
 			size="sm"
-			class="bg-card rounded-xl shrink-0"
-			onclick={() => (importModalOpen = true)}
+			class="bg-card rounded-xl shrink-0 ml-auto"
+			onclick={exportCsv}
 		>
-			<Icon icon="material-symbols:upload" class="text-base" />
-			Import
-		</Button>
-		<Button variant="outline" size="sm" class="bg-card rounded-xl shrink-0" onclick={exportCsv}>
 			<Icon icon="material-symbols:download" class="text-base" />
 			Export
 		</Button>
@@ -233,19 +219,6 @@
 		</Button>
 
 		<div class="flex flex-wrap gap-2">
-			{#if data.untaggedCount > 0}
-				<form action="?/autoTag" method="post" use:enhance>
-					<Button
-						variant="outline"
-						size="default"
-						class="h-10 px-4 bg-card rounded-xl shadow-sm"
-						type="submit"
-					>
-						<Icon icon="material-symbols:auto-fix-high" class="text-base" />
-						Auto-tag ({data.untaggedCount})
-					</Button>
-				</form>
-			{/if}
 			<Button
 				variant="outline"
 				size="default"
@@ -254,14 +227,6 @@
 			>
 				<Icon icon="material-symbols:workspaces-outline" class="text-base" />
 				Groups ({data.groups.length})
-			</Button>
-			<Button
-				variant="outline"
-				size="default"
-				class="h-10 px-4 bg-card rounded-xl shadow-sm"
-				onclick={() => (importModalOpen = true)}
-			>
-				<Icon icon="material-symbols:upload" class="mr-1" /> Import CSV
 			</Button>
 		</div>
 	</div>
@@ -1321,8 +1286,6 @@
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>
-
-<ImportModal accounts={data.accounts} bind:open={importModalOpen} />
 
 <!-- Mobile Filter Modal (Fold-inspired) -->
 <Dialog.Root bind:open={mobileFiltersOpen}>

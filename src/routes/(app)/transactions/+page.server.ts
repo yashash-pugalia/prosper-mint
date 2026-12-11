@@ -309,32 +309,6 @@ export const actions = {
 		return { message: `Deleted ${ids.length} transaction(s).` };
 	},
 
-	autoTag: async ({ locals }) => {
-		const userId = locals.user?.id!;
-		const untagged = await db
-			.select()
-			.from(transactionTable)
-			.where(
-				and(
-					eq(transactionTable.userId, userId),
-					or(isNull(transactionTable.tag), eq(transactionTable.tag, ''))
-				)
-			);
-
-		let tagged = 0;
-		for (const t of untagged) {
-			const meta = inferTransactionMeta(`${t.merchant ?? ''} ${t.notes ?? ''}`, t.amount);
-			if (meta.tag) {
-				await db
-					.update(transactionTable)
-					.set({ tag: meta.tag, excludeFromCashflow: meta.excludeFromCashflow })
-					.where(and(eq(transactionTable.id, t.id), eq(transactionTable.userId, userId)));
-				tagged++;
-			}
-		}
-		return { message: `Auto-tagged ${tagged} transaction(s).` };
-	},
-
 	split: async ({ request, locals }) => {
 		const userId = locals.user?.id!;
 		const formData = await request.formData();
@@ -447,53 +421,5 @@ export const actions = {
 			.delete(transactionGroupTable)
 			.where(and(eq(transactionGroupTable.id, id), eq(transactionGroupTable.userId, userId)));
 		return { message: 'Group deleted.' };
-	},
-
-	import: async ({ request, locals }) => {
-		try {
-			const formData = await request.formData();
-			const transactionsRaw = formData.get('transactions');
-			if (typeof transactionsRaw !== 'string') {
-				return { status: 400, body: { message: 'Invalid transactions data.' } };
-			}
-			const transactions = JSON.parse(transactionsRaw);
-			if (!Array.isArray(transactions) || transactions.length === 0) {
-				return { status: 400, body: { message: 'No transactions provided.' } };
-			}
-
-			const userId = locals.user?.id!;
-			const userAccounts = await db
-				.select({ id: accountTable.id })
-				.from(accountTable)
-				.where(eq(accountTable.userId, userId));
-			const ownedAccountIds = new Set(userAccounts.map((a) => a.id));
-			if (transactions.some((t) => !ownedAccountIds.has(Number(t.accountId)))) {
-				return fail(400, { message: 'One or more transactions reference an invalid account.' });
-			}
-
-			await db.insert(transactionTable).values(
-				transactions.map((t) => {
-					const meta = inferTransactionMeta(t.notes ?? '', Number(t.amount) || 0);
-					return {
-						amount: t.amount,
-						accountId: Number(t.accountId),
-						userId,
-						createdAt: parseDMY(t.date),
-						notes: t.notes,
-						tag: meta.tag,
-						excludeFromCashflow: meta.excludeFromCashflow,
-						source: 'csv' as const
-					};
-				})
-			);
-			return { message: `Imported ${transactions.length} transactions successfully.` };
-		} catch (e) {
-			return fail(500, { message: `Error importing transactions: ${e}` });
-		}
 	}
 };
-
-function parseDMY(dmy: string) {
-	const [day, month, year] = dmy.split('/');
-	return new Date(`20${year}-${month}-${day}`);
-}
