@@ -28,11 +28,14 @@
 		bind:ref
 		data-slot="dialog-content"
 		class={cn(
-			'bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 ring-foreground/10 grid max-w-[calc(100%_-_2rem)] gap-6 rounded-xl p-6 text-sm ring-1 duration-100 sm:max-w-md fixed top-1/2 left-1/2 z-50 w-full -translate-x-1/2 -translate-y-1/2 outline-none',
+			'bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-open:slide-in-from-bottom data-closed:slide-out-to-bottom sm:data-open:slide-in-from-bottom-0 sm:data-closed:slide-out-to-bottom-0 sm:data-closed:zoom-out-95 sm:data-open:zoom-in-95 ring-foreground/10 grid w-full max-w-full max-h-[88dvh] overflow-y-auto gap-4 sm:gap-5 rounded-t-3xl rounded-b-none sm:rounded-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 text-sm ring-1 duration-200 sm:duration-150 fixed inset-x-0 bottom-0 sm:inset-x-auto sm:bottom-auto sm:top-1/2 sm:left-1/2 z-50 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-md outline-none shadow-2xl',
 			className
 		)}
 		{...restProps}
 	>
+		<div
+			class="sm:hidden mx-auto -mt-2 mb-0.5 h-1.5 w-10 rounded-full bg-muted-foreground/25 shrink-0"
+		></div>
 		{@render children?.()}
 		{#if showCloseButton}
 			<DialogPrimitive.Close data-slot="dialog-close">

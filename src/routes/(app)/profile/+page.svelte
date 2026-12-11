@@ -13,11 +13,23 @@
 	});
 </script>
 
-<div class="max-w-md py-6">
-	<h1 class="text-2xl font-bold mb-4">Profile</h1>
+<div class="max-w-lg mx-auto py-4 sm:py-8">
+	<div class="flex items-center gap-3 mb-5">
+		<div
+			class="w-11 h-11 rounded-2xl bg-primary text-primary-foreground grid place-items-center font-bold text-base shrink-0"
+		>
+			{(data.user?.name?.[0] ?? data.user?.email?.[0] ?? 'U').toUpperCase()}
+		</div>
+		<div class="min-w-0">
+			<h1 class="text-2xl font-bold tracking-tight">Profile</h1>
+			<p class="text-xs text-muted-foreground truncate">
+				Account details & statement PDF unlock credentials
+			</p>
+		</div>
+	</div>
 
-	<Card.Root>
-		<Card.Content>
+	<Card.Root class="rounded-2xl shadow-sm">
+		<Card.Content class="p-4 sm:p-6">
 			<form
 				class="flex flex-col gap-3.5"
 				action="?/update"

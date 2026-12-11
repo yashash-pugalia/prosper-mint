@@ -363,25 +363,22 @@
 		</div>
 	{:else}
 		<section class="flex flex-col gap-3">
-			<div class="flex items-center justify-between">
+			<div class="flex flex-wrap items-center justify-between gap-1">
 				<h2 class="text-xs font-semibold uppercase tracking-wider opacity-60">
 					All Accounts ({allSelectableAccounts.length})
 				</h2>
 				<span class="text-xs opacity-50">Select an account to view details & transactions</span>
 			</div>
 
-			<div class="flex gap-2 overflow-x-auto bg-card/80 border rounded-2xl p-2 shadow-sm">
+			<div class="flex gap-2.5 overflow-x-auto bg-card/80 border rounded-2xl p-2 shadow-sm">
 				{#each allSelectableAccounts as acc (acc.id)}
 					{@const isSelected = activeAccount?.id === acc.id}
 					<button
 						type="button"
 						onclick={() => selectAccount(acc.id)}
-						class="flex flex-col justify-between min-w-52 max-w-60 p-3 rounded-xl border text-left transition-all shrink-0"
-						class:bg-primary={isSelected}
-						class:text-primary-foreground={isSelected}
-						class:bg-card={!isSelected}
-						class:hover:bg-muted={!isSelected}
-						class:opacity-60={acc.isClosed && !isSelected}
+						class="relative flex flex-col justify-between min-w-48 max-w-60 p-3 rounded-xl border text-left transition-colors duration-100 shrink-0 {isSelected
+							? 'bg-primary text-primary-foreground border-primary shadow-sm'
+							: 'bg-card hover:bg-muted/70'} {acc.isClosed && !isSelected ? 'opacity-60' : ''}"
 					>
 						<div class="flex items-center justify-between gap-2 w-full">
 							<div class="flex items-center gap-1.5 min-w-0">
@@ -405,10 +402,21 @@
 										? 'Savings Account'
 										: acc.institution)}
 						</div>
-						<div class="text-xs opacity-70 tabular-nums mt-0.5 truncate">
-							{typeLabel[acc.type] ?? acc.type} · {acc.type === 'credit' ? 'Due ' : ''}₹{(
-								acc.balance ?? 0
-							).toLocaleString('en-IN')}
+						<div class="flex items-center justify-between gap-2 mt-0.5">
+							<span class="text-xs opacity-75 tabular-nums truncate">
+								{typeLabel[acc.type] ?? acc.type} · {acc.type === 'credit' ? 'Due ' : ''}₹{(
+									acc.balance ?? 0
+								).toLocaleString('en-IN')}
+							</span>
+							{#if acc.type === 'credit' && (acc.balance ?? 0) > 0 && acc.dueDate}
+								<span
+									class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 {isSelected
+										? 'bg-primary-foreground/20 text-primary-foreground'
+										: 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}"
+								>
+									Due
+								</span>
+							{/if}
 						</div>
 					</button>
 				{/each}
@@ -487,14 +495,16 @@
 						<div class="h-16 w-full bg-gradient-to-t from-emerald-500/20 to-transparent"></div>
 					</div>
 
-					<div class="md:col-span-6 p-5 flex flex-col justify-between gap-2.5">
+					<div class="md:col-span-6 p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0">
 						{#each [{ name: 'Account Number', value: activeAccount.accountNo }, { name: 'IFSC Code', value: activeAccount.ifsc }, { name: 'Swift BIC', value: activeAccount.swift }, { name: "Holder's Name", value: data.user?.name ?? '' }] as { name, value }}
-							<div class="flex gap-2 justify-between items-center text-sm">
-								<span class="uppercase text-xs font-medium tracking-wider opacity-60">{name}</span>
+							<div class="flex gap-2 justify-between items-center text-sm min-w-0">
+								<span class="uppercase text-xs font-medium tracking-wider opacity-60 shrink-0">
+									{name}
+								</span>
 								<Button
 									variant="ghost"
 									size="xs"
-									class="font-semibold tabular-nums"
+									class="font-semibold tabular-nums min-w-0 max-w-[60%]"
 									onclick={() => {
 										if (value !== null) {
 											navigator.clipboard.writeText(value.toString());
@@ -502,8 +512,11 @@
 										}
 									}}
 								>
-									{value || '—'}
-									<Icon icon="material-symbols:content-copy-outline-rounded" class="opacity-60" />
+									<span class="truncate">{value || '—'}</span>
+									<Icon
+										icon="material-symbols:content-copy-outline-rounded"
+										class="opacity-60 shrink-0"
+									/>
 								</Button>
 							</div>
 						{/each}
@@ -590,19 +603,23 @@
 					? Math.round((used / activeAccount.creditLimit) * 100)
 					: 0}
 				<div class="bg-card rounded-2xl border shadow-sm overflow-hidden">
-					<div class="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x">
-						<div class="p-5">
+					<div class="grid grid-cols-2 sm:grid-cols-5">
+						<div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
 							<div class="text-xs font-medium opacity-60">Limit</div>
-							<div class="text-2xl font-bold tabular-nums mt-1">
+							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
 								{activeAccount.creditLimit !== null
 									? `₹${activeAccount.creditLimit.toLocaleString('en-IN')}`
 									: '—'}
 							</div>
 							<div class="text-xs opacity-50 mt-1">Total credit limit</div>
 						</div>
-						<div class="p-5">
+						<div
+							class="p-4 sm:p-5 border-b sm:border-b-0 sm:border-r {(activeAccount.balance ?? 0) > 0
+								? 'bg-muted/40'
+								: ''}"
+						>
 							<div class="text-xs font-medium opacity-60">Amount Due</div>
-							<div class="text-2xl font-bold tabular-nums mt-1">
+							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
 								₹{(activeAccount.balance ?? 0).toLocaleString('en-IN')}
 							</div>
 							<div class="text-xs opacity-50 mt-1">
@@ -613,23 +630,23 @@
 								{/if}
 							</div>
 						</div>
-						<div class="p-5">
+						<div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
 							<div class="text-xs font-medium opacity-60">Available</div>
-							<div class="text-2xl font-bold tabular-nums mt-1">
+							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
 								{activeAccount.availableLimit !== null
 									? `₹${activeAccount.availableLimit.toLocaleString('en-IN')}`
 									: '—'}
 							</div>
 							<div class="text-xs opacity-50 mt-1">Available to spend</div>
 						</div>
-						<div class="p-5">
+						<div class="p-4 sm:p-5 border-b sm:border-b-0 sm:border-r">
 							<div class="text-xs font-medium opacity-60">Utilization</div>
-							<div class="text-2xl font-bold tabular-nums mt-1">{utilPct}%</div>
+							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">{utilPct}%</div>
 							<div class="text-xs opacity-50 mt-1">
 								{activeAccount.dueDate ? `Due ${formatDate(activeAccount.dueDate)}` : 'Credit used'}
 							</div>
 						</div>
-						<div class="p-5 flex flex-col justify-between col-span-2 sm:col-span-1">
+						<div class="p-4 sm:p-5 flex flex-col justify-between col-span-2 sm:col-span-1">
 							<div>
 								<div class="text-xs font-medium opacity-60 truncate">
 									{activeAccount.nickname || activeAccount.cardName || activeAccount.institution}
@@ -672,6 +689,35 @@
 						</div>
 					</div>
 				</div>
+
+				{#if activeAccount.balance > 0 || activeAccount.dueDate || activeAccount.statementDate}
+					<div class="flex flex-wrap items-center justify-between gap-3 px-1">
+						{#if (activeAccount.balance ?? 0) > 0}
+							<span
+								class="inline-flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-3.5 py-1.5 text-xs font-semibold shadow-sm"
+							>
+								<Icon icon="material-symbols:check-circle-outline-rounded" class="text-sm" />
+								Statement arrived · ₹{(activeAccount.balance ?? 0).toLocaleString('en-IN')}
+								{activeAccount.dueDate ? ` due on ${formatDate(activeAccount.dueDate)}` : ' due'}
+							</span>
+						{:else}
+							<span
+								class="inline-flex items-center gap-1.5 rounded-full bg-card border px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-xs"
+							>
+								<Icon icon="material-symbols:schedule-outline-rounded" class="text-sm" />
+								No unpaid statement dues
+							</span>
+						{/if}
+						<div class="hidden sm:block grow h-px bg-border"></div>
+						{#if activeAccount.statementDate}
+							<span class="text-xs text-muted-foreground">
+								Latest statement: <strong class="text-foreground">
+									{formatDate(activeAccount.statementDate)}
+								</strong>
+							</span>
+						{/if}
+					</div>
+				{/if}
 
 				{#if activeCardCycles.length > 0}
 					<div class="bg-card rounded-2xl border shadow-sm overflow-hidden">
@@ -834,66 +880,113 @@
 				{#if activeAccountTxns.length === 0}
 					<p class="p-5 text-sm opacity-60">No transactions recorded for this account yet.</p>
 				{:else}
-					<Table.Root class="table-fixed">
-						<Table.Header class="sr-only">
-							<Table.Row>
-								<Table.Head class="w-28">Date</Table.Head>
-								<Table.Head class="w-28">Amount</Table.Head>
-								<Table.Head>Merchant / Notes</Table.Head>
-								<Table.Head class="w-28">Tag</Table.Head>
-							</Table.Row>
-						</Table.Header>
-						<Table.Body>
-							{#each paginatedTxns as t (t.id)}
-								<Table.Row>
-									<Table.Cell class="w-28">
-										<div class="text-xs font-medium truncate">
-											{t.createdAt.toLocaleString('en-IN', {
-												month: 'short',
-												day: 'numeric',
-												year: 'numeric'
-											})}
-										</div>
-										<div class="text-[11px] opacity-60 truncate">
-											{t.createdAt.toLocaleString('en-IN', {
-												hour: 'numeric',
-												minute: '2-digit',
-												hour12: true
-											})}
-										</div>
-									</Table.Cell>
-									<Table.Cell
-										class="w-28 font-semibold text-sm tabular-nums whitespace-nowrap {t.amount > 0
-											? 'text-emerald-600 dark:text-emerald-400'
-											: ''}"
-									>
-										{t.amount > 0 ? '+' : '-'}₹{Math.abs(t.amount).toLocaleString('en-IN', {
-											minimumFractionDigits: 2,
-											maximumFractionDigits: 2
+					<!-- Mobile transaction rows -->
+					<div class="sm:hidden divide-y">
+						{#each paginatedTxns as t (t.id)}
+							<a
+								href="/transactions?tx={t.id}"
+								class="flex items-start justify-between gap-3 px-4 py-3 hover:bg-muted/50 transition-colors"
+							>
+								<div class="min-w-0">
+									<div class="text-sm font-medium truncate">
+										{t.merchant || t.notes || 'Transaction'}
+									</div>
+									<div class="text-[11px] opacity-60 mt-0.5">
+										{t.createdAt.toLocaleString('en-IN', {
+											month: 'short',
+											day: 'numeric',
+											year: 'numeric'
 										})}
-									</Table.Cell>
-									<Table.Cell class="max-w-0">
-										<div class="text-sm font-medium truncate">
-											{t.merchant || t.notes || 'Transaction'}
-										</div>
-										{#if t.notes && t.notes !== t.merchant}
-											<div class="text-xs opacity-50 truncate">{t.notes}</div>
-										{/if}
-									</Table.Cell>
-									<Table.Cell class="w-28 text-right">
-										{#if t.tag}
-											<Badge
-												variant="secondary"
-												class="uppercase text-[10px] tracking-wider max-w-full truncate"
-											>
-												{t.tag}
-											</Badge>
-										{/if}
-									</Table.Cell>
+										·
+										{t.createdAt.toLocaleString('en-IN', {
+											hour: 'numeric',
+											minute: '2-digit',
+											hour12: true
+										})}
+									</div>
+									{#if t.tag}
+										<Badge variant="secondary" class="uppercase text-[10px] tracking-wider mt-1">
+											{t.tag}
+										</Badge>
+									{/if}
+								</div>
+								<span
+									class="text-sm font-semibold tabular-nums whitespace-nowrap shrink-0 {t.amount > 0
+										? 'text-emerald-600 dark:text-emerald-400'
+										: ''}"
+								>
+									{t.amount > 0 ? '+' : '-'}₹{Math.abs(t.amount).toLocaleString('en-IN', {
+										maximumFractionDigits: Math.abs(t.amount) % 1 === 0 ? 0 : 2
+									})}
+								</span>
+							</a>
+						{/each}
+					</div>
+
+					<!-- Desktop table -->
+					<div class="hidden sm:block">
+						<Table.Root class="table-fixed">
+							<Table.Header class="sr-only">
+								<Table.Row>
+									<Table.Head class="w-28">Date</Table.Head>
+									<Table.Head class="w-28">Amount</Table.Head>
+									<Table.Head>Merchant / Notes</Table.Head>
+									<Table.Head class="w-28">Tag</Table.Head>
 								</Table.Row>
-							{/each}
-						</Table.Body>
-					</Table.Root>
+							</Table.Header>
+							<Table.Body>
+								{#each paginatedTxns as t (t.id)}
+									<Table.Row>
+										<Table.Cell class="w-28">
+											<div class="text-xs font-medium truncate">
+												{t.createdAt.toLocaleString('en-IN', {
+													month: 'short',
+													day: 'numeric',
+													year: 'numeric'
+												})}
+											</div>
+											<div class="text-[11px] opacity-60 truncate">
+												{t.createdAt.toLocaleString('en-IN', {
+													hour: 'numeric',
+													minute: '2-digit',
+													hour12: true
+												})}
+											</div>
+										</Table.Cell>
+										<Table.Cell
+											class="w-28 font-semibold text-sm tabular-nums whitespace-nowrap {t.amount > 0
+												? 'text-emerald-600 dark:text-emerald-400'
+												: ''}"
+										>
+											{t.amount > 0 ? '+' : '-'}₹{Math.abs(t.amount).toLocaleString('en-IN', {
+												maximumFractionDigits: Math.abs(t.amount) % 1 === 0 ? 0 : 2
+											})}
+										</Table.Cell>
+										<Table.Cell class="max-w-0">
+											<a href="/transactions?tx={t.id}" class="block hover:underline">
+												<div class="text-sm font-medium truncate">
+													{t.merchant || t.notes || 'Transaction'}
+												</div>
+												{#if t.notes && t.notes !== t.merchant}
+													<div class="text-xs opacity-50 truncate">{t.notes}</div>
+												{/if}
+											</a>
+										</Table.Cell>
+										<Table.Cell class="w-28 text-right">
+											{#if t.tag}
+												<Badge
+													variant="secondary"
+													class="uppercase text-[10px] tracking-wider max-w-full truncate"
+												>
+													{t.tag}
+												</Badge>
+											{/if}
+										</Table.Cell>
+									</Table.Row>
+								{/each}
+							</Table.Body>
+						</Table.Root>
+					</div>
 
 					{#if totalTxnPages > 1}
 						<div class="flex items-center justify-between px-5 py-2.5 border-t text-xs">
@@ -1254,8 +1347,10 @@
 			{#if discovery.accounts.length > 0}
 				<div class="flex flex-col gap-3 max-h-80 overflow-y-auto">
 					{#each discovery.accounts as acc}
-						<div class="flex items-start gap-3 border rounded-xl p-3.5">
-							<div class="grow">
+						<div
+							class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border rounded-xl p-3.5"
+						>
+							<div class="grow min-w-0">
 								<div class="flex flex-wrap items-center gap-2">
 									<BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
 									<span class="font-semibold">{acc.institution}</span>

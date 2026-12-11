@@ -223,8 +223,15 @@
 
 	<!-- Stocks -->
 	<section class="bg-card rounded-2xl border shadow-sm overflow-hidden">
-		<div class="flex gap-2 items-center border-b px-5 py-3">
-			<span class="font-semibold text-sm uppercase tracking-wider opacity-70">Stocks</span>
+		<div class="flex gap-2 items-center border-b px-4 sm:px-5 py-3">
+			<Icon
+				icon="material-symbols:candlestick-chart-outline-rounded"
+				class="text-lg opacity-70 shrink-0"
+			/>
+			<span class="font-semibold text-sm uppercase tracking-wider opacity-75">Stocks</span>
+			{#if stocks.length > 0}
+				<span class="text-xs opacity-50 tabular-nums">({stocks.length})</span>
+			{/if}
 			<span class="ml-auto font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
 				{calculateTotal(stocks)}
 			</span>
@@ -236,10 +243,10 @@
 		{#if stocks.length === 0}
 			<p class="p-5 text-sm opacity-60">No stocks added yet.</p>
 		{:else}
-			<div class="flex gap-4 p-4 overflow-auto">
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 p-4">
 				{#each stocks as stock (stock.id)}
 					{@const returns = ((stock.prevClose - stock.amount) / (stock.amount || 1)) * 100}
-					<div class="bg-card border rounded-xl p-4 flex flex-col gap-3 w-72 shrink-0">
+					<div class="bg-card border rounded-xl p-4 flex flex-col gap-3">
 						<div class="flex justify-between items-center gap-2">
 							<span class="font-semibold text-sm truncate">{stock.companyName}</span>
 							<form action="?/delete" method="post" use:enhance>
@@ -253,7 +260,7 @@
 							<span>Buy: {amountToINR(stock.amount)}</span>
 							<span>Qty: {stock.quantity}</span>
 						</div>
-						<div class="flex justify-between items-end">
+						<div class="flex justify-between items-end mt-auto">
 							<div>
 								<p class="text-[10px] uppercase opacity-60">Current Value</p>
 								<p class="text-xl font-bold tabular-nums">
@@ -270,7 +277,7 @@
 						</div>
 						{#if stock.chart365dPath}
 							<img
-								class="-hue-rotate-60 rounded"
+								class="-hue-rotate-60 dark:invert dark:hue-rotate-180 rounded-lg"
 								transition:slide
 								src={stock.chart365dPath}
 								alt=""
@@ -284,8 +291,12 @@
 
 	<!-- Mutual Funds -->
 	<section class="bg-card rounded-2xl border shadow-sm overflow-hidden">
-		<div class="flex gap-2 items-center border-b px-5 py-3">
-			<span class="font-semibold text-sm uppercase tracking-wider opacity-70">Mutual Funds</span>
+		<div class="flex gap-2 items-center border-b px-4 sm:px-5 py-3">
+			<Icon icon="material-symbols:trending-up-rounded" class="text-lg opacity-70 shrink-0" />
+			<span class="font-semibold text-sm uppercase tracking-wider opacity-75">Mutual Funds</span>
+			{#if mfs.length > 0}
+				<span class="text-xs opacity-50 tabular-nums">({mfs.length})</span>
+			{/if}
 			<span class="ml-auto font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
 				{calculateTotal(mfs)}
 			</span>
@@ -296,9 +307,9 @@
 		{#if mfs.length === 0}
 			<p class="p-5 text-sm opacity-60">No mutual funds added yet.</p>
 		{:else}
-			<div class="flex gap-4 p-4 overflow-auto">
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 p-4">
 				{#each mfs as fund (fund.id)}
-					<div class="bg-card border rounded-xl p-4 flex flex-col gap-3 w-72 shrink-0">
+					<div class="bg-card border rounded-xl p-4 flex flex-col gap-3">
 						<div class="flex justify-between items-center gap-2">
 							<span class="font-semibold text-sm truncate">{fund.name}</span>
 							<form action="?/delete" method="post" use:enhance>
@@ -312,7 +323,7 @@
 							<span>NAV/Price: {amountToINR(fund.amount)}</span>
 							<span>Units: {fund.quantity}</span>
 						</div>
-						<div>
+						<div class="mt-auto">
 							<p class="text-[10px] uppercase opacity-60">Holding Value</p>
 							<p class="text-xl font-bold tabular-nums">
 								{amountToINR(fund.amount * fund.quantity)}
@@ -326,8 +337,12 @@
 
 	<!-- Fixed Deposits -->
 	<section class="bg-card rounded-2xl border shadow-sm overflow-hidden">
-		<div class="flex gap-2 items-center border-b px-5 py-3">
-			<span class="font-semibold text-sm uppercase tracking-wider opacity-70">Fixed Deposits</span>
+		<div class="flex gap-2 items-center border-b px-4 sm:px-5 py-3">
+			<Icon icon="material-symbols:savings-outline-rounded" class="text-lg opacity-70 shrink-0" />
+			<span class="font-semibold text-sm uppercase tracking-wider opacity-75">Fixed Deposits</span>
+			{#if fds.length > 0}
+				<span class="text-xs opacity-50 tabular-nums">({fds.length})</span>
+			{/if}
 			<span class="ml-auto font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
 				{calculateTotal(fds)}
 			</span>
@@ -338,10 +353,10 @@
 		{#if fds.length === 0}
 			<p class="p-5 text-sm opacity-60">No fixed deposits added yet.</p>
 		{:else}
-			<div class="flex gap-4 p-4 overflow-auto">
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 p-4">
 				{#each fds as fd (fd.id)}
 					{@const rate = fd.interestRate ?? 7}
-					<div class="bg-card border rounded-xl p-4 flex flex-col gap-2.5 w-72 shrink-0">
+					<div class="bg-card border rounded-xl p-4 flex flex-col gap-2.5">
 						<div class="flex justify-between items-center gap-2">
 							<div class="min-w-0">
 								<div class="font-semibold text-sm truncate">{fd.name}</div>
@@ -382,13 +397,19 @@
 	<!-- EPF / PPF / NPS, Insurance & Custom Assets + Liabilities -->
 	<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
 		<section class="bg-card rounded-2xl border shadow-sm overflow-hidden">
-			<div class="flex items-center justify-between border-b px-5 py-3">
-				<span class="font-semibold text-sm uppercase tracking-wider opacity-70">
+			<div class="flex items-center gap-2 border-b px-4 sm:px-5 py-3">
+				<Icon icon="material-symbols:shield-outline-rounded" class="text-lg opacity-70 shrink-0" />
+				<span class="font-semibold text-sm uppercase tracking-wider opacity-75 truncate">
 					EPF / PPF / NPS, Insurance & Assets
 				</span>
-				<span class="font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+				<span
+					class="ml-auto font-bold tabular-nums text-emerald-600 dark:text-emerald-400 shrink-0"
+				>
 					₹{data.netWorth.customAssets.toLocaleString('en-IN')}
 				</span>
+				<Button variant="ghost" size="icon-sm" onclick={() => openCustomModal('asset', 'EPF')}>
+					<Icon icon="material-symbols:add-circle-outline" class="text-lg" />
+				</Button>
 			</div>
 			{#if customAssets.length === 0}
 				<p class="p-5 text-sm opacity-60">Add EPF, PPF, NPS, Property, Gold, or Insurance cover.</p>
@@ -427,13 +448,20 @@
 		</section>
 
 		<section class="bg-card rounded-2xl border shadow-sm overflow-hidden">
-			<div class="flex items-center justify-between border-b px-5 py-3">
-				<span class="font-semibold text-sm uppercase tracking-wider opacity-70">
+			<div class="flex items-center gap-2 border-b px-4 sm:px-5 py-3">
+				<Icon
+					icon="material-symbols:credit-score-outline-rounded"
+					class="text-lg opacity-70 shrink-0"
+				/>
+				<span class="font-semibold text-sm uppercase tracking-wider opacity-75 truncate">
 					Loans & Liabilities
 				</span>
-				<span class="font-bold tabular-nums text-destructive">
+				<span class="ml-auto font-bold tabular-nums text-destructive shrink-0">
 					-₹{customLiabilities.reduce((s, l) => s + l.amount, 0).toLocaleString('en-IN')}
 				</span>
+				<Button variant="ghost" size="icon-sm" onclick={() => openCustomModal('liability', 'Loan')}>
+					<Icon icon="material-symbols:add-circle-outline" class="text-lg" />
+				</Button>
 			</div>
 			{#if customLiabilities.length === 0}
 				<p class="p-5 text-sm opacity-60">No loans or liabilities recorded.</p>
@@ -572,7 +600,7 @@
 				<Label for="fd-inst" class="text-xs">Institution</Label>
 				<Input id="fd-inst" type="text" name="institution" placeholder="HDFC Bank" />
 			</div>
-			<div class="grid grid-cols-2 gap-2">
+			<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 				<div class="flex flex-col gap-1.5">
 					<Label for="fd-principal" class="text-xs">Principal (₹)</Label>
 					<Input id="fd-principal" type="number" step="0.01" name="amount" required />
@@ -582,7 +610,7 @@
 					<Input id="fd-rate" type="number" step="0.1" name="interestRate" value="7.1" />
 				</div>
 			</div>
-			<div class="grid grid-cols-2 gap-2">
+			<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 				<div class="flex flex-col gap-1.5">
 					<Label for="fd-tenure" class="text-xs">Tenure (Years)</Label>
 					<Input id="fd-tenure" type="number" name="quantity" value="1" required />
@@ -635,7 +663,7 @@
 					required
 				/>
 			</div>
-			<div class="grid grid-cols-2 gap-2">
+			<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 				<div class="flex flex-col gap-1.5">
 					<Label for="custom-amt" class="text-xs">Amount / Value (₹)</Label>
 					<Input id="custom-amt" type="number" step="0.01" name="amount" required />

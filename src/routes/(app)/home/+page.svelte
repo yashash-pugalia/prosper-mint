@@ -28,7 +28,34 @@
 	const weekday = now.toLocaleString('en-US', { weekday: 'long' }).toUpperCase();
 	const firstName = $derived((data.user?.name?.split(' ')[0] ?? 'THERE').toUpperCase());
 
-	let summaryRange = $state<'this_month' | 'last_month' | 'all'>('this_month');
+	const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+	const currentMonthKey = monthKey(now);
+
+	const availableMonths = $derived.by(() => {
+		const map = new Map<string, string>();
+		for (const t of data.allTransactions) {
+			const k = monthKey(t.createdAt);
+			if (!map.has(k)) {
+				map.set(k, t.createdAt.toLocaleString('en-US', { month: 'short', year: 'numeric' }));
+			}
+		}
+		return [...map.entries()]
+			.sort((a, b) => b[0].localeCompare(a[0]))
+			.map(([value, label]) => ({ value, label }));
+	});
+
+	let summaryRange = $state(
+		untrack(() => {
+			const hasCurrent = data.allTransactions.some(
+				(t) => !t.excludeFromCashflow && monthKey(t.createdAt) === currentMonthKey
+			);
+			if (hasCurrent) return currentMonthKey;
+			const first = [...data.allTransactions]
+				.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+				.find((t) => !t.excludeFromCashflow);
+			return first ? monthKey(first.createdAt) : 'all';
+		})
+	);
 
 	const cashAccounts = $derived(data.accounts.filter((a) => a.type !== 'credit' && !a.isClosed));
 	const creditCards = $derived(data.accounts.filter((a) => a.type === 'credit' && !a.isClosed));
@@ -51,14 +78,31 @@
 		data.allTransactions.filter((t) => {
 			if (t.excludeFromCashflow) return false;
 			if (summaryRange === 'all') return true;
-			const d = t.createdAt;
-			if (summaryRange === 'this_month') {
-				return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-			}
-			const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-			return d.getFullYear() === prev.getFullYear() && d.getMonth() === prev.getMonth();
+			return monthKey(t.createdAt) === summaryRange;
 		})
 	);
+
+	const untaggedInPeriod = $derived(
+		filteredCashflowTxns.filter((t) => t.amount < 0 && !t.tag).length
+	);
+
+	const monthlyAvg = $derived.by(() => {
+		const months = new Map<string, { in: number; out: number }>();
+		for (const t of data.allTransactions) {
+			if (t.excludeFromCashflow) continue;
+			const k = monthKey(t.createdAt);
+			const entry = months.get(k) ?? { in: 0, out: 0 };
+			if (t.amount > 0) entry.in += t.amount;
+			else entry.out += Math.abs(t.amount);
+			months.set(k, entry);
+		}
+		const count = Math.min(months.size, 6);
+		if (count < 2) return null;
+		const recent = [...months.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 6);
+		const avgIn = recent.reduce((s, [, v]) => s + v.in, 0) / recent.length;
+		const avgOut = recent.reduce((s, [, v]) => s + v.out, 0) / recent.length;
+		return { avgIn, avgOut, count: recent.length };
+	});
 
 	const incoming = $derived(
 		filteredCashflowTxns.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0)
@@ -121,6 +165,11 @@
 			maximumFractionDigits: maxFrac
 		});
 
+	const formatSmartInr = (val: number) =>
+		Math.abs(val).toLocaleString('en-IN', {
+			maximumFractionDigits: Math.abs(val) % 1 === 0 ? 0 : 2
+		});
+
 	const monthlyPoints = $derived(
 		buildMonthlyCashSeries(includedCashAccounts, data.statementCycles ?? [], now)
 	);
@@ -154,7 +203,7 @@
 		</div>
 		<a
 			href="/portfolio"
-			class="bg-card border rounded-2xl px-4 py-2 shadow-sm flex items-center gap-3 hover:bg-muted/60 transition-colors"
+			class="bg-card border rounded-2xl px-4 py-2 shadow-sm flex items-center justify-between sm:justify-start gap-3 w-full sm:w-auto hover:bg-muted/60 transition-colors"
 		>
 			<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Net Worth</span>
 			<span class="text-base font-bold tabular-nums">
@@ -167,7 +216,7 @@
 	<section
 		class="bg-card rounded-2xl border shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12"
 	>
-		<div class="md:col-span-4 p-5 border-b md:border-b-0 md:border-r flex flex-col gap-3">
+		<div class="md:col-span-4 p-4 sm:p-5 border-b md:border-b-0 md:border-r flex flex-col gap-3">
 			<div class="flex items-center justify-between">
 				<span
 					class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
@@ -192,14 +241,15 @@
 						<button
 							type="button"
 							onclick={() => toggleInclude(account.id)}
-							class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-colors"
+							class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-left transition-colors hover:bg-muted/70"
 							class:bg-muted={included}
 							class:opacity-50={!included}
 						>
 							<span
-								class="w-4 h-4 rounded-full grid place-items-center text-[10px]"
-								class:bg-primary={included}
-								class:text-primary-foreground={included}
+								class="w-4 h-4 rounded-full grid place-items-center text-[10px] shrink-0"
+								class:bg-emerald-600={included}
+								class:dark:bg-emerald-500={included}
+								class:text-white={included}
 								class:border={!included}
 							>
 								{#if included}✓{/if}
@@ -211,7 +261,9 @@
 								</div>
 								<div class="text-[11px] opacity-60 font-mono">**{account.accountNo.slice(-4)}</div>
 							</div>
-							<span class="text-sm font-semibold tabular-nums">₹{formatInr(account.balance)}</span>
+							<span class="text-sm font-semibold tabular-nums shrink-0">
+								₹{formatInr(account.balance)}
+							</span>
 						</button>
 					{/each}
 				</div>
@@ -227,7 +279,7 @@
 			{/if}
 		</div>
 
-		<div class="md:col-span-8 p-5 pb-0 flex flex-col justify-between">
+		<div class="md:col-span-8 p-4 sm:p-5 pb-0 flex flex-col justify-between">
 			<div class="flex items-start justify-between gap-3">
 				<div>
 					<span
@@ -253,7 +305,7 @@
 				</span>
 			</div>
 
-			<div class="mt-4 -mx-5 h-36">
+			<div class="mt-4 -mx-4 sm:-mx-5 h-36">
 				<SparkAreaChart
 					data={monthlyPoints}
 					yKey="balance"
@@ -269,7 +321,7 @@
 	<!-- Cash Flow + Spending Summary -->
 	<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 		<section
-			class="lg:col-span-5 bg-card rounded-2xl border shadow-sm p-5 flex flex-col justify-between gap-4"
+			class="lg:col-span-5 bg-card rounded-2xl border shadow-sm p-4 sm:p-5 flex flex-col justify-between gap-4"
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span
@@ -278,53 +330,75 @@
 					<Icon icon="material-symbols:swap-vert-rounded" class="text-base" />
 					Cash Flow
 				</span>
-				<NativeSelect.Root bind:value={summaryRange} size="sm" class="rounded-lg">
-					<NativeSelect.Option value="this_month">This Month</NativeSelect.Option>
-					<NativeSelect.Option value="last_month">Last Month</NativeSelect.Option>
+				<NativeSelect.Root bind:value={summaryRange} size="sm" class="rounded-xl">
+					{#each availableMonths as m}
+						<NativeSelect.Option value={m.value}>{m.label}</NativeSelect.Option>
+					{/each}
 					<NativeSelect.Option value="all">All Time</NativeSelect.Option>
 				</NativeSelect.Root>
 			</div>
 
 			<div class="flex flex-col divide-y">
 				<div class="py-3 flex items-center justify-between">
-					<span class="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+					<span
+						class="text-xl sm:text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400"
+					>
 						<span class="text-sm font-medium mr-1">+</span>₹{formatInr(incoming)}
 					</span>
 					<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Incoming</span>
 				</div>
 				<div class="py-3 flex items-center justify-between">
-					<span class="text-2xl font-bold tabular-nums">
+					<span class="text-xl sm:text-2xl font-bold tabular-nums">
 						<span class="text-sm font-medium mr-1 opacity-60">-</span>₹{formatInr(outgoing)}
 					</span>
 					<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Outgoing</span>
 				</div>
 				<div class="py-3 flex items-center justify-between">
-					<span class="text-2xl font-bold tabular-nums">
+					<span class="text-xl sm:text-2xl font-bold tabular-nums">
 						{netFlow < 0 ? '-' : '+'}₹{formatInr(netFlow)}
 					</span>
 					<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Net</span>
 				</div>
 			</div>
+
+			{#if monthlyAvg}
+				<p class="text-[11px] text-muted-foreground border-t pt-2.5 tabular-nums">
+					Monthly avg. +₹{formatInr(monthlyAvg.avgIn)}, -₹{formatInr(monthlyAvg.avgOut)} over last {monthlyAvg.count}
+					months.
+				</p>
+			{/if}
 		</section>
 
-		<section class="lg:col-span-7 bg-card rounded-2xl border shadow-sm p-5 flex flex-col gap-4">
-			<div class="flex items-center justify-between">
+		<section
+			class="lg:col-span-7 bg-card rounded-2xl border shadow-sm p-4 sm:p-5 flex flex-col gap-4"
+		>
+			<div class="flex items-center justify-between gap-2">
 				<span
 					class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
 				>
 					<Icon icon="material-symbols:pie-chart-outline" class="text-base" />
 					Spending Breakdown
 				</span>
-				<a href="/transactions" class="text-xs font-semibold opacity-60 hover:opacity-100">
-					Explore →
-				</a>
+				<div class="flex items-center gap-3">
+					{#if untaggedInPeriod > 0}
+						<a
+							href="/transactions?untagged=1"
+							class="text-[11px] font-medium text-amber-600 dark:text-amber-400 hover:underline"
+						>
+							{untaggedInPeriod} untagged
+						</a>
+					{/if}
+					<a href="/transactions" class="text-xs font-semibold opacity-60 hover:opacity-100">
+						Explore →
+					</a>
+				</div>
 			</div>
 
 			{#if categoryBreakdown.length === 0}
 				<p class="text-sm opacity-60 py-6 text-center">No outgoing transactions for this period.</p>
 			{:else}
 				<div class="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
-					<div class="sm:col-span-7 flex items-center gap-4">
+					<div class="sm:col-span-7 flex flex-col sm:flex-row items-center gap-4">
 						<div class="relative size-36 shrink-0">
 							<Chart.Container config={categoryChartConfig} class="size-full aspect-square">
 								<PieChart
@@ -382,7 +456,7 @@
 							</div>
 						</div>
 
-						<div class="flex-1 min-w-0 flex flex-col gap-1">
+						<div class="w-full sm:flex-1 min-w-0 flex flex-col gap-1">
 							{#each categoryBreakdown as item}
 								<a
 									href={categoryHref(item.tag)}
@@ -405,16 +479,21 @@
 						</div>
 					</div>
 
-					<div class="sm:col-span-5 sm:border-l sm:pl-5 flex flex-col gap-2">
+					<div
+						class="sm:col-span-5 border-t pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-5 flex flex-col gap-2"
+					>
 						<div class="text-[11px] font-semibold uppercase tracking-wider opacity-50">
 							Top Merchants
 						</div>
 						<div class="divide-y">
 							{#each topMerchants as m}
-								<div class="py-1.5 flex items-center justify-between gap-2 text-xs">
+								<a
+									href="/transactions?q={encodeURIComponent(m.merchant)}"
+									class="py-1.5 flex items-center justify-between gap-2 text-xs hover:text-primary transition-colors"
+								>
 									<span class="truncate font-medium">{m.merchant}</span>
 									<span class="font-semibold tabular-nums shrink-0">₹{formatInr(m.total)}</span>
-								</div>
+								</a>
 							{/each}
 						</div>
 					</div>
@@ -425,7 +504,9 @@
 
 	<!-- Recent Transactions + Upcoming Dues / Recurring -->
 	<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-		<section class="lg:col-span-7 bg-card rounded-2xl border shadow-sm p-5 flex flex-col gap-3">
+		<section
+			class="lg:col-span-7 bg-card rounded-2xl border shadow-sm p-4 sm:p-5 flex flex-col gap-3"
+		>
 			<div class="flex items-center justify-between">
 				<span
 					class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
@@ -444,7 +525,10 @@
 				<div class="flex flex-col divide-y">
 					{#each data.allTransactions.slice(0, 6) as transaction}
 						{@const account = data.accounts.find((a) => a.id === transaction.accountId)}
-						<div class="py-2.5 flex items-center gap-3">
+						<a
+							href="/transactions?tx={transaction.id}"
+							class="py-2.5 px-2 -mx-2 rounded-xl flex items-center gap-2.5 sm:gap-3 hover:bg-muted/60 transition-colors"
+						>
 							{#if account}
 								<BankLogo institution={account.institution} sizeClass="w-7 h-7" />
 							{/if}
@@ -452,35 +536,51 @@
 								<div class="text-sm font-medium truncate">
 									{transaction.merchant || transaction.notes || 'Transaction'}
 								</div>
-								<div class="text-xs opacity-60">
-									{transaction.createdAt.toLocaleString('en-IN', {
-										month: 'short',
-										day: 'numeric',
-										hour: 'numeric',
-										minute: '2-digit',
-										hour12: true
-									})}
+								<div class="flex items-center gap-2 text-xs opacity-60 mt-0.5">
+									<span>
+										{transaction.createdAt.toLocaleString('en-IN', {
+											month: 'short',
+											day: 'numeric',
+											hour: 'numeric',
+											minute: '2-digit',
+											hour12: true
+										})}
+									</span>
+									{#if transaction.tag}
+										<Badge
+											variant="secondary"
+											class="sm:hidden uppercase text-[9px] px-1.5 py-0 h-4 tracking-wider"
+										>
+											{transaction.tag}
+										</Badge>
+									{/if}
 								</div>
 							</div>
 							{#if transaction.tag}
-								<Badge variant="secondary" class="uppercase text-[10px] tracking-wider">
+								<Badge
+									variant="secondary"
+									class="hidden sm:inline-flex uppercase text-[10px] tracking-wider shrink-0"
+								>
 									{transaction.tag}
 								</Badge>
 							{/if}
 							<span
-								class="text-sm font-semibold tabular-nums whitespace-nowrap {transaction.amount > 0
+								class="text-sm font-semibold tabular-nums whitespace-nowrap shrink-0 {transaction.amount >
+								0
 									? 'text-emerald-600 dark:text-emerald-400'
 									: ''}"
 							>
-								{transaction.amount > 0 ? '+' : '-'}₹{formatInr(transaction.amount, 2)}
+								{transaction.amount > 0 ? '+' : '-'}₹{formatSmartInr(transaction.amount)}
 							</span>
-						</div>
+						</a>
 					{/each}
 				</div>
 			{/if}
 		</section>
 
-		<section class="lg:col-span-5 bg-card rounded-2xl border shadow-sm p-5 flex flex-col gap-3">
+		<section
+			class="lg:col-span-5 bg-card rounded-2xl border shadow-sm p-4 sm:p-5 flex flex-col gap-3"
+		>
 			<div class="flex items-center justify-between">
 				<span
 					class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"

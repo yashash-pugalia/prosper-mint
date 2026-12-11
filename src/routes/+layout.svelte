@@ -5,14 +5,10 @@
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import Icon from '@iconify/svelte';
 	import { ModeWatcher, mode, setMode, userPrefersMode } from 'mode-watcher';
-	import { onMount } from 'svelte';
 	import { Toaster } from 'svelte-sonner';
-	import { slide } from 'svelte/transition';
 	import './app.css';
 
 	let { data, children } = $props();
-
-	let showNav = $state(true);
 
 	const navItems = [
 		{
@@ -41,14 +37,6 @@
 		}
 	] as const;
 
-	onMount(() => {
-		const onResize = () => {
-			showNav = window.innerWidth > 640;
-		};
-		window.addEventListener('resize', onResize);
-		return () => window.removeEventListener('resize', onResize);
-	});
-
 	onNavigate((navigation) => {
 		if (navigation.shallow && navigation.type === 'goto') return;
 		if (!document.startViewTransition) return;
@@ -66,78 +54,113 @@
 <Toaster theme={mode.current} />
 
 <Tooltip.Provider>
-	<div class="max-w-screen-xl px-4 sm:px-6 pt-4 pb-16 w-full mx-auto min-h-screen flex flex-col">
-		<nav class="flex flex-wrap justify-between items-center gap-3 sticky top-3 z-50 mb-4">
-			<div class="flex items-center gap-2">
-				<a
-					class="flex items-center gap-2 bg-card/95 backdrop-blur border rounded-2xl px-3.5 py-2 shadow-sm font-semibold tracking-tight"
-					href={data.user ? '/home' : '/'}
+	<div
+		class="max-w-screen-xl px-3 sm:px-6 pt-3 sm:pt-4 w-full mx-auto min-h-screen flex flex-col {data.user
+			? 'pb-24 md:pb-12'
+			: 'pb-12'}"
+	>
+		<nav class="flex items-center justify-between gap-2 sticky top-3 z-40 mb-4">
+			<a
+				class="flex items-center gap-2 bg-card/95 backdrop-blur border rounded-2xl px-3.5 py-2 shadow-sm font-semibold tracking-tight shrink-0"
+				href={data.user ? '/home' : '/'}
+			>
+				<span
+					class="w-6 h-6 rounded-full bg-primary text-primary-foreground grid place-items-center text-xs font-bold"
 				>
-					<span
-						class="w-6 h-6 rounded-full bg-primary text-primary-foreground grid place-items-center text-xs font-bold"
+					P
+				</span>
+				<span class="text-sm sm:text-base">Prosper Mint</span>
+			</a>
+
+			<!-- Desktop navigation -->
+			<div class="hidden md:flex items-center gap-2">
+				{#if data.user}
+					<div
+						class="flex items-center gap-1 bg-card/95 backdrop-blur border rounded-2xl p-1.5 shadow-sm"
 					>
-						P
-					</span>
-					<span>Prosper Mint</span>
-				</a>
+						{#each navItems as item}
+							{@const active = page.route.id === item.routeId}
+							<a
+								href={item.href}
+								class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold uppercase tracking-wider transition-colors"
+								class:bg-primary={active}
+								class:text-primary-foreground={active}
+								class:hover:bg-muted={!active}
+								class:opacity-75={!active}
+							>
+								<Icon icon={item.icon} class="text-base" />
+								{item.label}
+							</a>
+						{/each}
+					</div>
+
+					<a
+						href="/profile"
+						class="w-10 h-10 rounded-2xl bg-card/95 backdrop-blur border shadow-sm grid place-items-center font-semibold text-sm hover:bg-muted transition-colors shrink-0"
+						title="Profile"
+						class:ring-2={page.route.id === '/(app)/profile'}
+						class:ring-primary={page.route.id === '/(app)/profile'}
+					>
+						{(data.user.name?.[0] ?? data.user.email?.[0] ?? 'U').toUpperCase()}
+					</a>
+				{:else}
+					<a
+						href="/login"
+						class="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-2xl text-xs font-semibold uppercase tracking-wider shadow-sm hover:opacity-90 transition-opacity"
+					>
+						<Icon icon="material-symbols:login-rounded" class="text-base" />
+						Sign In
+					</a>
+				{/if}
 			</div>
 
-			<Button
-				variant="outline"
-				size="icon-sm"
-				class="bg-card sm:hidden"
-				aria-label="Toggle navigation"
-				onclick={() => (showNav = !showNav)}
-			>
-				<Icon icon="material-symbols:menu-rounded" class="text-xl" />
-			</Button>
-
-			{#if showNav}
-				<div
-					class="flex items-center gap-1.5 w-full sm:w-auto flex-col sm:flex-row"
-					transition:slide
-				>
-					{#if data.user}
-						<div
-							class="flex flex-wrap items-center gap-1 bg-card/95 backdrop-blur border rounded-2xl p-1.5 shadow-sm w-full sm:w-auto"
-						>
-							{#each navItems as item}
-								{@const active = page.route.id === item.routeId}
-								<a
-									href={item.href}
-									class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold uppercase tracking-wider transition-colors"
-									class:bg-primary={active}
-									class:text-primary-foreground={active}
-									class:hover:bg-muted={!active}
-									class:opacity-75={!active}
-								>
-									<Icon icon={item.icon} class="text-base" />
-									{item.label}
-								</a>
-							{/each}
-						</div>
-
-						<a
-							href="/profile"
-							class="w-10 h-10 rounded-2xl bg-card border shadow-sm grid place-items-center font-semibold text-sm hover:bg-muted transition-colors"
-							title="Profile"
-							class:ring-2={page.route.id === '/(app)/profile'}
-							class:ring-primary={page.route.id === '/(app)/profile'}
-						>
-							{(data.user.name?.[0] ?? data.user.email?.[0] ?? 'U').toUpperCase()}
-						</a>
-					{:else}
-						<a
-							href="/login"
-							class="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-2xl text-xs font-semibold uppercase tracking-wider shadow-sm"
-						>
-							<Icon icon="material-symbols:login-rounded" class="text-base" />
-							Sign In
-						</a>
-					{/if}
-				</div>
-			{/if}
+			<!-- Mobile right control -->
+			<div class="flex md:hidden items-center gap-2">
+				{#if data.user}
+					<a
+						href="/profile"
+						class="w-9 h-9 rounded-2xl bg-card/95 backdrop-blur border shadow-sm grid place-items-center font-semibold text-sm hover:bg-muted transition-colors shrink-0"
+						title="Profile"
+						class:ring-2={page.route.id === '/(app)/profile'}
+						class:ring-primary={page.route.id === '/(app)/profile'}
+					>
+						{(data.user.name?.[0] ?? data.user.email?.[0] ?? 'U').toUpperCase()}
+					</a>
+				{:else}
+					<a
+						href="/login"
+						class="flex items-center gap-1.5 bg-primary text-primary-foreground px-3.5 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider shadow-sm"
+					>
+						<Icon icon="material-symbols:login-rounded" class="text-base" />
+						Sign In
+					</a>
+				{/if}
+			</div>
 		</nav>
+
+		{#if data.user}
+			<!-- Floating bottom navigation bar on mobile (Fold-style) -->
+			<div class="md:hidden fixed bottom-3 inset-x-3 z-40 flex justify-center pointer-events-none">
+				<div
+					class="pointer-events-auto grid grid-cols-4 gap-1 w-full max-w-sm bg-card/95 backdrop-blur-md border rounded-2xl p-1.5 shadow-lg"
+				>
+					{#each navItems as item}
+						{@const active = page.route.id === item.routeId}
+						<a
+							href={item.href}
+							aria-label={item.label}
+							class="flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-semibold tracking-wide transition-colors"
+							class:bg-primary={active}
+							class:text-primary-foreground={active}
+							class:opacity-70={!active}
+						>
+							<Icon icon={item.icon} class="text-lg" />
+							<span class="truncate max-w-full">{item.label}</span>
+						</a>
+					{/each}
+				</div>
+			</div>
+		{/if}
 
 		<main class="grow">{@render children?.()}</main>
 

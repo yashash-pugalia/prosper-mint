@@ -108,13 +108,14 @@
 				</Alert.Description>
 			</Alert.Root>
 
-			<Input type="file" class="max-w-xs" accept=".csv,.txt" onchange={handleFileChange} />
+			<Input type="file" class="w-full rounded-xl" accept=".csv,.txt" onchange={handleFileChange} />
 
 			{#if accounts.length > 0}
-				<div class="flex items-center gap-2">
-					<Label for="import-account" class="text-xs">Select Account:</Label>
+				<div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
+					<Label for="import-account" class="text-xs shrink-0">Select Account:</Label>
 					<NativeSelect.Root
 						id="import-account"
+						class="w-full sm:w-auto rounded-xl"
 						bind:value={selectedAccountId}
 						onchange={handleAccountChange}
 					>

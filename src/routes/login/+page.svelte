@@ -25,11 +25,11 @@
 	});
 </script>
 
-<div class="flex items-center justify-center py-12 lg:py-24">
-	<div class="flex flex-col lg:flex-row-reverse items-center gap-10 max-w-4xl w-full">
+<div class="flex items-center justify-center py-8 sm:py-12 lg:py-20 px-1">
+	<div class="flex flex-col lg:flex-row-reverse items-center gap-8 lg:gap-10 max-w-4xl w-full">
 		<div class="text-center lg:text-left flex-1">
-			<h1 class="text-5xl font-bold tracking-tight">Login now!</h1>
-			<p class="py-6 text-muted-foreground">
+			<h1 class="text-3xl sm:text-5xl font-bold tracking-tight">Login now!</h1>
+			<p class="py-4 sm:py-6 text-sm sm:text-base text-muted-foreground">
 				Seamlessly monitor your financial world with Prosper Mint, a dynamic personal finance
 				tracking marvel. It transforms chaos into clarity, effortlessly handling expenses,
 				investments, and cash flow. Unlock insights into your financial well-being and embark on a
@@ -37,7 +37,7 @@
 			</p>
 		</div>
 
-		<Card.Root class="w-full max-w-sm shrink-0 shadow-xl">
+		<Card.Root class="w-full max-w-sm shrink-0 shadow-xl rounded-2xl">
 			<Card.Content class="flex flex-col gap-3">
 				{#if data.user}
 					<form action="/logout" method="get">
