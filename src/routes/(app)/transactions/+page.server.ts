@@ -1,6 +1,6 @@
 import { inferTransactionMeta } from '#lib/categories.ts';
-import { detectRecurringTransactions } from '#lib/recurring.ts';
 import { db } from '#lib/server/db.ts';
+import { listSavedRecurring, recurringActions } from '#lib/server/recurring.ts';
 import { accountTable, transactionGroupTable, transactionTable } from '#lib/server/schema.ts';
 import { fail } from '@sveltejs/kit';
 import { and, asc, desc, eq, gte, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
@@ -43,59 +43,57 @@ export const load = async ({ locals, url }) => {
 					? asc(sql`ABS(${transactionTable.amount})`)
 					: desc(transactionTable.createdAt);
 
-	const [transactions, groups, allUserTxns, allCounts, creditAccounts] = await Promise.all([
-		db.query.transactionTable.findMany({
-			where: and(
-				eq(transactionTable.userId, userId),
-				filterTransactionType === 'income'
-					? gt(transactionTable.amount, 0)
-					: filterTransactionType === 'expense'
-						? lt(transactionTable.amount, 0)
+	const [transactions, groups, allUserTxns, allCounts, creditAccounts, recurring] =
+		await Promise.all([
+			db.query.transactionTable.findMany({
+				where: and(
+					eq(transactionTable.userId, userId),
+					filterTransactionType === 'income'
+						? gt(transactionTable.amount, 0)
+						: filterTransactionType === 'expense'
+							? lt(transactionTable.amount, 0)
+							: undefined,
+					accountId ? eq(transactionTable.accountId, accountId) : undefined,
+					tag ? eq(transactionTable.tag, tag) : undefined,
+					groupId ? eq(transactionTable.groupId, groupId) : undefined,
+					untagged ? or(isNull(transactionTable.tag), eq(transactionTable.tag, '')) : undefined,
+					noMerchant
+						? or(isNull(transactionTable.merchant), eq(transactionTable.merchant, ''))
 						: undefined,
-				accountId ? eq(transactionTable.accountId, accountId) : undefined,
-				tag ? eq(transactionTable.tag, tag) : undefined,
-				groupId ? eq(transactionTable.groupId, groupId) : undefined,
-				untagged ? or(isNull(transactionTable.tag), eq(transactionTable.tag, '')) : undefined,
-				noMerchant
-					? or(isNull(transactionTable.merchant), eq(transactionTable.merchant, ''))
-					: undefined,
-				...dateConditions
-			),
-			orderBy: orderByClause
-		}),
-		db
-			.select()
-			.from(transactionGroupTable)
-			.where(eq(transactionGroupTable.userId, userId))
-			.orderBy(desc(transactionGroupTable.createdAt)),
-		db
-			.select({
-				amount: transactionTable.amount,
-				merchant: transactionTable.merchant,
-				createdAt: transactionTable.createdAt,
-				tag: transactionTable.tag,
-				groupId: transactionTable.groupId,
-				excludeFromCashflow: transactionTable.excludeFromCashflow
-			})
-			.from(transactionTable)
-			.where(eq(transactionTable.userId, userId)),
-		db
-			.select({
-				untaggedCount: sql<number>`count(*) filter (where ${transactionTable.tag} is null or ${transactionTable.tag} = '')::int`,
-				noMerchantCount: sql<number>`count(*) filter (where ${transactionTable.merchant} is null or ${transactionTable.merchant} = '')::int`
-			})
-			.from(transactionTable)
-			.where(eq(transactionTable.userId, userId)),
-		db
-			.select({
-				id: accountTable.id,
-				institution: accountTable.institution,
-				accountNo: accountTable.accountNo,
-				cardName: accountTable.cardName
-			})
-			.from(accountTable)
-			.where(and(eq(accountTable.userId, userId), eq(accountTable.type, 'credit')))
-	]);
+					...dateConditions
+				),
+				orderBy: orderByClause
+			}),
+			db
+				.select()
+				.from(transactionGroupTable)
+				.where(eq(transactionGroupTable.userId, userId))
+				.orderBy(desc(transactionGroupTable.createdAt)),
+			db
+				.select({
+					amount: transactionTable.amount,
+					groupId: transactionTable.groupId
+				})
+				.from(transactionTable)
+				.where(eq(transactionTable.userId, userId)),
+			db
+				.select({
+					untaggedCount: sql<number>`count(*) filter (where ${transactionTable.tag} is null or ${transactionTable.tag} = '')::int`,
+					noMerchantCount: sql<number>`count(*) filter (where ${transactionTable.merchant} is null or ${transactionTable.merchant} = '')::int`
+				})
+				.from(transactionTable)
+				.where(eq(transactionTable.userId, userId)),
+			db
+				.select({
+					id: accountTable.id,
+					institution: accountTable.institution,
+					accountNo: accountTable.accountNo,
+					cardName: accountTable.cardName
+				})
+				.from(accountTable)
+				.where(and(eq(accountTable.userId, userId), eq(accountTable.type, 'credit'))),
+			listSavedRecurring(userId)
+		]);
 
 	const groupSummaries = groups.map((g) => {
 		const txns = allUserTxns.filter((t) => t.groupId === g.id);
@@ -108,13 +106,14 @@ export const load = async ({ locals, url }) => {
 		transactions,
 		creditAccounts,
 		groups: groupSummaries,
-		recurring: detectRecurringTransactions(allUserTxns),
+		recurring,
 		untaggedCount: allCounts[0]?.untaggedCount ?? 0,
 		noMerchantCount: allCounts[0]?.noMerchantCount ?? 0
 	};
 };
 
 export const actions = {
+	...recurringActions,
 	add: async ({ request, locals }) => {
 		const formData = await request.formData();
 

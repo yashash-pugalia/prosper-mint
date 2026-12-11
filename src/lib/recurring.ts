@@ -8,6 +8,33 @@ export interface RecurringCandidate {
 	tag: string | null;
 }
 
+export interface DiscoveredRecurring {
+	merchant: string;
+	amount: number;
+	cadence: 'Monthly' | 'Periodic';
+	nextDueDate: string; // YYYY-MM-DD
+	count: number;
+	tag: string | null;
+}
+
+export function normalizeRecurringMerchant(merchant: string): string {
+	return merchant.trim().toUpperCase();
+}
+
+export function filterNewRecurringCandidates(
+	candidates: RecurringCandidate[],
+	existingMerchants: string[]
+): RecurringCandidate[] {
+	const saved = new Set(existingMerchants.map(normalizeRecurringMerchant).filter(Boolean));
+	return candidates.filter((c) => !saved.has(normalizeRecurringMerchant(c.merchant)));
+}
+
+export function formatRecurringShortDate(isoDate: string): string {
+	const d = new Date(`${isoDate}T00:00:00`);
+	if (Number.isNaN(d.getTime())) return isoDate;
+	return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
 export function detectRecurringTransactions<
 	T extends {
 		amount: number;

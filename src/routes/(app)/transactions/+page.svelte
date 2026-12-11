@@ -3,6 +3,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import BankLogo from '#lib/components/BankLogo.svelte';
+	import RecurringDialog from '#lib/components/RecurringDialog.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -26,7 +27,7 @@
 	let showDetailsId = $state(0);
 	let search = $state('');
 	let excludedOnly = $state(false);
-	let showRecurring = $state(false);
+	let recurringModalOpen = $state(false);
 	let splitAmount = $state('');
 	let splitTag = $state('');
 	let splitNotes = $state('');
@@ -225,32 +226,27 @@
 		<Button
 			variant="outline"
 			size="sm"
+			class="bg-card rounded-xl shrink-0"
+			onclick={() => (recurringModalOpen = true)}
+		>
+			<Icon icon="material-symbols:event-repeat-outline-rounded" class="text-base" />
+			Recurring ({data.recurring.length})
+		</Button>
+		<Button
+			variant="outline"
+			size="sm"
 			class="bg-card rounded-xl shrink-0 ml-auto"
+			aria-label="Export CSV"
 			onclick={exportCsv}
 		>
 			<Icon icon="material-symbols:download" class="text-base" />
-			Export
+			<span class="hidden sm:inline">Export</span>
 		</Button>
 	</div>
 
-	<!-- Recurring Expenses & Refund Groups Summary -->
-	{#if data.recurring.length > 0 || data.groups.length > 0}
+	<!-- Refund & Transaction Groups Summary -->
+	{#if data.groups.length > 0}
 		<div class="flex flex-wrap gap-2 items-center">
-			{#if data.recurring.length > 0}
-				<Button
-					variant="outline"
-					size="sm"
-					onclick={() => (showRecurring = !showRecurring)}
-					class="bg-card rounded-xl shadow-sm"
-				>
-					<Icon icon="material-symbols:event-repeat-outline-rounded" />
-					{data.recurring.length} Recurring Expense(s)
-					<Icon
-						icon={showRecurring ? 'material-symbols:expand-less' : 'material-symbols:expand-more'}
-					/>
-				</Button>
-			{/if}
-
 			{#each data.groups as g}
 				{@const activeGroup = params.groupId === String(g.id)}
 				<Button
@@ -266,29 +262,6 @@
 				</Button>
 			{/each}
 		</div>
-
-		{#if showRecurring && data.recurring.length > 0}
-			<div
-				class="bg-card border rounded-2xl p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
-			>
-				{#each data.recurring as rec}
-					<div class="border rounded-xl p-3 flex items-center justify-between gap-2">
-						<div class="min-w-0">
-							<div class="font-semibold text-sm truncate">{rec.merchant}</div>
-							<div class="text-xs opacity-60">
-								{rec.cadence} · {rec.count}x · Next ~{rec.nextDueDate.toLocaleDateString('en-IN', {
-									day: 'numeric',
-									month: 'short'
-								})}
-							</div>
-						</div>
-						<div class="font-bold text-sm tabular-nums shrink-0">
-							₹{rec.amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-						</div>
-					</div>
-				{/each}
-			</div>
-		{/if}
 	{/if}
 
 	<div class="flex flex-col lg:flex-row gap-4 w-full items-start">
@@ -1384,6 +1357,9 @@
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>
+
+<!-- Recurring Expenses Modal -->
+<RecurringDialog bind:open={recurringModalOpen} recurring={data.recurring} />
 
 <!-- Filter Modal -->
 <Dialog.Root bind:open={filtersOpen}>

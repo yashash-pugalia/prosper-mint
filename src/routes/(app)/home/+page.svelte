@@ -1,16 +1,28 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import BankLogo from '#lib/components/BankLogo.svelte';
+	import RecurringDialog from '#lib/components/RecurringDialog.svelte';
 	import SparkAreaChart from '#lib/components/SparkAreaChart.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import * as Chart from '#lib/components/ui/chart/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { buildMonthlyCashSeries, type MonthlyCashPoint } from '#lib/monthlyCash.ts';
+	import { formatRecurringShortDate, type DiscoveredRecurring } from '#lib/recurring.ts';
 	import Icon from '@iconify/svelte';
 	import { PieChart } from 'layerchart';
 	import { untrack } from 'svelte';
+	import { toast } from 'svelte-sonner';
 
-	let { data } = $props();
+	let { data, form } = $props();
+
+	let recurringOpen = $state(false);
+	let discoveredCandidates = $state<DiscoveredRecurring[] | null>(null);
+	let discovering = $state(false);
+
+	$effect(() => {
+		if (form?.message) toast(form.message);
+	});
 
 	const now = new Date();
 	const hour = now.getHours();
@@ -581,19 +593,56 @@
 		<section
 			class="lg:col-span-5 bg-card rounded-2xl border shadow-sm p-4 sm:p-5 flex flex-col gap-3"
 		>
-			<div class="flex items-center justify-between">
+			<div class="flex items-center justify-between gap-2">
 				<span
 					class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
 				>
 					<Icon icon="material-symbols:event-upcoming-outline" class="text-base" />
 					Upcoming Dues & Recurring
 				</span>
-				<a class="text-xs font-semibold opacity-60 hover:opacity-100" href="/accounts">Cards</a>
+				<div class="flex items-center gap-3">
+					<form
+						action="?/discoverRecurring"
+						method="post"
+						use:enhance={() => {
+							discovering = true;
+							return async ({ result }) => {
+								discovering = false;
+								if (result.type === 'success') {
+									discoveredCandidates =
+										(result.data as { discovered?: DiscoveredRecurring[] } | undefined)
+											?.discovered ?? [];
+									recurringOpen = true;
+								} else if (result.type === 'failure') {
+									toast(
+										(result.data as { message?: string } | undefined)?.message ??
+											'Failed to scan transactions.'
+									);
+								}
+							};
+						}}
+					>
+						<button
+							type="submit"
+							disabled={discovering}
+							class="text-xs font-semibold opacity-60 hover:opacity-100 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+						>
+							<Icon
+								icon={discovering
+									? 'material-symbols:progress-activity'
+									: 'material-symbols:auto-awesome-outline-rounded'}
+								class="text-sm {discovering ? 'animate-spin' : ''}"
+							/>
+							{discovering ? 'Scanning...' : 'Discover'}
+						</button>
+					</form>
+					<a class="text-xs font-semibold opacity-60 hover:opacity-100" href="/accounts">Cards</a>
+				</div>
 			</div>
 
 			{#if data.unpaidCycles.length === 0 && data.recurring.length === 0}
 				<p class="text-sm opacity-60 py-6 text-center">
-					No upcoming card bills or recurring expenses detected yet.
+					No upcoming card bills or saved recurring expenses yet.
 				</p>
 			{:else}
 				<div class="flex flex-col divide-y">
@@ -619,22 +668,36 @@
 						{/if}
 					{/each}
 
-					{#each data.recurring.slice(0, 4) as rec}
-						<div class="py-2.5 flex items-center justify-between gap-2 text-sm">
-							<div class="min-w-0">
-								<div class="font-medium truncate">{rec.merchant}</div>
-								<div class="text-xs opacity-60">
-									{rec.cadence} · Next ~{rec.nextDueDate.toLocaleDateString('en-IN', {
-										day: 'numeric',
-										month: 'short'
-									})}
+					{#each data.recurring.slice(0, 4) as rec (rec.id)}
+						<button
+							type="button"
+							onclick={() => (recurringOpen = true)}
+							class="py-2.5 -mx-2 px-2 rounded-lg hover:bg-muted/40 transition-colors flex items-center justify-between gap-2 text-sm text-left cursor-pointer"
+						>
+							<div class="flex items-center gap-2.5 min-w-0">
+								<span
+									class="w-6 h-6 rounded bg-muted/70 border grid place-items-center shrink-0 text-muted-foreground"
+								>
+									<Icon icon="material-symbols:event-repeat-outline-rounded" class="text-sm" />
+								</span>
+								<div class="min-w-0">
+									<div class="font-medium truncate">{rec.merchant}</div>
+									<div class="text-xs opacity-60">
+										{rec.cadence} · Next ~{formatRecurringShortDate(rec.nextDueDate)}
+									</div>
 								</div>
 							</div>
 							<span class="font-semibold tabular-nums shrink-0">₹{formatInr(rec.amount)}</span>
-						</div>
+						</button>
 					{/each}
 				</div>
 			{/if}
 		</section>
 	</div>
 </div>
+
+<RecurringDialog
+	bind:open={recurringOpen}
+	recurring={data.recurring}
+	bind:candidates={discoveredCandidates}
+/>
