@@ -16,8 +16,7 @@ export const GET: RequestHandler = async ({ request, url }) => {
 				id: userTable.id,
 				name: userTable.name,
 				dob: userTable.dob,
-				phone: userTable.phone,
-				customerId: userTable.customerId
+				phone: userTable.phone
 			}
 		})
 		.from(gmailConnectionTable)

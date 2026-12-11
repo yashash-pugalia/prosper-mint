@@ -2,10 +2,10 @@ export interface PasswordRuleInput {
 	name?: string | null;
 	dob?: string | Date | null; // YYYY-MM-DD
 	phone?: string | null;
-	customerId?: string | null;
 	institution?: string | null;
 	accountType?: 'savings' | 'credit' | null;
 	customPassword?: string | null;
+	customPasswords?: (string | null | undefined)[];
 }
 
 type PasswordGenerator = (ctx: {
@@ -14,7 +14,6 @@ type PasswordGenerator = (ctx: {
 	ddmmyy: string;
 	ddmmyyyy: string;
 	mobileLast5: string;
-	customerId: string;
 	accountType: 'savings' | 'credit' | null;
 }) => string[];
 
@@ -25,11 +24,7 @@ const nameDobRule: PasswordGenerator = ({ first4, ddmm }) =>
 
 /** Static per-bank statement PDF password rules. */
 const BANK_PASSWORD_RULES: Record<string, PasswordGenerator> = {
-	'HDFC BANK': (ctx) => {
-		if (ctx.accountType === 'credit') return nameDobRule(ctx);
-		if (ctx.accountType === 'savings') return ctx.customerId ? [ctx.customerId] : [];
-		return [...(ctx.customerId ? [ctx.customerId] : []), ...nameDobRule(ctx)];
-	},
+	'HDFC BANK': (ctx) => (ctx.accountType === 'savings' ? [] : nameDobRule(ctx)),
 	'ICICI BANK': ({ first4, ddmm }) =>
 		first4.length === 4 && ddmm
 			? [`${first4.toLowerCase()}${ddmm}`, `${first4.toUpperCase()}${ddmm}`]
@@ -74,18 +69,37 @@ export function inferInstitutionFromSender(from: string): string | null {
 	return null;
 }
 
+/** Collects saved per-account PDF passwords matching the inferred bank/type (or all if unknown). */
+export function getSavedAccountPdfPasswords(
+	accounts: { institution: string; type: string; pdfPassword: string | null }[],
+	institution?: string | null,
+	accountType?: 'savings' | 'credit' | null
+): string[] {
+	const inst = institution?.toUpperCase() ?? null;
+	return accounts
+		.filter(
+			(a) =>
+				Boolean(a.pdfPassword?.trim()) &&
+				(!inst || a.institution.toUpperCase() === inst) &&
+				(!accountType || a.type === accountType)
+		)
+		.map((a) => a.pdfPassword!.trim());
+}
+
 /** Builds an ordered, deduplicated list of candidate PDF passwords to try. */
 export function getCandidatePdfPasswords(input: PasswordRuleInput): string[] {
 	const candidates: string[] = [];
 	if (input.customPassword?.trim()) {
 		candidates.push(input.customPassword.trim());
 	}
+	for (const pwd of input.customPasswords ?? []) {
+		if (pwd?.trim()) candidates.push(pwd.trim());
+	}
 
 	const letters = (input.name ?? '').replace(/[^a-zA-Z]/g, '');
 	const first4 = letters.slice(0, 4);
 	const phoneDigits = (input.phone ?? '').replace(/\D/g, '');
 	const mobileLast5 = phoneDigits.length >= 5 ? phoneDigits.slice(-5) : '';
-	const customerId = (input.customerId ?? '').trim();
 
 	const dobStr =
 		input.dob instanceof Date
@@ -104,7 +118,6 @@ export function getCandidatePdfPasswords(input: PasswordRuleInput): string[] {
 		ddmmyy,
 		ddmmyyyy,
 		mobileLast5,
-		customerId,
 		accountType: input.accountType ?? null
 	};
 

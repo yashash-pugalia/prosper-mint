@@ -8,6 +8,7 @@ import {
 } from '#lib/server/gmail.ts';
 import {
 	getCandidatePdfPasswords,
+	getSavedAccountPdfPasswords,
 	inferAccountTypeFromHeader,
 	inferInstitutionFromSender
 } from '#lib/server/pdfPasswords.ts';
@@ -48,8 +49,92 @@ type DiscoveredStatementFields = {
 type DiscoveredCandidate = ParsedAccountCandidate &
 	DiscoveredStatementFields & {
 		alreadyAdded: boolean;
+		usedCustomPassword?: boolean;
 		extraStatements?: (ParsedAccountCandidate & DiscoveredStatementFields)[];
 	};
+
+async function syncAlertsForConnection(opts: {
+	connection: typeof gmailConnectionTable.$inferSelect;
+	userId: number;
+	origin: string;
+}): Promise<{ insertedCount: number; createdAccounts: number }> {
+	const accessToken = await getValidAccessToken(opts.connection, opts.origin);
+	const { alerts, newHistoryId } = await fetchBankAlertEmails(
+		accessToken,
+		opts.connection.historyId
+	);
+
+	const existingAccounts = await db
+		.select()
+		.from(accountTable)
+		.where(eq(accountTable.userId, opts.userId));
+
+	let insertedCount = 0;
+	let createdAccounts = 0;
+
+	for (const { messageId, alert } of alerts) {
+		let account = existingAccounts.find(
+			(a) =>
+				a.type === alert.accountType &&
+				a.institution === alert.institution &&
+				a.accountNo.slice(-4) === alert.last4
+		);
+
+		if (!account) {
+			const [created] = await db
+				.insert(accountTable)
+				.values({
+					userId: opts.userId,
+					type: alert.accountType,
+					institution: alert.institution,
+					accountNo: alert.last4,
+					balance:
+						alert.availableBalance ?? (alert.accountType === 'credit' ? Math.abs(alert.amount) : 0),
+					availableLimit: alert.availableLimit,
+					lastSyncedAt: new Date()
+				})
+				.returning();
+			account = created;
+			existingAccounts.push(created);
+			createdAccounts++;
+		} else {
+			const patch: Partial<typeof accountTable.$inferInsert> = { lastSyncedAt: new Date() };
+			if (alert.availableBalance !== null) patch.balance = alert.availableBalance;
+			if (alert.availableLimit !== null) patch.availableLimit = alert.availableLimit;
+			await db.update(accountTable).set(patch).where(eq(accountTable.id, account.id));
+		}
+
+		const inserted = await db
+			.insert(transactionTable)
+			.values({
+				userId: opts.userId,
+				accountId: account.id,
+				amount: alert.amount,
+				createdAt: alert.date,
+				merchant: alert.merchant,
+				notes: alert.notes,
+				tag: alert.tag,
+				excludeFromCashflow: alert.excludeFromCashflow,
+				source: 'email',
+				gmailConnectionId: opts.connection.id,
+				gmailMessageId: `alert:${messageId}`
+			})
+			.onConflictDoNothing({ target: transactionTable.gmailMessageId })
+			.returning({ id: transactionTable.id });
+
+		insertedCount += inserted.length;
+	}
+
+	await db
+		.update(gmailConnectionTable)
+		.set({
+			historyId: newHistoryId ?? opts.connection.historyId,
+			lastSyncedAt: new Date()
+		})
+		.where(eq(gmailConnectionTable.id, opts.connection.id));
+
+	return { insertedCount, createdAccounts };
+}
 
 async function findGmailConnection(userId: number, connectionId: number) {
 	const [connection] = connectionId
@@ -76,11 +161,10 @@ function isValidIsoDate(ymd: string): boolean {
 
 async function resolveUnlockProfile(
 	formData: FormData,
-	user: { id: number; dob?: string | null; phone?: string | null; customerId?: string | null }
-): Promise<{ dob: string | null; phone: string | null; customerId: string | null }> {
+	user: { id: number; dob?: string | null; phone?: string | null }
+): Promise<{ dob: string | null; phone: string | null }> {
 	const dobInput = formData.get('dob')?.toString().trim() || null;
 	const phoneInput = formData.get('phone')?.toString().trim() || null;
-	const customerIdInput = formData.get('customerId')?.toString().trim() || null;
 
 	const patch: Partial<typeof userTable.$inferInsert> = {};
 	let dob = user.dob ?? null;
@@ -93,15 +177,10 @@ async function resolveUnlockProfile(
 		patch.phone = phoneInput;
 		phone = phoneInput;
 	}
-	let customerId = user.customerId ?? null;
-	if (customerIdInput && customerIdInput !== customerId) {
-		patch.customerId = customerIdInput;
-		customerId = customerIdInput;
-	}
 	if (Object.keys(patch).length > 0) {
 		await db.update(userTable).set(patch).where(eq(userTable.id, user.id));
 	}
-	return { dob, phone, customerId };
+	return { dob, phone };
 }
 
 export const load = async ({ locals }) => {
@@ -191,23 +270,23 @@ export const actions = {
 
 		const formData = await request.formData();
 		const type = formData.get('type')?.toString() === 'cash' ? 'cash' : 'wallet';
-		const nickname =
-			formData.get('nickname')?.toString().trim() || (type === 'cash' ? 'Cash on Hand' : 'Wallet');
+		const name =
+			formData.get('name')?.toString().trim() || (type === 'cash' ? 'Cash on Hand' : 'Wallet');
 		const balance = Number(formData.get('balance') ?? 0) || 0;
 		const accountNo =
-			formData.get('accountNo')?.toString().trim() || nickname.slice(0, 4).toUpperCase();
+			formData.get('accountNo')?.toString().trim() || name.slice(0, 4).toUpperCase();
 
 		await db.insert(accountTable).values({
 			userId,
 			type,
 			institution: type === 'cash' ? 'CASH' : 'WALLET',
-			nickname,
+			cardName: name,
 			accountNo,
 			balance,
 			includeInNetWorth: true
 		});
 
-		return { message: `${nickname} added.` };
+		return { message: `${name} added.` };
 	},
 
 	updateAccountMeta: async ({ request, locals }) => {
@@ -219,9 +298,6 @@ export const actions = {
 		if (!id) return fail(400, { message: 'Account id is required.' });
 
 		const patch: Partial<typeof accountTable.$inferInsert> = {};
-		if (formData.has('nickname')) {
-			patch.nickname = formData.get('nickname')?.toString().trim() || null;
-		}
 		if (formData.has('cardName')) {
 			patch.cardName = formData.get('cardName')?.toString().trim() || null;
 		}
@@ -234,6 +310,12 @@ export const actions = {
 		}
 		if (formData.has('isClosed')) {
 			patch.isClosed = formData.get('isClosed') === 'true';
+		}
+		if (formData.get('clearPdfPassword') === 'true') {
+			patch.pdfPassword = null;
+		} else {
+			const pdfPwd = formData.get('pdfPassword')?.toString().trim();
+			if (pdfPwd) patch.pdfPassword = pdfPwd;
 		}
 		if (formData.has('parentAccountId')) {
 			const p = Number(formData.get('parentAccountId'));
@@ -304,134 +386,67 @@ export const actions = {
 		}
 	},
 
-	syncAlerts: async ({ request, locals, url }) => {
+	sync: async ({ request, locals, url }) => {
 		const userId = locals.user?.id;
 		if (!userId) return fail(401, { message: 'Unauthorized' });
 
 		const formData = await request.formData();
 		const connection = await findGmailConnection(userId, Number(formData.get('connectionId')));
-
 		if (!connection) return fail(404, { message: 'No active Gmail connection found.' });
 
+		// Run sequentially so alerts see any account created by statement sync.
+		let stmtsRes: Awaited<ReturnType<typeof syncStatementsForConnection>> | null = null;
+		let stmtsErr: unknown = null;
 		try {
-			const accessToken = await getValidAccessToken(connection, url.origin);
-			const { alerts, newHistoryId } = await fetchBankAlertEmails(
-				accessToken,
-				connection.historyId
-			);
-
-			const existingAccounts = await db
-				.select()
-				.from(accountTable)
-				.where(eq(accountTable.userId, userId));
-
-			let insertedCount = 0;
-			let createdAccounts = 0;
-
-			for (const { messageId, alert } of alerts) {
-				let account = existingAccounts.find(
-					(a) =>
-						a.type === alert.accountType &&
-						a.institution === alert.institution &&
-						a.accountNo.slice(-4) === alert.last4
-				);
-
-				if (!account) {
-					const [created] = await db
-						.insert(accountTable)
-						.values({
-							userId,
-							type: alert.accountType,
-							institution: alert.institution,
-							accountNo: alert.last4,
-							balance:
-								alert.availableBalance ??
-								(alert.accountType === 'credit' ? Math.abs(alert.amount) : 0),
-							availableLimit: alert.availableLimit,
-							lastSyncedAt: new Date()
-						})
-						.returning();
-					account = created;
-					existingAccounts.push(created);
-					createdAccounts++;
-				} else {
-					const patch: Partial<typeof accountTable.$inferInsert> = { lastSyncedAt: new Date() };
-					if (alert.availableBalance !== null) patch.balance = alert.availableBalance;
-					if (alert.availableLimit !== null) patch.availableLimit = alert.availableLimit;
-					await db.update(accountTable).set(patch).where(eq(accountTable.id, account.id));
-				}
-
-				const inserted = await db
-					.insert(transactionTable)
-					.values({
-						userId,
-						accountId: account.id,
-						amount: alert.amount,
-						createdAt: alert.date,
-						merchant: alert.merchant,
-						notes: alert.notes,
-						tag: alert.tag,
-						excludeFromCashflow: alert.excludeFromCashflow,
-						source: 'email',
-						gmailConnectionId: connection.id,
-						gmailMessageId: `alert:${messageId}`
-					})
-					.onConflictDoNothing({ target: transactionTable.gmailMessageId })
-					.returning({ id: transactionTable.id });
-
-				insertedCount += inserted.length;
-			}
-
-			await db
-				.update(gmailConnectionTable)
-				.set({
-					historyId: newHistoryId ?? connection.historyId,
-					lastSyncedAt: new Date()
-				})
-				.where(eq(gmailConnectionTable.id, connection.id));
-
-			return {
-				message: `Synced ${insertedCount} new alert transaction(s)${createdAccounts ? ` and ${createdAccounts} new account(s)` : ''}.`
-			};
-		} catch (e) {
-			return fail(500, { message: `Alert sync failed: ${e}` });
-		}
-	},
-
-	syncStatements: async ({ request, locals, url }) => {
-		const userId = locals.user?.id;
-		if (!userId) return fail(401, { message: 'Unauthorized' });
-
-		const formData = await request.formData();
-		const connection = await findGmailConnection(userId, Number(formData.get('connectionId')));
-
-		if (!connection) return fail(404, { message: 'No active Gmail connection found.' });
-
-		try {
-			const res = await syncStatementsForConnection({
+			stmtsRes = await syncStatementsForConnection({
 				connection,
 				user: {
 					id: userId,
 					name: locals.user?.name ?? null,
 					dob: locals.user?.dob ?? null,
-					phone: locals.user?.phone ?? null,
-					customerId: locals.user?.customerId ?? null
+					phone: locals.user?.phone ?? null
 				},
 				origin: url.origin,
 				query: DEFAULT_STATEMENT_QUERY,
 				maxEmails: 15,
-				maxToProcess: 8
+				maxToProcess: 6
 			});
-			const parts = [
-				`Saved ${res.saved} statement PDF(s)`,
-				res.backfilled ? `backfilled ${res.backfilled}` : '',
-				res.importedTxns ? `imported ${res.importedTxns} transaction(s)` : '',
-				res.locked ? `${res.locked} password-locked` : ''
-			].filter(Boolean);
-			return { message: `${parts.join(', ')}.` };
 		} catch (e) {
-			return fail(500, { message: `Statement sync failed: ${e}` });
+			stmtsErr = e;
 		}
+
+		let alertsRes: Awaited<ReturnType<typeof syncAlertsForConnection>> | null = null;
+		let alertsErr: unknown = null;
+		try {
+			alertsRes = await syncAlertsForConnection({ connection, userId, origin: url.origin });
+		} catch (e) {
+			alertsErr = e;
+		}
+
+		if (stmtsErr && alertsErr) {
+			return fail(500, {
+				message: `Sync failed: ${alertsErr}; ${stmtsErr}`
+			});
+		}
+
+		const parts: string[] = [];
+		if (alertsRes) {
+			parts.push(`${alertsRes.insertedCount} alert txn(s)`);
+			if (alertsRes.createdAccounts) parts.push(`${alertsRes.createdAccounts} new account(s)`);
+		} else if (alertsErr) {
+			parts.push(`alerts failed (${alertsErr})`);
+		}
+
+		if (stmtsRes) {
+			parts.push(`${stmtsRes.saved} statement PDF(s)`);
+			if (stmtsRes.backfilled) parts.push(`${stmtsRes.backfilled} backfilled`);
+			if (stmtsRes.importedTxns) parts.push(`${stmtsRes.importedTxns} statement txn(s)`);
+			if (stmtsRes.locked) parts.push(`${stmtsRes.locked} password-locked`);
+		} else if (stmtsErr) {
+			parts.push(`statements failed (${stmtsErr})`);
+		}
+
+		return { message: `Synced: ${parts.join(', ')}.` };
 	},
 
 	uploadPdf: async ({ request, locals }) => {
@@ -446,26 +461,26 @@ export const actions = {
 			return fail(400, { message: 'Please select a PDF file.' });
 		}
 
-		const {
-			dob: effectiveDob,
-			phone: effectivePhone,
-			customerId: effectiveCustomerId
-		} = await resolveUnlockProfile(formData, {
+		const { dob: effectiveDob, phone: effectivePhone } = await resolveUnlockProfile(formData, {
 			id: userId,
 			dob: locals.user?.dob,
-			phone: locals.user?.phone,
-			customerId: locals.user?.customerId
+			phone: locals.user?.phone
 		});
 
 		try {
+			const existingAccounts = await db
+				.select()
+				.from(accountTable)
+				.where(eq(accountTable.userId, userId));
+			const accountType = inferAccountTypeFromHeader(file.name);
 			const bytes = new Uint8Array(await file.arrayBuffer());
 			const passwords = getCandidatePdfPasswords({
 				name: locals.user?.name,
 				dob: effectiveDob,
 				phone: effectivePhone,
-				customerId: effectiveCustomerId,
-				accountType: inferAccountTypeFromHeader(file.name),
-				customPassword
+				accountType,
+				customPassword,
+				customPasswords: getSavedAccountPdfPasswords(existingAccounts, null, accountType)
 			});
 			const { text, matchedPassword } = await extractPdfText(bytes, passwords);
 			const parsed = parseStatementPdf({ text, subject: file.name });
@@ -491,11 +506,6 @@ export const actions = {
 			}
 			const sizeBytes = uploadBytes.byteLength;
 
-			const existingAccounts = await db
-				.select()
-				.from(accountTable)
-				.where(eq(accountTable.userId, userId));
-
 			const alreadyAdded = existingAccounts.some(
 				(a) =>
 					a.type === parsed.type &&
@@ -514,6 +524,9 @@ export const actions = {
 						{
 							...parsed,
 							alreadyAdded,
+							usedCustomPassword: Boolean(
+								customPassword?.trim() && matchedPassword === customPassword.trim()
+							),
 							filename: file.name,
 							stagedStorageKey,
 							sha256,
@@ -528,7 +541,7 @@ export const actions = {
 			if (e instanceof Error && e.message === 'PDF_PASSWORD_FAILED') {
 				return fail(400, {
 					message:
-						'Could not unlock PDF. Check your DOB / Customer ID or enter the custom PDF password.'
+						'Could not unlock PDF. Check your DOB / mobile or enter the PDF password (or HDFC Customer ID).'
 				});
 			}
 			return fail(500, { message: `Error parsing PDF: ${e}` });
@@ -547,22 +560,21 @@ export const actions = {
 
 		if (!connection) return fail(404, { message: 'No active Gmail connection found.' });
 
-		const {
-			dob: effectiveDob,
-			phone: effectivePhone,
-			customerId: effectiveCustomerId
-		} = await resolveUnlockProfile(formData, {
+		const { dob: effectiveDob, phone: effectivePhone } = await resolveUnlockProfile(formData, {
 			id: userId,
 			dob: locals.user?.dob,
-			phone: locals.user?.phone,
-			customerId: locals.user?.customerId
+			phone: locals.user?.phone
 		});
 
 		try {
 			const accessToken = await getValidAccessToken(connection, url.origin);
-			const emails = await searchGmailMessages(accessToken, query, 15);
+			const [emails, existingAccounts] = await Promise.all([
+				searchGmailMessages(accessToken, query, 15),
+				db.select().from(accountTable).where(eq(accountTable.userId, userId))
+			]);
 
-			if (!effectiveDob && !effectiveCustomerId && !customPassword) {
+			const hasSavedPasswords = existingAccounts.some((a) => Boolean(a.pdfPassword));
+			if (!effectiveDob && !customPassword && !hasSavedPasswords) {
 				return {
 					discovery: {
 						connectionId: connection.id,
@@ -576,11 +588,6 @@ export const actions = {
 					}
 				};
 			}
-
-			const existingAccounts = await db
-				.select()
-				.from(accountTable)
-				.where(eq(accountTable.userId, userId));
 
 			const discoveredMap = new Map<string, DiscoveredCandidate>();
 			const lockedSubjects: string[] = [];
@@ -597,12 +604,12 @@ export const actions = {
 						name: locals.user?.name,
 						dob: effectiveDob,
 						phone: effectivePhone,
-						customerId: effectiveCustomerId,
 						institution,
 						accountType,
-						customPassword
+						customPassword,
+						customPasswords: getSavedAccountPdfPasswords(existingAccounts, institution, accountType)
 					});
-					const { text } = await extractPdfText(bytes, passwords);
+					const { text, matchedPassword } = await extractPdfText(bytes, passwords);
 					const parsed = parseStatementPdf({ text, from: email.from, subject: email.subject });
 					if (!parsed) return { error: `Unrecognized format: ${email.subject}` };
 
@@ -614,6 +621,9 @@ export const actions = {
 									a.type === parsed.type &&
 									a.institution === parsed.institution &&
 									a.accountNo.slice(-4) === parsed.accountNo.slice(-4)
+							),
+							usedCustomPassword: Boolean(
+								customPassword?.trim() && matchedPassword === customPassword.trim()
 							),
 							gmailMessageId: email.id,
 							gmailConnectionId: connection.id,
@@ -644,6 +654,7 @@ export const actions = {
 					if (existingCandidate) {
 						existingCandidate.extraStatements ??= [];
 						existingCandidate.extraStatements.push(candidate);
+						if (candidate.usedCustomPassword) existingCandidate.usedCustomPassword = true;
 					} else {
 						discoveredMap.set(key, { ...candidate, extraStatements: [] });
 					}
@@ -699,10 +710,13 @@ export const actions = {
 		let savedPdfs = 0;
 
 		for (const item of selected) {
+			const accountPdfPassword =
+				item.usedCustomPassword && customPassword?.trim() ? customPassword.trim() : null;
 			const { account, created } = await findOrCreateStatementAccount({
 				userId,
 				item,
-				existingAccounts: existing
+				existingAccounts: existing,
+				pdfPassword: accountPdfPassword
 			});
 			if (created) added++;
 			else updated++;
@@ -753,10 +767,9 @@ export const actions = {
 									name: locals.user?.name,
 									dob: locals.user?.dob,
 									phone: locals.user?.phone,
-									customerId: locals.user?.customerId,
 									institution: stmt.institution,
 									accountType: stmt.type,
-									customPassword
+									customPassword: account.pdfPassword ?? customPassword
 								});
 								({ bytes: pdfBytes } = await decryptPdfBytes(att.bytes, passwords));
 							} catch (err) {

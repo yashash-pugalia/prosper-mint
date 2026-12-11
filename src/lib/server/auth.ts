@@ -49,8 +49,7 @@ export const lucia = new Lucia(adapter, {
 			name: attributes.name,
 			email: attributes.email,
 			dob,
-			phone: attributes.phone ?? null,
-			customerId: attributes.customerId ?? null
+			phone: attributes.phone ?? null
 		};
 	}
 });
@@ -68,5 +67,4 @@ interface DatabaseUserAttributes {
 	email: string;
 	dob: string | null;
 	phone: string | null;
-	customerId: string | null;
 }

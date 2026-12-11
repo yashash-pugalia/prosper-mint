@@ -6,7 +6,11 @@ import { detectRecurringTransactions } from '../recurring';
 import { verifyCronRequest } from './cronAuth';
 import { parseBankAlertEmail } from './emailAlertParser';
 import { calculateNetWorthBreakdown } from './netWorth';
-import { getCandidatePdfPasswords, inferAccountTypeFromHeader } from './pdfPasswords';
+import {
+	getCandidatePdfPasswords,
+	getSavedAccountPdfPasswords,
+	inferAccountTypeFromHeader
+} from './pdfPasswords';
 import { buildStatementStorageKey, createPresignedPdfUrl, sha256Hex } from './r2';
 import { decryptPdfBytes } from './pdfDecrypt';
 import { extractPdfText } from './pdfText';
@@ -196,26 +200,27 @@ test('generates candidate PDF passwords and detects monthly recurring expenses',
 	const hdfcSavingsPwds = getCandidatePdfPasswords({
 		name: 'Yashash Pugalia',
 		dob: '1998-05-14',
-		customerId: '12345678',
+		customPasswords: getSavedAccountPdfPasswords(
+			[
+				{ institution: 'HDFC BANK', type: 'savings', pdfPassword: '12345678' },
+				{ institution: 'ICICI BANK', type: 'savings', pdfPassword: 'other' }
+			],
+			'HDFC BANK',
+			'savings'
+		),
 		institution: 'HDFC BANK',
 		accountType: 'savings'
 	});
 	assert.deepEqual(hdfcSavingsPwds, ['12345678']);
 
-	const hdfcSavingsNoDobPwds = getCandidatePdfPasswords({
-		customerId: '12345678',
-		institution: 'HDFC BANK'
-	});
-	assert.deepEqual(hdfcSavingsNoDobPwds, ['12345678']);
-
 	const hdfcCcPwds = getCandidatePdfPasswords({
 		name: 'Yashash Pugalia',
 		dob: '1998-05-14',
-		customerId: '12345678',
+		customPassword: '12345678',
 		institution: 'HDFC BANK',
 		accountType: 'credit'
 	});
-	assert.deepEqual(hdfcCcPwds, ['YASH1405', 'yash1405']);
+	assert.deepEqual(hdfcCcPwds, ['12345678', 'YASH1405', 'yash1405']);
 
 	assert.equal(
 		inferAccountTypeFromHeader(

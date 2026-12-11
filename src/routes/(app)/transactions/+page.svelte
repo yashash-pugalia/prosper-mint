@@ -359,7 +359,7 @@
 						<NativeSelect.Option value="">All accounts</NativeSelect.Option>
 						{#each data.accounts as acc}
 							<NativeSelect.Option value={String(acc.id)}>
-								{acc.nickname || acc.institution} **{acc.accountNo.slice(-4)}
+								{acc.cardName || acc.institution} **{acc.accountNo.slice(-4)}
 							</NativeSelect.Option>
 						{/each}
 					</NativeSelect.Root>
@@ -897,7 +897,7 @@
 						>
 							{#each data.accounts as account}
 								<NativeSelect.Option value={account.id}>
-									{account.nickname || account.institution} **{account.accountNo.slice(-4)}
+									{account.cardName || account.institution} **{account.accountNo.slice(-4)}
 								</NativeSelect.Option>
 							{/each}
 						</NativeSelect.Root>
@@ -918,9 +918,7 @@
 								<NativeSelect.Option value="">None</NativeSelect.Option>
 								{#each data.creditAccounts as card}
 									<NativeSelect.Option value={card.id}>
-										{card.nickname || card.cardName || card.institution} **{card.accountNo.slice(
-											-4
-										)}
+										{card.cardName || card.institution} **{card.accountNo.slice(-4)}
 									</NativeSelect.Option>
 								{/each}
 							</NativeSelect.Root>
@@ -1185,8 +1183,7 @@
 				<NativeSelect.Root id="add-txn-acc" name="accountId" class="w-full rounded-xl" required>
 					{#each data.accounts as acc}
 						<NativeSelect.Option value={acc.id}>
-							{acc.nickname || acc.cardName || acc.institution}{acc.type === 'savings' ||
-							acc.type === 'credit'
+							{acc.cardName || acc.institution}{acc.type === 'savings' || acc.type === 'credit'
 								? ` **${acc.accountNo.slice(-4)}`
 								: ''}
 						</NativeSelect.Option>
@@ -1322,7 +1319,7 @@
 							<span class="font-mono">
 								{acc.type === 'savings' || acc.type === 'credit'
 									? `**${acc.accountNo.slice(-4)}`
-									: acc.nickname || acc.institution}
+									: acc.cardName || acc.institution}
 							</span>
 						</button>
 					{/each}

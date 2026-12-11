@@ -63,14 +63,18 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
 	const accessToken = await getValidAccessToken(connection, url.origin);
 	const { filename, bytes } = await fetchPdfAttachment(accessToken, cycle.gmailMessageId);
 	const [account] = await db
-		.select({ institution: accountTable.institution, type: accountTable.type })
+		.select({
+			institution: accountTable.institution,
+			type: accountTable.type,
+			pdfPassword: accountTable.pdfPassword
+		})
 		.from(accountTable)
 		.where(and(eq(accountTable.id, cycle.accountId), eq(accountTable.userId, userId)));
 	const passwords = getCandidatePdfPasswords({
 		name: locals.user?.name,
 		dob: locals.user?.dob,
 		phone: locals.user?.phone,
-		customerId: locals.user?.customerId,
+		customPassword: account?.pdfPassword,
 		institution: account?.institution,
 		accountType: account?.type === 'credit' || account?.type === 'savings' ? account.type : null
 	});

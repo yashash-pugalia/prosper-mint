@@ -17,8 +17,7 @@ export const userTable = pgTable('userTable', {
 	email: text('email').unique(),
 	name: text('name'),
 	dob: date('dob', { mode: 'string' }), // YYYY-MM-DD, used for statement PDF password generation
-	phone: text('phone'), // used for SBI savings statement PDF password (last 5 digits + DDMMYY)
-	customerId: text('customerId') // used for HDFC savings statement PDF password
+	phone: text('phone') // used for SBI savings statement PDF password (last 5 digits + DDMMYY)
 });
 export const sessionTable = pgTable('sessionTable', {
 	id: text('id').primaryKey(),
@@ -54,13 +53,13 @@ export const accountTable = pgTable('accountTable', {
 	creditLimit: real('creditLimit'),
 	availableLimit: real('availableLimit'),
 	cardName: text('cardName'),
-	nickname: text('nickname'),
 	minimumDue: real('minimumDue'),
 	dueDate: date('dueDate', { mode: 'string' }),
 	statementDate: date('statementDate', { mode: 'string' }),
 	includeInNetWorth: boolean('includeInNetWorth').default(true).notNull(),
 	isClosed: boolean('isClosed').default(false).notNull(),
 	parentAccountId: integer('parentAccountId'),
+	pdfPassword: text('pdfPassword'),
 	lastSyncedAt: timestamp('lastSyncedAt', { withTimezone: true, mode: 'date' })
 });
 

@@ -8,6 +8,7 @@ import {
 } from './gmail';
 import {
 	getCandidatePdfPasswords,
+	getSavedAccountPdfPasswords,
 	inferAccountTypeFromHeader,
 	inferInstitutionFromSender
 } from './pdfPasswords';
@@ -41,7 +42,9 @@ export async function findOrCreateStatementAccount(opts: {
 	userId: number;
 	item: ParsedAccountCandidate;
 	existingAccounts: AccountRow[];
+	pdfPassword?: string | null;
 }): Promise<{ account: AccountRow; created: boolean }> {
+	const trimmedPdfPassword = opts.pdfPassword?.trim() || null;
 	const institution = opts.item.institution.toUpperCase();
 	const match = opts.existingAccounts.find(
 		(a) =>
@@ -65,8 +68,9 @@ export async function findOrCreateStatementAccount(opts: {
 							statementDate: opts.item.statementDate ?? match.statementDate
 						}
 					: {}),
-				cardName: opts.item.cardName ?? match.cardName,
+				cardName: match.cardName ?? opts.item.cardName,
 				ifsc: opts.item.ifsc ?? match.ifsc,
+				...(trimmedPdfPassword ? { pdfPassword: trimmedPdfPassword } : {}),
 				lastSyncedAt: new Date()
 			})
 			.where(and(eq(accountTable.id, match.id), eq(accountTable.userId, opts.userId)))
@@ -90,6 +94,7 @@ export async function findOrCreateStatementAccount(opts: {
 			minimumDue: opts.item.minimumDue ?? null,
 			dueDate: opts.item.dueDate ?? null,
 			statementDate: opts.item.statementDate ?? null,
+			pdfPassword: trimmedPdfPassword,
 			lastSyncedAt: new Date()
 		})
 		.returning();
@@ -220,7 +225,7 @@ export async function persistStatementRecordAndPdf(opts: {
 /** Syncs recent bank & credit card statement PDFs from Gmail to R2 and Postgres. */
 export async function syncStatementsForConnection(opts: {
 	connection: typeof gmailConnectionTable.$inferSelect;
-	user: Pick<typeof userTable.$inferSelect, 'id' | 'name' | 'dob' | 'phone' | 'customerId'>;
+	user: Pick<typeof userTable.$inferSelect, 'id' | 'name' | 'dob' | 'phone'>;
 	origin: string;
 	query?: string;
 	maxEmails?: number;
@@ -284,9 +289,9 @@ export async function syncStatementsForConnection(opts: {
 				name: opts.user.name,
 				dob: opts.user.dob,
 				phone: opts.user.phone,
-				customerId: opts.user.customerId,
 				institution,
-				accountType
+				accountType,
+				customPasswords: getSavedAccountPdfPasswords(existingAccounts, institution, accountType)
 			});
 			const { text, matchedPassword } = await extractPdfText(bytes, passwords);
 			const parsed = parseStatementPdf({ text, from: email.from, subject: email.subject });

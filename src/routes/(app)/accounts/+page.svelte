@@ -17,15 +17,77 @@
 	let { data, form } = $props();
 
 	let uploadPdfModalOpen = $state(false);
-	let discoverModalOpen = $state(false);
+	let addAccountOpen = $state(false);
+	let addStep = $state<'provider' | 'email' | 'loading' | 'results'>('provider');
+	let selectedProviderId = $state('ALL');
+	let selectedConnectionId = $state(0);
 	let walletModalOpen = $state(false);
 	let editAccountModalOpen = $state(false);
 	let autoDiscoverForm: HTMLFormElement;
+	let accountTypeFilter = $state<'all' | 'savings' | 'credit' | 'wallet'>('all');
+
+	const PROVIDERS = [
+		{ id: 'ALL', label: 'All Supported Banks & Cards', query: '' },
+		{
+			id: 'HDFC BANK',
+			label: 'HDFC Bank',
+			query:
+				'from:(hdfc.bank.in OR hdfcbank.bank.in OR hdfcbank.net OR hdfcbank.com) has:attachment filename:pdf newer_than:90d'
+		},
+		{
+			id: 'ICICI BANK',
+			label: 'ICICI Bank',
+			query:
+				'from:(icici.bank.in OR icicibank.bank.in OR icicibank.com) has:attachment filename:pdf newer_than:90d'
+		},
+		{
+			id: 'STATE BANK OF INDIA',
+			label: 'State Bank of India',
+			query:
+				'from:(alerts.sbi.bank.in OR sbi.bank.in OR onlinesbi.sbi OR sbi.co.in OR sbicard.com) has:attachment filename:pdf newer_than:90d'
+		},
+		{
+			id: 'AXIS BANK',
+			label: 'Axis Bank',
+			query:
+				'from:(axis.bank.in OR axisbank.bank.in OR axisbank.com) has:attachment filename:pdf newer_than:90d'
+		},
+		{
+			id: 'KOTAK MAHINDRA BANK',
+			label: 'Kotak Mahindra Bank',
+			query: 'from:(kotak.bank.in OR kotak.com) has:attachment filename:pdf newer_than:90d'
+		},
+		{
+			id: 'IDFC FIRST BANK',
+			label: 'IDFC FIRST Bank',
+			query:
+				'from:(idfcfirstbank.com OR idfcfirst.bank.in) has:attachment filename:pdf newer_than:90d'
+		},
+		{
+			id: 'YES BANK',
+			label: 'YES Bank',
+			query: 'from:(yesbank.in OR yes.bank.in) has:attachment filename:pdf newer_than:90d'
+		},
+		{
+			id: 'INDUSIND BANK',
+			label: 'IndusInd Bank',
+			query: 'from:(indusind.com OR indusind.bank.in) has:attachment filename:pdf newer_than:90d'
+		}
+	] as const;
+
+	const selectedProvider = $derived(
+		PROVIDERS.find((p) => p.id === selectedProviderId) ?? PROVIDERS[0]
+	);
+	const selectedConnection = $derived(
+		data.gmailConnections.find((c) => c.id === selectedConnectionId) ??
+			data.gmailConnections[0] ??
+			null
+	);
 
 	let dob = $state(untrack(() => data.user?.dob ?? ''));
 	let phone = $state(untrack(() => data.user?.phone ?? ''));
-	let customerId = $state(untrack(() => data.user?.customerId ?? ''));
 	let customPassword = $state('');
+	let clearPdfPassword = $state(false);
 	let selectedAccountId = $state(0);
 	let txnPage = $state(0);
 	const TXN_PAGE_SIZE = 5;
@@ -82,8 +144,7 @@
 	} | null>(null);
 	let lastConfirmedKey = $state('');
 	let discovering = $state(false);
-	let syncingAlertsId = $state(0);
-	let syncingStatementsId = $state(0);
+	let syncingId = $state(0);
 	let openingPdfId = $state(0);
 
 	async function openStatementPdf(cycleId: number) {
@@ -129,10 +190,15 @@
 		data.accounts.filter((a) => a.type === 'wallet' || a.type === 'cash')
 	);
 	const allSelectableAccounts = $derived([...bankAccounts, ...creditCards, ...walletAndCash]);
+	const visibleAccounts = $derived(
+		accountTypeFilter === 'all'
+			? allSelectableAccounts
+			: accountTypeFilter === 'wallet'
+				? walletAndCash
+				: allSelectableAccounts.filter((a) => a.type === accountTypeFilter)
+	);
 	const activeAccount = $derived(
-		allSelectableAccounts.find((a) => a.id === selectedAccountId) ??
-			allSelectableAccounts[0] ??
-			null
+		visibleAccounts.find((a) => a.id === selectedAccountId) ?? visibleAccounts[0] ?? null
 	);
 	const activeAccountTxns = $derived(
 		activeAccount ? data.accountTransactions.filter((t) => t.accountId === activeAccount.id) : []
@@ -170,7 +236,8 @@
 			lastConfirmedKey = '';
 			discovering = false;
 			uploadPdfModalOpen = false;
-			discoverModalOpen = true;
+			addStep = 'results';
+			addAccountOpen = true;
 		}
 	});
 	$effect(() => {
@@ -191,16 +258,29 @@
 
 	function openEditAccount(account: AccountRow) {
 		editingAccount = { ...account };
+		clearPdfPassword = false;
 		editAccountModalOpen = true;
 	}
 
+	function openAddAccountFlow() {
+		addStep = 'provider';
+		addAccountOpen = true;
+	}
+
 	onMount(() => {
+		const urlType = page.url.searchParams.get('type');
+		if (urlType === 'savings' || urlType === 'credit' || urlType === 'wallet') {
+			accountTypeFilter = urlType;
+		} else if (urlType === 'cash') {
+			accountTypeFilter = 'wallet';
+		}
 		if (page.url.searchParams.get('gmail') === 'connected') {
 			toast.success('Gmail connected');
 		}
 		if (page.url.searchParams.get('discover') === '1' && data.gmailConnections.length > 0) {
 			discovering = true;
-			discoverModalOpen = true;
+			addStep = 'loading';
+			addAccountOpen = true;
 			autoDiscoverForm?.requestSubmit();
 		}
 	});
@@ -214,30 +294,10 @@
 				Gmail sync, bank accounts, credit card cycles, wallets & cash
 			</p>
 		</div>
-		<div class="flex flex-wrap gap-2">
-			<Button href="/api/gmail/connect" size="sm" class="sm:h-10 sm:px-4 rounded-xl">
-				<Icon icon="mdi:gmail" class="text-lg" />
-				Connect to Gmail
-			</Button>
-			<Button
-				variant="outline"
-				size="sm"
-				class="sm:h-10 sm:px-4 bg-card rounded-xl shadow-sm"
-				onclick={() => (uploadPdfModalOpen = true)}
-			>
-				<Icon icon="material-symbols:upload-file-outline" class="text-lg" />
-				Upload Statement PDF
-			</Button>
-			<Button
-				variant="outline"
-				size="sm"
-				class="sm:h-10 sm:px-4 bg-card rounded-xl shadow-sm"
-				onclick={() => (walletModalOpen = true)}
-			>
-				<Icon icon="material-symbols:account-balance-wallet-outline" class="text-lg" />
-				Add Wallet / Cash
-			</Button>
-		</div>
+		<Button size="sm" class="sm:h-10 sm:px-4 rounded-xl" onclick={openAddAccountFlow}>
+			<Icon icon="material-symbols:add-rounded" class="text-lg" />
+			Add Account
+		</Button>
 	</div>
 
 	{#if data.gmailConnections.length > 0}
@@ -265,13 +325,13 @@
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
 						<form
-							action="?/syncAlerts"
+							action="?/sync"
 							method="post"
 							use:enhance={() => {
-								syncingAlertsId = conn.id;
+								syncingId = conn.id;
 								return async ({ update }) => {
 									await update();
-									syncingAlertsId = 0;
+									syncingId = 0;
 								};
 							}}
 						>
@@ -281,62 +341,15 @@
 								size="xs"
 								class="sm:h-8 sm:px-2.5 rounded-xl"
 								type="submit"
-								disabled={syncingAlertsId === conn.id}
+								disabled={syncingId === conn.id}
 							>
-								{#if syncingAlertsId === conn.id}
+								{#if syncingId === conn.id}
 									<Icon icon="mdi:loading" class="animate-spin" />
+									Syncing...
 								{:else}
 									<Icon icon="material-symbols:sync-rounded" />
+									Sync
 								{/if}
-								Sync Alerts
-							</Button>
-						</form>
-						<form
-							action="?/syncStatements"
-							method="post"
-							use:enhance={() => {
-								syncingStatementsId = conn.id;
-								return async ({ update }) => {
-									await update();
-									syncingStatementsId = 0;
-								};
-							}}
-						>
-							<input type="hidden" name="connectionId" value={conn.id} />
-							<Button
-								variant="secondary"
-								size="xs"
-								class="sm:h-8 sm:px-2.5 rounded-xl"
-								type="submit"
-								disabled={syncingStatementsId === conn.id}
-							>
-								{#if syncingStatementsId === conn.id}
-									<Icon icon="mdi:loading" class="animate-spin" />
-								{:else}
-									<Icon icon="material-symbols:cloud-upload-outline" />
-								{/if}
-								Sync Statements
-							</Button>
-						</form>
-						<form
-							action="?/discoverAccounts"
-							method="post"
-							use:enhance={() => {
-								discovering = true;
-								discoverModalOpen = true;
-								return async ({ update }) => {
-									await update();
-									discovering = false;
-								};
-							}}
-						>
-							<input type="hidden" name="connectionId" value={conn.id} />
-							<input type="hidden" name="dob" value={dob} />
-							<input type="hidden" name="phone" value={phone} />
-							<input type="hidden" name="customerId" value={customerId} />
-							<Button size="xs" class="sm:h-8 sm:px-2.5 rounded-xl" type="submit">
-								<Icon icon="material-symbols:auto-awesome" />
-								Discover Accounts
 							</Button>
 						</form>
 						<form action="?/disconnectGmail" method="post" use:enhance>
@@ -363,64 +376,93 @@
 		</div>
 	{:else}
 		<section class="flex flex-col gap-3">
-			<div class="flex flex-wrap items-center justify-between gap-1">
-				<h2 class="text-xs font-semibold uppercase tracking-wider opacity-60">
-					All Accounts ({allSelectableAccounts.length})
-				</h2>
-				<span class="text-xs opacity-50">Select an account to view details & transactions</span>
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<div
+					class="inline-flex items-center gap-1 bg-card border rounded-xl p-1 shadow-xs overflow-x-auto max-w-full"
+				>
+					{#each [{ value: 'all', label: `All (${allSelectableAccounts.length})` }, { value: 'savings', label: `Banks (${bankAccounts.length})` }, { value: 'credit', label: `Cards (${creditCards.length})` }, { value: 'wallet', label: `Wallets (${walletAndCash.length})` }] as tab}
+						{@const active = accountTypeFilter === tab.value}
+						<button
+							type="button"
+							onclick={() => {
+								accountTypeFilter = tab.value as typeof accountTypeFilter;
+								txnPage = 0;
+							}}
+							class="px-2.5 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors {active
+								? 'bg-primary text-primary-foreground shadow-xs'
+								: 'text-muted-foreground hover:text-foreground hover:bg-muted/60'}"
+						>
+							{tab.label}
+						</button>
+					{/each}
+				</div>
+				<span class="hidden sm:inline text-xs opacity-50">
+					Select an account to view details & transactions
+				</span>
 			</div>
 
-			<div class="flex gap-2.5 overflow-x-auto bg-card/80 border rounded-2xl p-2 shadow-sm">
-				{#each allSelectableAccounts as acc (acc.id)}
-					{@const isSelected = activeAccount?.id === acc.id}
-					<button
-						type="button"
-						onclick={() => selectAccount(acc.id)}
-						class="relative flex flex-col justify-between min-w-48 max-w-60 p-3 rounded-xl border text-left transition-colors duration-100 shrink-0 {isSelected
-							? 'bg-primary text-primary-foreground border-primary shadow-sm'
-							: 'bg-card hover:bg-muted/70'} {acc.isClosed && !isSelected ? 'opacity-60' : ''}"
-					>
-						<div class="flex items-center justify-between gap-2 w-full">
-							<div class="flex items-center gap-1.5 min-w-0">
-								<BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
-								<span class="text-[11px] font-medium uppercase tracking-wide opacity-75 truncate">
-									{acc.institution}
-								</span>
+			{#if visibleAccounts.length === 0}
+				<div
+					class="bg-card rounded-2xl border p-5 text-sm text-muted-foreground flex flex-wrap items-center justify-between gap-3"
+				>
+					<span>No accounts in this category yet.</span>
+					<Button size="xs" variant="outline" class="rounded-xl" onclick={openAddAccountFlow}>
+						<Icon icon="material-symbols:add-rounded" />
+						Add Account
+					</Button>
+				</div>
+			{:else}
+				<div class="flex gap-2.5 overflow-x-auto bg-card/80 border rounded-2xl p-2 shadow-sm">
+					{#each visibleAccounts as acc (acc.id)}
+						{@const isSelected = activeAccount?.id === acc.id}
+						<button
+							type="button"
+							onclick={() => selectAccount(acc.id)}
+							class="relative flex flex-col justify-between min-w-48 max-w-60 p-3 rounded-xl border text-left transition-colors duration-100 shrink-0 {isSelected
+								? 'bg-primary text-primary-foreground border-primary shadow-sm'
+								: 'bg-card hover:bg-muted/70'} {acc.isClosed && !isSelected ? 'opacity-60' : ''}"
+						>
+							<div class="flex items-center justify-between gap-2 w-full">
+								<div class="flex items-center gap-1.5 min-w-0">
+									<BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
+									<span class="text-[11px] font-medium uppercase tracking-wide opacity-75 truncate">
+										{acc.institution}
+									</span>
+								</div>
+								{#if acc.type === 'savings' || acc.type === 'credit'}
+									<span class="font-mono text-xs opacity-75 shrink-0">
+										**{acc.accountNo.slice(-4)}
+									</span>
+								{/if}
 							</div>
-							{#if acc.type === 'savings' || acc.type === 'credit'}
-								<span class="font-mono text-xs opacity-75 shrink-0">
-									**{acc.accountNo.slice(-4)}
+							<div class="font-semibold text-sm mt-2 truncate">
+								{acc.cardName ||
+									(acc.type === 'credit'
+										? 'Credit Card'
+										: acc.type === 'savings'
+											? 'Savings Account'
+											: acc.institution)}
+							</div>
+							<div class="flex items-center justify-between gap-2 mt-0.5">
+								<span class="text-xs opacity-75 tabular-nums truncate">
+									{typeLabel[acc.type] ?? acc.type} · {acc.type === 'credit' ? 'Due ' : ''}₹{(
+										acc.balance ?? 0
+									).toLocaleString('en-IN')}
 								</span>
-							{/if}
-						</div>
-						<div class="font-semibold text-sm mt-2 truncate">
-							{acc.nickname ||
-								acc.cardName ||
-								(acc.type === 'credit'
-									? 'Credit Card'
-									: acc.type === 'savings'
-										? 'Savings Account'
-										: acc.institution)}
-						</div>
-						<div class="flex items-center justify-between gap-2 mt-0.5">
-							<span class="text-xs opacity-75 tabular-nums truncate">
-								{typeLabel[acc.type] ?? acc.type} · {acc.type === 'credit' ? 'Due ' : ''}₹{(
-									acc.balance ?? 0
-								).toLocaleString('en-IN')}
-							</span>
-							{#if acc.type === 'credit' && (acc.balance ?? 0) > 0 && acc.dueDate}
-								<span
-									class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 {isSelected
-										? 'bg-primary-foreground/20 text-primary-foreground'
-										: 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}"
-								>
-									Due
-								</span>
-							{/if}
-						</div>
-					</button>
-				{/each}
-			</div>
+								{#if acc.type === 'credit' && (acc.balance ?? 0) > 0 && acc.dueDate}
+									<span
+										class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 {isSelected
+											? 'bg-primary-foreground/20 text-primary-foreground'
+											: 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}"
+									>
+										Due
+									</span>
+								{/if}
+							</div>
+						</button>
+					{/each}
+				</div>
+			{/if}
 		</section>
 
 		{#if activeAccount}
@@ -438,9 +480,9 @@
 								<BankLogo institution={activeAccount.institution} />
 								<div class="min-w-0">
 									<span class="font-semibold text-sm tracking-wide">
-										{activeAccount.nickname || activeAccount.institution}
+										{activeAccount.cardName || activeAccount.institution}
 									</span>
-									{#if activeAccount.nickname}
+									{#if activeAccount.cardName}
 										<span class="text-xs opacity-60 ml-1.5">{activeAccount.institution}</span>
 									{/if}
 								</div>
@@ -649,7 +691,7 @@
 						<div class="p-4 sm:p-5 flex flex-col justify-between col-span-2 sm:col-span-1">
 							<div>
 								<div class="text-xs font-medium opacity-60 truncate">
-									{activeAccount.nickname || activeAccount.cardName || activeAccount.institution}
+									{activeAccount.cardName || activeAccount.institution}
 								</div>
 								<div class="font-mono font-semibold text-lg mt-1">
 									**** {activeAccount.accountNo.slice(-4)}
@@ -793,7 +835,7 @@
 						<div class="min-w-0">
 							<div class="flex items-center gap-2">
 								<span class="font-bold text-base truncate">
-									{activeAccount.nickname || activeAccount.institution}
+									{activeAccount.cardName || activeAccount.institution}
 								</span>
 								<Badge variant="secondary" class="text-[10px] uppercase">
 									{activeAccount.type}
@@ -849,7 +891,7 @@
 					<div class="flex items-center gap-2">
 						<span class="font-semibold text-sm">Recent Transactions</span>
 						<span class="text-xs opacity-60 truncate max-w-48">
-							{activeAccount.nickname || activeAccount.cardName || activeAccount.institution}
+							{activeAccount.cardName || activeAccount.institution}
 						</span>
 					</div>
 					<div class="flex items-center gap-3 text-xs tabular-nums">
@@ -1060,7 +1102,7 @@
 				<Input
 					id="wallet-name"
 					type="text"
-					name="nickname"
+					name="name"
 					placeholder="e.g. Amazon Pay or Wallet Cash"
 					required
 				/>
@@ -1095,13 +1137,15 @@
 				<input type="hidden" name="id" value={editingAccount.id} />
 
 				<div class="flex flex-col gap-1">
-					<Label for="edit-nickname" class="text-xs">Nickname</Label>
+					<Label for="edit-name" class="text-xs">Name</Label>
 					<Input
-						id="edit-nickname"
+						id="edit-name"
 						type="text"
-						name="nickname"
-						value={editingAccount.nickname ?? ''}
-						placeholder={editingAccount.cardName || editingAccount.institution}
+						name="cardName"
+						value={editingAccount.cardName ?? ''}
+						placeholder={editingAccount.type === 'credit'
+							? 'e.g. Millennia, Swiggy, Tata Neu Plus'
+							: editingAccount.institution}
 					/>
 				</div>
 
@@ -1120,17 +1164,6 @@
 
 				{#if editingAccount.type === 'credit'}
 					<div class="flex flex-col gap-1">
-						<Label for="edit-card-name" class="text-xs">Card Name</Label>
-						<Input
-							id="edit-card-name"
-							type="text"
-							name="cardName"
-							value={editingAccount.cardName ?? ''}
-							placeholder="e.g. Millennia, Swiggy, Tata Neu Plus"
-						/>
-					</div>
-
-					<div class="flex flex-col gap-1">
 						<Label for="edit-parent-card" class="text-xs">Add-on of Primary Card (optional)</Label>
 						<NativeSelect.Root
 							id="edit-parent-card"
@@ -1141,10 +1174,40 @@
 							<NativeSelect.Option value="">None (Primary Card)</NativeSelect.Option>
 							{#each creditCards.filter((c) => c.id !== editingAccount?.id) as card}
 								<NativeSelect.Option value={card.id}>
-									{card.nickname || card.cardName || card.institution} **{card.accountNo.slice(-4)}
+									{card.cardName || card.institution} **{card.accountNo.slice(-4)}
 								</NativeSelect.Option>
 							{/each}
 						</NativeSelect.Root>
+					</div>
+				{/if}
+
+				{#if editingAccount.type === 'savings' || editingAccount.type === 'credit'}
+					<div class="flex flex-col gap-1">
+						<div class="flex items-center justify-between">
+							<Label for="edit-pdf-pw" class="text-xs">Statement PDF Password</Label>
+							{#if editingAccount.hasPdfPassword}
+								<label
+									class="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer"
+								>
+									<input
+										type="checkbox"
+										name="clearPdfPassword"
+										value="true"
+										bind:checked={clearPdfPassword}
+									/>
+									Clear saved
+								</label>
+							{/if}
+						</div>
+						<Input
+							id="edit-pdf-pw"
+							type="password"
+							name="pdfPassword"
+							disabled={clearPdfPassword}
+							placeholder={editingAccount.hasPdfPassword
+								? 'Saved (enter new to replace)'
+								: 'Optional (e.g. HDFC Customer ID)'}
+						/>
 					</div>
 				{/if}
 
@@ -1186,6 +1249,10 @@
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
 			<Dialog.Title>Upload Statement PDF</Dialog.Title>
+			<Dialog.Description>
+				Your saved <a href="/profile" class="underline hover:text-foreground">Profile</a> details (DOB
+				& mobile) are used automatically if needed.
+			</Dialog.Description>
 		</Dialog.Header>
 		<form
 			class="flex flex-col gap-3"
@@ -1200,46 +1267,17 @@
 			</div>
 
 			<div class="flex flex-col gap-1">
-				<Label for="upload-dob" class="text-xs">Date of Birth (for statement password)</Label>
-				<Input id="upload-dob" type="date" name="dob" bind:value={dob} />
-			</div>
-
-			<div class="flex flex-col gap-1">
-				<Label for="upload-phone" class="text-xs">
-					Mobile / Last 5 Digits (for SBI savings PDFs)
-				</Label>
-				<Input
-					id="upload-phone"
-					type="tel"
-					name="phone"
-					bind:value={phone}
-					placeholder="e.g. 9876512345 or 12345"
-				/>
-			</div>
-
-			<div class="flex flex-col gap-1">
-				<Label for="upload-cid" class="text-xs">Customer ID (for HDFC savings PDFs)</Label>
-				<Input
-					id="upload-cid"
-					type="text"
-					name="customerId"
-					bind:value={customerId}
-					placeholder="e.g. 12345678"
-				/>
-			</div>
-
-			<div class="flex flex-col gap-1">
-				<Label for="upload-pw" class="text-xs">Custom PDF Password (optional)</Label>
+				<Label for="upload-pw" class="text-xs">PDF Password (optional)</Label>
 				<Input
 					id="upload-pw"
 					type="password"
 					name="customPassword"
 					bind:value={customPassword}
-					placeholder="Leave blank to auto-generate"
+					placeholder="Only if different from your profile details"
 				/>
 			</div>
 
-			<Button class="mt-1" type="submit">Parse Statement</Button>
+			<Button class="mt-1 rounded-xl" type="submit">Parse Statement</Button>
 		</form>
 	</Dialog.Content>
 </Dialog.Root>
@@ -1259,27 +1297,259 @@
 >
 	<input type="hidden" name="dob" value={dob} />
 	<input type="hidden" name="phone" value={phone} />
-	<input type="hidden" name="customerId" value={customerId} />
 </form>
 
-<!-- Discover Accounts Modal -->
-<Dialog.Root bind:open={discoverModalOpen}>
-	<Dialog.Content class="sm:max-w-2xl">
-		<Dialog.Header>
-			<Dialog.Title>
-				Discover Accounts {discovery?.connectionEmail ? `(${discovery.connectionEmail})` : ''}
-			</Dialog.Title>
-		</Dialog.Header>
+<!-- Guided Add / Discover Account Drawer & Modal (Fold-inspired) -->
+<Dialog.Root
+	bind:open={addAccountOpen}
+	onOpenChange={(open) => {
+		if (!open && addStep === 'loading') discovering = false;
+	}}
+>
+	<Dialog.Content class="sm:max-w-lg">
+		{#if addStep === 'provider'}
+			<Dialog.Header class="text-center sm:text-left">
+				<p class="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+					Before we proceed
+				</p>
+				<Dialog.Title class="text-lg">Who's your bank or card provider?</Dialog.Title>
+			</Dialog.Header>
 
-		{#if discovering}
-			<div class="py-8 flex items-center gap-3">
-				<Icon icon="mdi:loading" class="text-xl animate-spin" />
-				<span>Scanning Gmail for bank & credit card statements...</span>
+			<div class="flex flex-col gap-2 max-h-72 overflow-y-auto pr-0.5">
+				{#each PROVIDERS as provider}
+					{@const checked = selectedProviderId === provider.id}
+					<button
+						type="button"
+						onclick={() => (selectedProviderId = provider.id)}
+						class="flex items-center gap-3 w-full rounded-xl border px-3.5 py-2.5 text-left transition-colors {checked
+							? 'border-primary bg-primary/5'
+							: 'bg-card hover:bg-muted/50'}"
+					>
+						<span
+							class="w-4 h-4 rounded-full border grid place-items-center shrink-0 {checked
+								? 'border-primary bg-primary text-primary-foreground'
+								: 'border-muted-foreground/40'}"
+						>
+							{#if checked}
+								<Icon icon="material-symbols:check-rounded" class="text-xs" />
+							{/if}
+						</span>
+						{#if provider.id === 'ALL'}
+							<span class="w-6 h-6 rounded bg-muted grid place-items-center shrink-0">
+								<Icon icon="material-symbols:auto-awesome" class="text-sm opacity-75" />
+							</span>
+						{:else}
+							<BankLogo institution={provider.id} sizeClass="w-6 h-6" />
+						{/if}
+						<span class="text-sm font-medium truncate">{provider.label}</span>
+					</button>
+				{/each}
+			</div>
+
+			<div class="flex flex-col gap-2 pt-1">
+				<Button class="w-full h-11 rounded-xl font-semibold" onclick={() => (addStep = 'email')}>
+					Continue
+				</Button>
+				<div class="grid grid-cols-2 gap-2">
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						class="rounded-xl text-xs"
+						onclick={() => {
+							addAccountOpen = false;
+							uploadPdfModalOpen = true;
+						}}
+					>
+						<Icon icon="material-symbols:upload-file-outline" />
+						Upload PDF
+					</Button>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						class="rounded-xl text-xs"
+						onclick={() => {
+							addAccountOpen = false;
+							walletModalOpen = true;
+						}}
+					>
+						<Icon icon="material-symbols:account-balance-wallet-outline" />
+						Wallet / Cash
+					</Button>
+				</div>
+			</div>
+		{:else if addStep === 'email'}
+			<div class="flex items-center gap-2">
+				<Button
+					type="button"
+					variant="ghost"
+					size="icon-xs"
+					class="rounded-full"
+					aria-label="Back to provider selection"
+					onclick={() => (addStep = 'provider')}
+				>
+					<Icon icon="material-symbols:arrow-back-rounded" class="text-lg" />
+				</Button>
+				{#if selectedProvider.id === 'ALL'}
+					<span class="w-7 h-7 rounded-lg bg-muted grid place-items-center">
+						<Icon icon="material-symbols:auto-awesome" class="text-base" />
+					</span>
+				{:else}
+					<BankLogo institution={selectedProvider.id} sizeClass="w-7 h-7" />
+				{/if}
+				<span class="text-sm font-semibold">{selectedProvider.label}</span>
+			</div>
+
+			<p class="text-base font-medium leading-snug">
+				We'll use the following email to look for your
+				{selectedProvider.id === 'ALL' ? 'bank & credit card' : selectedProvider.label}
+				transaction and statement emails.
+			</p>
+
+			{#if data.gmailConnections.length > 0}
+				<div class="bg-muted/60 rounded-2xl p-3 flex flex-col gap-2.5">
+					{#each data.gmailConnections as conn}
+						{@const isChosen = selectedConnection?.id === conn.id}
+						<button
+							type="button"
+							onclick={() => (selectedConnectionId = conn.id)}
+							class="flex items-center justify-between gap-3 w-full bg-card border rounded-xl px-3.5 py-3 text-left transition-colors {isChosen
+								? 'border-primary ring-1 ring-primary/30'
+								: 'hover:bg-muted/40'}"
+						>
+							<div class="min-w-0">
+								<div class="font-semibold text-sm truncate">{conn.email}</div>
+								<Badge
+									variant="secondary"
+									class="mt-1 text-[10px] uppercase tracking-wider {conn.status === 'active'
+										? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+										: 'bg-destructive/15 text-destructive'}"
+								>
+									{conn.status === 'active' ? 'Signed in' : conn.status}
+								</Badge>
+							</div>
+							{#if isChosen}
+								<Icon icon="material-symbols:check-rounded" class="text-xl text-primary shrink-0" />
+							{/if}
+						</button>
+					{/each}
+
+					<div class="flex justify-center">
+						<Button href="/api/gmail/connect" variant="secondary" size="xs" class="rounded-full">
+							Choose another email
+						</Button>
+					</div>
+				</div>
+
+				<div class="text-xs text-muted-foreground space-y-1 pt-1">
+					<div
+						class="flex items-center gap-1.5 font-semibold text-foreground uppercase tracking-wide text-[11px]"
+					>
+						<Icon icon="material-symbols:info-outline-rounded" class="text-sm" />
+						Important
+					</div>
+					<p>
+						Ensure that your inbox contains at least one email
+						{selectedProvider.id === 'ALL' ? '' : `from ${selectedProvider.label} `}with a PDF
+						statement for the account you're trying to add.
+					</p>
+				</div>
+
+				<form
+					action="?/discoverAccounts"
+					method="post"
+					use:enhance={() => {
+						discovering = true;
+						addStep = 'loading';
+						return async ({ update }) => {
+							await update();
+							discovering = false;
+						};
+					}}
+				>
+					<input type="hidden" name="connectionId" value={selectedConnection?.id ?? ''} />
+					<input type="hidden" name="query" value={selectedProvider.query} />
+					<input type="hidden" name="dob" value={dob} />
+					<input type="hidden" name="phone" value={phone} />
+					<Button type="submit" class="w-full h-11 rounded-xl font-semibold">
+						Discover with this email
+					</Button>
+				</form>
+			{:else}
+				<div class="bg-muted/60 rounded-2xl p-5 text-center flex flex-col items-center gap-3">
+					<Icon icon="mdi:gmail" class="text-3xl opacity-75" />
+					<div class="text-sm text-muted-foreground">
+						Connect your Gmail account to scan statement PDFs automatically.
+					</div>
+					<Button href="/api/gmail/connect" class="w-full h-11 rounded-xl font-semibold">
+						<Icon icon="mdi:gmail" class="text-lg" />
+						Connect Gmail
+					</Button>
+				</div>
+			{/if}
+		{:else if addStep === 'loading' || discovering}
+			<div class="py-12 flex flex-col items-center text-center gap-3">
+				<div class="w-14 h-14 rounded-2xl bg-primary/10 text-primary grid place-items-center">
+					<Icon icon="mdi:loading" class="text-3xl animate-spin" />
+				</div>
+				<div>
+					<h3 class="text-lg font-bold tracking-tight">Discovering your accounts..</h3>
+					<p class="text-xs text-muted-foreground mt-1">
+						Scanning {selectedConnection?.email ?? 'Gmail'} for statement PDFs. This may take a while.
+					</p>
+				</div>
 			</div>
 		{:else if discovery}
-			<p class="text-xs opacity-70">
-				Found {discovery.emailCount} statement PDF email(s) matching <code>{discovery.query}</code>.
-			</p>
+			{@const isManualUpload = discovery.connectionId === 0}
+			{@const actionableAccounts = isManualUpload
+				? discovery.accounts
+				: discovery.accounts.filter((a) => !a.alreadyAdded)}
+			{@const existingFound = isManualUpload
+				? []
+				: discovery.accounts.filter((a) => a.alreadyAdded)}
+			<div class="flex flex-col items-center text-center gap-1.5 pt-1">
+				<div class="w-10 h-10 rounded-xl bg-muted grid place-items-center mb-1">
+					<Icon icon="material-symbols:account-balance-outline-rounded" class="text-xl" />
+				</div>
+				<h3 class="text-lg font-bold tracking-tight">
+					{#if isManualUpload && actionableAccounts.length > 0}
+						Statement parsed
+					{:else if actionableAccounts.length > 0}
+						Discovered {actionableAccounts.length} new account{actionableAccounts.length === 1
+							? ''
+							: 's'}!
+					{:else if existingFound.length > 0}
+						Discovered accounts
+					{:else}
+						No new accounts found
+					{/if}
+				</h3>
+				<p class="text-xs text-muted-foreground max-w-sm">
+					{#if actionableAccounts.length > 0}
+						Verify the details below before adding to your workspace.
+					{:else}
+						Scanned {discovery.emailCount} statement email(s) in {discovery.connectionEmail}.
+					{/if}
+				</p>
+			</div>
+
+			{#if existingFound.length > 0}
+				<div class="flex flex-wrap justify-center gap-2">
+					{#each existingFound as acc}
+						<span
+							class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-800 dark:text-emerald-200 px-3 py-1.5 text-xs font-semibold"
+						>
+							<Icon
+								icon="material-symbols:check-circle-rounded"
+								class="text-base text-emerald-600 dark:text-emerald-400"
+							/>
+							<BankLogo institution={acc.institution} sizeClass="w-4 h-4" />
+							<span class="font-mono">**{acc.accountNo.slice(-4)}</span>
+						</span>
+					{/each}
+				</div>
+			{/if}
 
 			{#if discovery.needsDobOrPassword || discovery.lockedSubjects.length > 0}
 				<form
@@ -1288,6 +1558,7 @@
 					method="post"
 					use:enhance={() => {
 						discovering = true;
+						addStep = 'loading';
 						return async ({ update }) => {
 							await update();
 							discovering = false;
@@ -1303,8 +1574,9 @@
 						</div>
 					{/if}
 					<input type="hidden" name="connectionId" value={discovery.connectionId} />
+					<input type="hidden" name="query" value={discovery.query} />
 					<div class="flex flex-col gap-1">
-						<Label for="disc-dob" class="text-xs">Date of Birth (for statement passwords)</Label>
+						<Label for="disc-dob" class="text-xs">Date of Birth</Label>
 						<Input id="disc-dob" type="date" name="dob" class="h-8 rounded-lg" bind:value={dob} />
 					</div>
 					<div class="flex flex-col gap-1">
@@ -1318,19 +1590,8 @@
 							placeholder="Last 5 or full no."
 						/>
 					</div>
-					<div class="flex flex-col gap-1">
-						<Label for="disc-cid" class="text-xs">Customer ID (HDFC savings)</Label>
-						<Input
-							id="disc-cid"
-							type="text"
-							name="customerId"
-							class="h-8 rounded-lg"
-							bind:value={customerId}
-							placeholder="HDFC Customer ID"
-						/>
-					</div>
 					<div class="flex flex-col gap-1 grow">
-						<Label for="disc-pw" class="text-xs">Or Custom PDF Password</Label>
+						<Label for="disc-pw" class="text-xs">PDF Password / HDFC Customer ID</Label>
 						<Input
 							id="disc-pw"
 							type="password"
@@ -1344,81 +1605,61 @@
 				</form>
 			{/if}
 
-			{#if discovery.accounts.length > 0}
-				<div class="flex flex-col gap-3 max-h-80 overflow-y-auto">
-					{#each discovery.accounts as acc}
+			{#if actionableAccounts.length > 0}
+				<div class="flex flex-col gap-2.5 max-h-72 overflow-y-auto">
+					{#each actionableAccounts as acc}
 						<div
 							class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border rounded-xl p-3.5"
 						>
 							<div class="grow min-w-0">
 								<div class="flex flex-wrap items-center gap-2">
 									<BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
-									<span class="font-semibold">{acc.institution}</span>
+									<span class="font-semibold text-sm">{acc.institution}</span>
 									{#if acc.cardName}
 										<Badge variant="secondary">{acc.cardName}</Badge>
 									{/if}
 									<Badge variant="outline">
-										{acc.type === 'credit' ? 'Credit Card' : 'Savings Account'}
+										{acc.type === 'credit' ? 'Credit Card' : 'Savings'}
 									</Badge>
-									<span class="font-mono text-sm">**** {acc.accountNo.slice(-4)}</span>
+									<span class="font-mono text-xs">**{acc.accountNo.slice(-4)}</span>
 									{#if acc.alreadyAdded}
 										<Badge variant="secondary" class="bg-sky-500/15 text-sky-700 dark:text-sky-300">
-											Already added (will update)
+											Existing account
 										</Badge>
 									{/if}
 								</div>
 								<div class="text-xs opacity-75 mt-1">{acc.label}</div>
-								<div class="flex flex-wrap gap-4 text-xs mt-2 tabular-nums">
+								<div class="flex flex-wrap gap-3 text-xs mt-2 tabular-nums">
 									<span>
-										{acc.type === 'credit' ? 'Amount Due' : 'Balance'}:
+										{acc.type === 'credit' ? 'Due' : 'Balance'}:
 										<strong>₹{acc.balance.toLocaleString('en-IN')}</strong>
 									</span>
-									{#if acc.minimumDue !== null}
-										<span>
-											Min Due: <strong>₹{acc.minimumDue.toLocaleString('en-IN')}</strong>
-										</span>
-									{/if}
 									{#if acc.dueDate}
 										<span>Due: <strong>{formatDate(acc.dueDate)}</strong></span>
 									{/if}
-									{#if acc.creditLimit !== null}
-										<span>
-											Credit Limit:
-											<strong>₹{acc.creditLimit.toLocaleString('en-IN')}</strong>
-										</span>
-									{/if}
-									<span>
-										Transactions: <strong>{acc.transactions.length}</strong>
-									</span>
+									<span>Txns: <strong>{acc.transactions.length}</strong></span>
 									{#if acc.extraStatements?.length}
-										<span>
-											+<strong>{acc.extraStatements.length}</strong> older statement(s)
-										</span>
+										<span>+{acc.extraStatements.length} older</span>
 									{/if}
 								</div>
 							</div>
 							<form action="?/confirmAccounts" method="post" use:enhance>
 								<input type="hidden" name="customPassword" value={customPassword} />
 								<input type="hidden" name="accounts" value={JSON.stringify([acc])} />
-								<Button size="sm" class="rounded-lg" type="submit">
-									{acc.alreadyAdded ? 'Review & Update' : 'Review & Add'}
+								<Button size="sm" class="rounded-xl w-full sm:w-auto" type="submit">
+									{acc.alreadyAdded ? 'Import Statement' : 'Add Account'}
 								</Button>
 							</form>
 						</div>
 					{/each}
 				</div>
-
-				<div class="flex justify-end gap-2">
-					<Button variant="ghost" class="rounded-xl" onclick={() => (discoverModalOpen = false)}>
-						Cancel
-					</Button>
-					<p class="self-center text-xs opacity-60">Review each account before adding it.</p>
-				</div>
 			{:else if !discovery.needsDobOrPassword}
-				<p class="text-sm opacity-70">
+				<p class="text-center text-xs text-muted-foreground">
 					{lastConfirmedKey
-						? 'All discovered accounts have been reviewed.'
-						: 'No supported bank/card accounts found in those PDFs yet.'}
+						? 'All discovered accounts have been added.'
+						: existingFound.length > 0
+							? 'No new accounts to add.'
+							: 'No supported bank/card statements matched this scan.'}
 				</p>
 			{/if}
 
@@ -1429,6 +1670,14 @@
 					{/each}
 				</div>
 			{/if}
+
+			<Button
+				variant={actionableAccounts.length > 0 ? 'outline' : 'default'}
+				class="w-full h-11 rounded-xl font-semibold"
+				onclick={() => (addAccountOpen = false)}
+			>
+				{actionableAccounts.length > 0 ? 'Done' : 'Exit'}
+			</Button>
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>
