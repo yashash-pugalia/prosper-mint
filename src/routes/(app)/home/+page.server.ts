@@ -1,6 +1,6 @@
 import { detectRecurringTransactions } from '#lib/recurring.ts';
 import { db } from '#lib/server/db.ts';
-import { computeAndSnapshotNetWorth } from '#lib/server/netWorth.ts';
+import { getNetWorth } from '#lib/server/netWorth.ts';
 import { creditCardCycleTable, transactionTable } from '#lib/server/schema.ts';
 import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
 
@@ -30,7 +30,7 @@ export const load = async ({ locals }) => {
 			.from(transactionTable)
 			.where(eq(transactionTable.userId, userId))
 			.orderBy(desc(transactionTable.createdAt)),
-		computeAndSnapshotNetWorth(userId),
+		getNetWorth(userId),
 		db
 			.select()
 			.from(creditCardCycleTable)

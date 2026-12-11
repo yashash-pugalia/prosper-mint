@@ -57,3 +57,11 @@ export const getNseData = async (): Promise<StocksResponse> => {
 		return cachedStocks?.data ?? { data: [] };
 	}
 };
+
+export function buildStockPricesMap(res: StocksResponse): Map<string, number> {
+	return new Map(
+		res.data
+			.filter((s) => s.symbol !== 'NIFTY TOTAL MARKET')
+			.map((s) => [s.symbol, s.previousClose])
+	);
+}

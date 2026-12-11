@@ -3,7 +3,9 @@ import test from 'node:test';
 import { inferTransactionMeta } from '../categories';
 import { buildMonthlyCashSeries } from '../monthlyCash';
 import { detectRecurringTransactions } from '../recurring';
+import { verifyCronRequest } from './cronAuth';
 import { parseBankAlertEmail } from './emailAlertParser';
+import { calculateNetWorthBreakdown } from './netWorth';
 import { getCandidatePdfPasswords, inferAccountTypeFromHeader } from './pdfPasswords';
 import { buildStatementStorageKey, createPresignedPdfUrl, sha256Hex } from './r2';
 import { decryptPdfBytes } from './pdfDecrypt';
@@ -482,4 +484,66 @@ test('builds monthly end-of-month closing balance series from statement closing 
 		new Date('2026-12-10T12:00:00+05:30')
 	);
 	assert.deepEqual(cashOnly, [{ ym: '2026-12', label: 'Dec 2026', balance: 1500 }]);
+});
+
+test('verifyCronRequest enforces CRON_SECRET bearer auth', () => {
+	const prev = process.env.CRON_SECRET;
+	try {
+		delete process.env.CRON_SECRET;
+		const unconfigured = verifyCronRequest(new Request('https://example.com/api/cron/net-worth'));
+		assert.equal(unconfigured?.status, 500);
+
+		process.env.CRON_SECRET = 'super-secret';
+		const missing = verifyCronRequest(new Request('https://example.com/api/cron/net-worth'));
+		assert.equal(missing?.status, 401);
+
+		const wrong = verifyCronRequest(
+			new Request('https://example.com/api/cron/net-worth', {
+				headers: { authorization: 'Bearer wrong' }
+			})
+		);
+		assert.equal(wrong?.status, 401);
+
+		const valid = verifyCronRequest(
+			new Request('https://example.com/api/cron/net-worth', {
+				headers: { authorization: 'Bearer super-secret' }
+			})
+		);
+		assert.equal(valid, null);
+	} finally {
+		if (prev === undefined) delete process.env.CRON_SECRET;
+		else process.env.CRON_SECRET = prev;
+	}
+});
+
+test('calculateNetWorthBreakdown computes liquid, investments, custom entries, and debt', () => {
+	const breakdown = calculateNetWorthBreakdown(
+		[
+			{ type: 'savings', balance: 50000, includeInNetWorth: true, isClosed: false },
+			{ type: 'savings', balance: 99999, includeInNetWorth: false, isClosed: false },
+			{ type: 'cash', balance: 2000, includeInNetWorth: true, isClosed: true },
+			{ type: 'credit', balance: 12000, includeInNetWorth: true, isClosed: false },
+			{ type: 'credit', balance: -500, includeInNetWorth: true, isClosed: false }
+		],
+		[
+			{ type: 'stocks', name: 'TCS', quantity: 10, amount: 3000 },
+			{ type: 'stocks', name: 'INFY', quantity: 5, amount: 1500 },
+			{ type: 'mf', name: 'Nifty 50', quantity: 100, amount: 250 },
+			{ type: 'fd', name: 'HDFC FD', quantity: 1, amount: 100000 }
+		],
+		[
+			{ kind: 'asset', amount: 80000 },
+			{ kind: 'liability', amount: 30000 }
+		],
+		new Map([['TCS', 4000]])
+	);
+
+	assert.deepEqual(breakdown, {
+		liquid: 50000,
+		investments: 172500, // TCS 40k + INFY 7.5k + MF 25k + FD 100k
+		customAssets: 80000,
+		debt: 42000, // credit 12k + liability 30k
+		totalAssets: 302500,
+		netWorth: 260500
+	});
 });

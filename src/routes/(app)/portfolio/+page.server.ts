@@ -1,9 +1,9 @@
 import { db } from '#lib/server/db.ts';
-import { computeAndSnapshotNetWorth } from '#lib/server/netWorth.ts';
+import { getNetWorth } from '#lib/server/netWorth.ts';
+import { buildStockPricesMap, getNseData } from '#lib/server/nse.ts';
 import { customEntryTable, investmentTable } from '#lib/server/schema.ts';
 import { fail } from '@sveltejs/kit';
 import { and, desc, eq } from 'drizzle-orm';
-import { getNseData } from './nsedata';
 
 export const load = async ({ locals }) => {
 	const userId = locals.user?.id!;
@@ -17,7 +17,7 @@ export const load = async ({ locals }) => {
 			chart365dPath: s.chart365dPath
 		}));
 
-	const stockPrices = new Map(allStocks.map((s) => [s.symbol, s.prevClose]));
+	const stockPrices = buildStockPricesMap(res);
 
 	const [rawInvestments, customEntries, netWorth] = await Promise.all([
 		db.select().from(investmentTable).where(eq(investmentTable.userId, userId)),
@@ -26,7 +26,7 @@ export const load = async ({ locals }) => {
 			.from(customEntryTable)
 			.where(eq(customEntryTable.userId, userId))
 			.orderBy(desc(customEntryTable.createdAt)),
-		computeAndSnapshotNetWorth(userId, stockPrices)
+		getNetWorth(userId, stockPrices)
 	]);
 
 	const investments = rawInvestments.map((e) => {
