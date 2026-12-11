@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
-	import { goto } from '$app/navigation';
+	import { deserialize, enhance } from '$app/forms';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import BankLogo from '#lib/components/BankLogo.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -34,6 +34,10 @@
 	let addModalOpen = $state(false);
 	let groupsModalOpen = $state(false);
 	let filtersOpen = $state(false);
+	let bulkView = $state<'menu' | 'tag' | 'merchant' | 'group'>('menu');
+	let bulkTagQuery = $state('');
+	let bulkMerchantInput = $state('');
+	let bulkBusy = $state(false);
 
 	const params = queryParameters({
 		filterTransactionType: ssp.string('all'),
@@ -68,6 +72,29 @@
 		selectedTrIds = selectedTrIds.includes(id)
 			? selectedTrIds.filter((i) => i !== id)
 			: [...selectedTrIds, id];
+		if (!selectedTrIds.length) bulkView = 'menu';
+	}
+
+	async function runBulkAction(actionType: string, value = '') {
+		if (!selectedTrIds.length || bulkBusy) return;
+		bulkBusy = true;
+		try {
+			const body = new FormData();
+			body.set('ids', JSON.stringify(selectedTrIds));
+			body.set('actionType', actionType);
+			body.set('value', value);
+			const res = await fetch('?/bulkUpdate', { method: 'POST', body });
+			const result = deserialize(await res.text());
+			if (result.type === 'success') {
+				toast(String((result.data as { message?: string })?.message ?? 'Updated transactions.'));
+				await invalidateAll();
+				bulkView = 'menu';
+			} else if (result.type === 'failure') {
+				toast(String((result.data as { message?: string })?.message ?? 'Update failed.'));
+			}
+		} finally {
+			bulkBusy = false;
+		}
 	}
 
 	const activeFilterCount = $derived(
@@ -556,153 +583,304 @@
 		</div>
 
 		{#snippet bulkPanel()}
-			<div class="flex flex-col gap-2.5">
-				<div class="flex items-center justify-between gap-2">
-					<Badge class="px-3 py-1 text-xs">{selectedTrIds.length} selected</Badge>
-					<Button
-						variant="ghost"
-						size="icon-sm"
-						class="rounded-xl"
-						onclick={() => (selectedTrIds = [])}
-						aria-label="Deselect all"
-					>
-						<Icon icon="material-symbols:close-rounded" class="text-lg" />
-					</Button>
-				</div>
-				<div class="flex gap-3 text-sm font-medium tabular-nums">
-					<span class="text-emerald-600 dark:text-emerald-400">
-						+₹{formatInr(
-							data.transactions
-								.filter((t) => selectedTrIds.includes(t.id) && t.amount > 0)
-								.reduce((a, b) => a + b.amount, 0)
-						)}
-					</span>
-					<span class="opacity-80">
-						-₹{formatInr(
-							data.transactions
-								.filter((t) => selectedTrIds.includes(t.id) && t.amount < 0)
-								.reduce((a, b) => a + b.amount, 0)
-						)}
-					</span>
-				</div>
+			{@const selectedIn = data.transactions
+				.filter((t) => selectedTrIds.includes(t.id) && t.amount > 0)
+				.reduce((a, b) => a + b.amount, 0)}
+			{@const selectedOut = data.transactions
+				.filter((t) => selectedTrIds.includes(t.id) && t.amount < 0)
+				.reduce((a, b) => a + b.amount, 0)}
+			<div class="flex flex-col gap-3">
+				{#if bulkView === 'menu'}
+					<div class="flex flex-col items-center gap-1.5 pt-1">
+						<Badge class="px-3.5 py-1 text-xs rounded-full">{selectedTrIds.length} selected</Badge>
+						<div class="flex items-center gap-3 text-sm font-semibold tabular-nums">
+							{#if selectedIn > 0}
+								<span class="text-emerald-600 dark:text-emerald-400">
+									+₹{formatInr(selectedIn)}
+								</span>
+							{/if}
+							{#if selectedOut < 0}
+								<span class="text-muted-foreground">-₹{formatInr(selectedOut)}</span>
+							{/if}
+							{#if selectedIn === 0 && selectedOut === 0}
+								<span class="text-muted-foreground">₹0</span>
+							{/if}
+						</div>
+					</div>
 
-				<form action="?/bulkUpdate" method="post" use:enhance class="flex gap-1.5">
-					<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
-					<input type="hidden" name="actionType" value="tag" />
-					<NativeSelect.Root name="value" size="sm" class="rounded-xl grow" required>
-						<NativeSelect.Option value="" disabled selected>Set tag...</NativeSelect.Option>
-						{#each tags as t}
-							<NativeSelect.Option value={t}>{t}</NativeSelect.Option>
+					<div class="rounded-xl border bg-background/50 divide-y overflow-hidden">
+						<button
+							type="button"
+							disabled={bulkBusy}
+							onclick={() => {
+								bulkTagQuery = '';
+								bulkView = 'tag';
+							}}
+							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+						>
+							<Icon icon="material-symbols:sell-outline-rounded" class="text-base opacity-70" />
+							<span class="grow">Tag all</span>
+							<Icon icon="material-symbols:chevron-right-rounded" class="text-base opacity-40" />
+						</button>
+						<button
+							type="button"
+							disabled={bulkBusy}
+							onclick={() => runBulkAction('removeTag')}
+							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+						>
+							<Icon
+								icon="material-symbols:label-off-outline-rounded"
+								class="text-base opacity-70"
+							/>
+							<span>Remove tag</span>
+						</button>
+					</div>
+
+					<div class="rounded-xl border bg-background/50 divide-y overflow-hidden">
+						<button
+							type="button"
+							disabled={bulkBusy}
+							onclick={() => {
+								bulkMerchantInput = '';
+								bulkView = 'merchant';
+							}}
+							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+						>
+							<Icon
+								icon="material-symbols:storefront-outline-rounded"
+								class="text-base opacity-70"
+							/>
+							<span class="grow">Edit merchant</span>
+							<Icon icon="material-symbols:chevron-right-rounded" class="text-base opacity-40" />
+						</button>
+						<button
+							type="button"
+							disabled={bulkBusy}
+							onclick={() => runBulkAction('removeMerchant')}
+							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+						>
+							<Icon icon="material-symbols:domain-disabled-rounded" class="text-base opacity-70" />
+							<span>Remove merchant</span>
+						</button>
+					</div>
+
+					{#if data.groups.length > 0}
+						<div class="rounded-xl border bg-background/50 divide-y overflow-hidden">
+							<button
+								type="button"
+								disabled={bulkBusy}
+								onclick={() => (bulkView = 'group')}
+								class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+							>
+								<Icon icon="material-symbols:workspaces-outline" class="text-base opacity-70" />
+								<span class="grow">Assign group</span>
+								<Icon icon="material-symbols:chevron-right-rounded" class="text-base opacity-40" />
+							</button>
+							<button
+								type="button"
+								disabled={bulkBusy}
+								onclick={() => runBulkAction('removeGroup')}
+								class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+							>
+								<Icon icon="material-symbols:link-off-rounded" class="text-base opacity-70" />
+								<span>Remove from group</span>
+							</button>
+						</div>
+					{/if}
+
+					<div class="rounded-xl border bg-background/50 divide-y overflow-hidden">
+						<button
+							type="button"
+							disabled={bulkBusy}
+							onclick={() => runBulkAction('exclude')}
+							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+						>
+							<Icon
+								icon="material-symbols:visibility-off-outline-rounded"
+								class="text-base opacity-70"
+							/>
+							<span>Exclude from cash flow</span>
+						</button>
+						<button
+							type="button"
+							disabled={bulkBusy}
+							onclick={() => runBulkAction('include')}
+							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+						>
+							<Icon
+								icon="material-symbols:visibility-outline-rounded"
+								class="text-base opacity-70"
+							/>
+							<span>Include in cash flow</span>
+						</button>
+					</div>
+
+					<div class="rounded-xl border bg-background/50 divide-y overflow-hidden">
+						<button
+							type="button"
+							onclick={() => {
+								selectedTrIds = [];
+								bulkView = 'menu';
+							}}
+							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+						>
+							<Icon icon="material-symbols:block-rounded" class="text-base opacity-70" />
+							<span>Deselect all</span>
+						</button>
+						<form
+							action="?/bulkDelete"
+							method="post"
+							use:enhance={() => {
+								return async ({ update }) => {
+									await update();
+									selectedTrIds = [];
+									bulkView = 'menu';
+								};
+							}}
+						>
+							<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
+							<button
+								type="submit"
+								class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-destructive hover:bg-destructive/10 transition-colors text-left"
+							>
+								<Icon icon="material-symbols:delete-outline-rounded" class="text-base" />
+								<span>Delete selected</span>
+							</button>
+						</form>
+					</div>
+				{:else if bulkView === 'tag'}
+					<div class="flex items-center justify-between gap-2">
+						<Button
+							variant="outline"
+							size="sm"
+							class="rounded-full gap-1"
+							onclick={() => (bulkView = 'menu')}
+						>
+							<Icon icon="material-symbols:arrow-back-rounded" class="text-base" />
+							Back
+						</Button>
+						<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Tag all</span>
+					</div>
+					<div class="relative">
+						<Icon
+							icon="material-symbols:search-rounded"
+							class="text-base opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+						/>
+						<Input
+							type="text"
+							placeholder="Search tags..."
+							class="rounded-xl pl-9 h-9"
+							bind:value={bulkTagQuery}
+						/>
+					</div>
+					<div class="rounded-xl border bg-background/50 divide-y max-h-72 overflow-y-auto">
+						{#each tags.filter((tag) => tag
+								.toLowerCase()
+								.includes(bulkTagQuery.trim().toLowerCase())) as tag}
+							<button
+								type="button"
+								disabled={bulkBusy}
+								onclick={() => runBulkAction('tag', tag)}
+								class="w-full px-3.5 py-2.5 text-left text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors flex items-center justify-between"
+							>
+								<span>{tag}</span>
+							</button>
 						{/each}
-					</NativeSelect.Root>
-					<Button size="sm" class="rounded-xl" type="submit">Apply</Button>
-				</form>
-
-				<form action="?/bulkUpdate" method="post" use:enhance class="flex gap-1.5">
-					<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
-					<input type="hidden" name="actionType" value="merchant" />
-					<Input
-						type="text"
-						name="value"
-						list="merchant-options"
-						placeholder="Set merchant..."
-						class="h-8 rounded-xl grow"
-						required
-					/>
-					<Button size="sm" class="rounded-xl" type="submit">Apply</Button>
-				</form>
-
-				{#if data.groups.length > 0}
-					<form action="?/bulkUpdate" method="post" use:enhance class="flex gap-1.5">
-						<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
-						<input type="hidden" name="actionType" value="group" />
-						<NativeSelect.Root name="value" size="sm" class="rounded-xl grow" required>
-							<NativeSelect.Option value="" disabled selected>Assign group...</NativeSelect.Option>
-							{#each data.groups as g}
-								<NativeSelect.Option value={g.id}>{g.name}</NativeSelect.Option>
-							{/each}
-						</NativeSelect.Root>
-						<Button size="sm" class="rounded-xl" type="submit">Apply</Button>
+					</div>
+				{:else if bulkView === 'merchant'}
+					{@const mq = bulkMerchantInput.trim().toLowerCase()}
+					{@const filteredMerchants = merchants
+						.filter((m) => !mq || m.toLowerCase().includes(mq))
+						.slice(0, 15)}
+					<div class="flex items-center justify-between gap-2">
+						<Button
+							variant="outline"
+							size="sm"
+							class="rounded-full gap-1"
+							onclick={() => (bulkView = 'menu')}
+						>
+							<Icon icon="material-symbols:arrow-back-rounded" class="text-base" />
+							Back
+						</Button>
+						<span class="text-xs font-semibold uppercase tracking-wider opacity-60">
+							Edit merchant
+						</span>
+					</div>
+					<form
+						onsubmit={(e) => {
+							e.preventDefault();
+							if (bulkMerchantInput.trim()) runBulkAction('merchant', bulkMerchantInput.trim());
+						}}
+					>
+						<Input
+							type="text"
+							placeholder="Type merchant & press Enter..."
+							class="rounded-xl h-9"
+							bind:value={bulkMerchantInput}
+						/>
 					</form>
+					<div class="rounded-xl border bg-background/50 divide-y max-h-72 overflow-y-auto">
+						{#if bulkMerchantInput.trim()}
+							<button
+								type="button"
+								disabled={bulkBusy}
+								onclick={() => runBulkAction('merchant', bulkMerchantInput.trim())}
+								class="w-full px-3.5 py-2.5 text-left text-xs font-semibold hover:bg-muted/60 transition-colors flex items-center gap-2 text-primary"
+							>
+								<Icon icon="material-symbols:check-rounded" class="text-base" />
+								<span>Set "{bulkMerchantInput.trim()}"</span>
+							</button>
+						{/if}
+						{#each filteredMerchants as m}
+							<button
+								type="button"
+								disabled={bulkBusy}
+								onclick={() => runBulkAction('merchant', m)}
+								class="w-full px-3.5 py-2 text-left text-xs hover:bg-muted/60 transition-colors truncate"
+							>
+								{m}
+							</button>
+						{/each}
+					</div>
+				{:else if bulkView === 'group'}
+					<div class="flex items-center justify-between gap-2">
+						<Button
+							variant="outline"
+							size="sm"
+							class="rounded-full gap-1"
+							onclick={() => (bulkView = 'menu')}
+						>
+							<Icon icon="material-symbols:arrow-back-rounded" class="text-base" />
+							Back
+						</Button>
+						<span class="text-xs font-semibold uppercase tracking-wider opacity-60">
+							Assign group
+						</span>
+					</div>
+					<div class="rounded-xl border bg-background/50 divide-y max-h-72 overflow-y-auto">
+						{#each data.groups as g}
+							<button
+								type="button"
+								disabled={bulkBusy}
+								onclick={() => runBulkAction('group', String(g.id))}
+								class="w-full px-3.5 py-2.5 text-left text-xs font-semibold hover:bg-muted/60 transition-colors flex items-center justify-between"
+							>
+								<span>{g.name}</span>
+								<span class="opacity-50 uppercase text-[10px]">{g.kind}</span>
+							</button>
+						{/each}
+					</div>
 				{/if}
-
-				<div class="grid grid-cols-2 gap-1.5 mt-1">
-					<form action="?/bulkUpdate" method="post" use:enhance>
-						<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
-						<input type="hidden" name="actionType" value="removeTag" />
-						<Button variant="secondary" size="xs" class="w-full rounded-lg" type="submit">
-							Clear Tags
-						</Button>
-					</form>
-					<form action="?/bulkUpdate" method="post" use:enhance>
-						<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
-						<input type="hidden" name="actionType" value="removeMerchant" />
-						<Button variant="secondary" size="xs" class="w-full rounded-lg" type="submit">
-							Clear Merchant
-						</Button>
-					</form>
-					<form action="?/bulkUpdate" method="post" use:enhance>
-						<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
-						<input type="hidden" name="actionType" value="exclude" />
-						<Button variant="secondary" size="xs" class="w-full rounded-lg" type="submit">
-							Exclude Cashflow
-						</Button>
-					</form>
-					<form action="?/bulkUpdate" method="post" use:enhance>
-						<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
-						<input type="hidden" name="actionType" value="include" />
-						<Button variant="secondary" size="xs" class="w-full rounded-lg" type="submit">
-							Include Cashflow
-						</Button>
-					</form>
-				</div>
-
-				<form
-					action="?/bulkDelete"
-					method="post"
-					use:enhance={() => {
-						return async ({ update }) => {
-							await update();
-							selectedTrIds = [];
-						};
-					}}
-				>
-					<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
-					<Button variant="destructive" size="sm" class="w-full rounded-xl mt-1" type="submit">
-						Delete Selected
-					</Button>
-				</form>
 			</div>
 		{/snippet}
 
-		{#snippet detailsPanel(t: (typeof data.transactions)[number])}
+		{#snippet detailsPanel(t: (typeof data.transactions)[number], panelId: string)}
 			{@const acc = data.accounts.find((a) => a.id === t.accountId)}
 			<div class="flex flex-col gap-3">
-				<div class="flex items-start justify-between gap-2">
-					<div>
-						<div
-							class="font-bold text-2xl tabular-nums {t.amount > 0
-								? 'text-emerald-600 dark:text-emerald-400'
-								: ''}"
-						>
-							{t.amount > 0 ? '+' : '-'}₹{formatInr(t.amount)}
-						</div>
-						<div class="flex flex-wrap items-center gap-1.5 text-xs opacity-65 mt-1">
-							{#if acc}
-								<BankLogo institution={acc.institution} sizeClass="w-4 h-4" />
-								<span class="font-mono">**{acc.accountNo.slice(-4)}</span>
-								<span>·</span>
-							{/if}
-							<span>
-								{t.createdAt.toLocaleString('en-IN', {
-									weekday: 'short',
-									day: 'numeric',
-									month: 'short',
-									year: 'numeric'
-								})}
-							</span>
-						</div>
-					</div>
+				<div class="flex items-center justify-between gap-2">
+					<span class="text-xs font-semibold uppercase tracking-wider opacity-55">
+						Transaction Details
+					</span>
 					<Button
 						variant="outline"
 						size="icon-sm"
@@ -716,131 +894,188 @@
 				</div>
 
 				<form
-					class="flex flex-col gap-2.5 border-t pt-3"
+					id="txn-update-{panelId}"
+					class="flex flex-col gap-3"
 					action="?/update"
 					method="post"
-					use:enhance
+					use:enhance={() =>
+						async ({ update }) => {
+							await update({ reset: false });
+						}}
 				>
 					<input type="hidden" name="id" value={t.id} />
+					<input
+						type="hidden"
+						name="excludeFromCashflow"
+						value={t.excludeFromCashflow ? 'on' : ''}
+					/>
 
-					<div class="flex flex-col gap-1">
-						<Label for="txn-tag" class="text-xs opacity-75">Tag</Label>
+					<div
+						class="rounded-xl border bg-background/50 p-4 flex flex-col items-center text-center gap-2"
+					>
+						<div
+							class="font-bold text-2xl tabular-nums {t.amount > 0
+								? 'text-emerald-600 dark:text-emerald-400'
+								: ''}"
+						>
+							{t.amount > 0 ? '+' : '-'}₹{formatInr(t.amount)}
+						</div>
+
 						<NativeSelect.Root
 							id="txn-tag"
 							size="sm"
-							class="w-full rounded-xl"
+							class="rounded-full uppercase text-[11px] font-semibold tracking-wider max-w-48"
 							name="tag"
 							value={t.tag ?? ''}
+							onchange={(e) => e.currentTarget.form?.requestSubmit()}
 						>
 							<NativeSelect.Option value="">Untagged</NativeSelect.Option>
 							{#each tags as tag}
 								<NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
 							{/each}
 						</NativeSelect.Root>
+
+						<div class="w-full border-t pt-2.5 mt-1 flex flex-col gap-1.5 text-xs text-left">
+							<div class="flex items-center gap-2 opacity-75">
+								<Icon icon="material-symbols:calendar-today-outline-rounded" class="text-sm" />
+								<span>
+									{t.createdAt.toLocaleString('en-IN', {
+										weekday: 'short',
+										day: 'numeric',
+										month: 'short',
+										year: 'numeric',
+										hour: 'numeric',
+										minute: '2-digit',
+										hour12: true
+									})}
+								</span>
+							</div>
+							{#if acc}
+								<div class="flex items-center gap-2 opacity-75">
+									<BankLogo institution={acc.institution} sizeClass="w-3.5 h-3.5" />
+									<span>
+										{t.amount > 0 ? 'Credited to' : 'Debited from'}
+										<span class="font-mono">**{acc.accountNo.slice(-4)}</span>
+									</span>
+								</div>
+							{/if}
+						</div>
 					</div>
 
-					<div class="flex flex-col gap-1">
-						<Label for="txn-account" class="text-xs opacity-75">Account</Label>
-						<NativeSelect.Root
-							id="txn-account"
-							size="sm"
-							class="w-full rounded-xl"
-							name="accountId"
-							value={t.accountId}
-						>
-							{#each data.accounts as account}
-								<NativeSelect.Option value={account.id}>
-									{account.cardName || account.institution} **{account.accountNo.slice(-4)}
-								</NativeSelect.Option>
-							{/each}
-						</NativeSelect.Root>
-					</div>
-
-					{#if data.creditAccounts.length > 0}
+					<div class="rounded-xl border bg-background/50 p-3 flex flex-col gap-2.5">
 						<div class="flex flex-col gap-1">
-							<Label for="txn-cc" class="text-xs opacity-75">
-								Credit card bill paid (optional)
-							</Label>
+							<Label for="txn-merchant" class="text-xs opacity-70">Merchant / Payee / Payer</Label>
+							<Input
+								id="txn-merchant"
+								type="text"
+								list="merchant-options"
+								class="h-8 rounded-xl"
+								name="merchant"
+								value={t.merchant ?? ''}
+								placeholder="Add merchant..."
+								onchange={(e) => e.currentTarget.form?.requestSubmit()}
+							/>
+						</div>
+
+						<div class="flex flex-col gap-1">
+							<Label for="txn-account" class="text-xs opacity-70">Account</Label>
 							<NativeSelect.Root
-								id="txn-cc"
+								id="txn-account"
 								size="sm"
 								class="w-full rounded-xl"
-								name="linkedAccountId"
-								value={t.linkedAccountId ?? ''}
+								name="accountId"
+								value={t.accountId}
+								onchange={(e) => e.currentTarget.form?.requestSubmit()}
 							>
-								<NativeSelect.Option value="">None</NativeSelect.Option>
-								{#each data.creditAccounts as card}
-									<NativeSelect.Option value={card.id}>
-										{card.cardName || card.institution} **{card.accountNo.slice(-4)}
+								{#each data.accounts as account}
+									<NativeSelect.Option value={account.id}>
+										{account.cardName || account.institution} **{account.accountNo.slice(-4)}
 									</NativeSelect.Option>
 								{/each}
 							</NativeSelect.Root>
 						</div>
-					{/if}
 
-					<div class="flex flex-col gap-1">
-						<Label for="txn-merchant" class="text-xs opacity-75">Merchant/Payee/Payer</Label>
-						<Input
-							id="txn-merchant"
-							type="text"
-							list="merchant-options"
-							class="h-8 rounded-xl"
-							name="merchant"
-							value={t.merchant ?? ''}
-						/>
-					</div>
+						{#if data.creditAccounts.length > 0}
+							<div class="flex flex-col gap-1">
+								<Label for="txn-cc" class="text-xs opacity-70">
+									Credit card bill paid (optional)
+								</Label>
+								<NativeSelect.Root
+									id="txn-cc"
+									size="sm"
+									class="w-full rounded-xl"
+									name="linkedAccountId"
+									value={t.linkedAccountId ?? ''}
+									onchange={(e) => e.currentTarget.form?.requestSubmit()}
+								>
+									<NativeSelect.Option value="">None</NativeSelect.Option>
+									{#each data.creditAccounts as card}
+										<NativeSelect.Option value={card.id}>
+											{card.cardName || card.institution} **{card.accountNo.slice(-4)}
+										</NativeSelect.Option>
+									{/each}
+								</NativeSelect.Root>
+							</div>
+						{/if}
 
-					{#if data.groups.length > 0}
-						<div class="flex flex-col gap-1">
-							<Label for="txn-group" class="text-xs opacity-75">Group / Refund Group</Label>
-							<NativeSelect.Root
-								id="txn-group"
+						{#if data.groups.length > 0}
+							<div class="flex flex-col gap-1">
+								<Label for="txn-group" class="text-xs opacity-70">Group / Refund Group</Label>
+								<NativeSelect.Root
+									id="txn-group"
+									size="sm"
+									class="w-full rounded-xl"
+									name="groupId"
+									value={t.groupId ?? ''}
+									onchange={(e) => e.currentTarget.form?.requestSubmit()}
+								>
+									<NativeSelect.Option value="">None</NativeSelect.Option>
+									{#each data.groups as g}
+										<NativeSelect.Option value={g.id}>{g.name} ({g.kind})</NativeSelect.Option>
+									{/each}
+								</NativeSelect.Root>
+							</div>
+						{/if}
+
+						<label class="flex items-center justify-between gap-2 pt-1 cursor-pointer">
+							<span class="flex items-center gap-1.5 text-xs opacity-75">
+								<Icon icon="material-symbols:visibility-off-outline-rounded" class="text-sm" />
+								Exclude from Cash Flow
+							</span>
+							<Switch
 								size="sm"
-								class="w-full rounded-xl"
-								name="groupId"
-								value={t.groupId ?? ''}
-							>
-								<NativeSelect.Option value="">None</NativeSelect.Option>
-								{#each data.groups as g}
-									<NativeSelect.Option value={g.id}>{g.name} ({g.kind})</NativeSelect.Option>
-								{/each}
-							</NativeSelect.Root>
+								checked={t.excludeFromCashflow}
+								onCheckedChange={(checked) => {
+									const updateForm = document.getElementById(
+										`txn-update-${panelId}`
+									) as HTMLFormElement | null;
+									const hidden = updateForm?.querySelector<HTMLInputElement>(
+										'input[name="excludeFromCashflow"]'
+									);
+									if (hidden) {
+										hidden.value = checked ? 'on' : '';
+										updateForm?.requestSubmit();
+									}
+								}}
+							/>
+						</label>
+
+						<div class="flex flex-col gap-1 border-t pt-2">
+							<Label for="txn-notes" class="text-xs opacity-70">Notes</Label>
+							<Textarea
+								id="txn-notes"
+								class="rounded-xl w-full min-h-14 text-xs"
+								placeholder="Something about this transaction you would like to recall later?"
+								name="notes"
+								value={t.notes ?? ''}
+								onchange={(e) => e.currentTarget.form?.requestSubmit()}
+							/>
 						</div>
-					{/if}
-
-					<div class="flex flex-col gap-1">
-						<Label for="txn-notes" class="text-xs opacity-75">Notes</Label>
-						<Textarea
-							id="txn-notes"
-							class="rounded-xl w-full min-h-14 text-xs"
-							placeholder="Notes"
-							name="notes"
-							value={t.notes ?? ''}
-						/>
-					</div>
-
-					<label class="flex items-center justify-between gap-2 py-1 cursor-pointer">
-						<span class="text-xs opacity-75"> Exclude from Cash Flow </span>
-						<Switch size="sm" name="excludeFromCashflow" checked={t.excludeFromCashflow} />
-					</label>
-
-					<div class="flex gap-2">
-						<Button size="sm" class="rounded-xl grow" type="submit">Update</Button>
-						<Button
-							variant="destructive"
-							size="icon-sm"
-							class="rounded-xl"
-							type="submit"
-							formaction="?/delete"
-							aria-label="Delete transaction"
-						>
-							<Icon icon="material-symbols:delete-outline-rounded" />
-						</Button>
 					</div>
 				</form>
 
 				<!-- Split / Merge Split -->
-				<div class="border-t pt-3 flex flex-col gap-2">
+				<div class="rounded-xl border bg-background/50 p-3 flex flex-col gap-2">
 					<div class="flex items-center justify-between">
 						<span class="text-xs font-semibold uppercase tracking-wider opacity-60">
 							Split Transaction
@@ -895,6 +1130,19 @@
 						</div>
 					</form>
 				</div>
+
+				<form action="?/delete" method="post" use:enhance>
+					<input type="hidden" name="id" value={t.id} />
+					<Button
+						variant="ghost"
+						size="sm"
+						class="w-full rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
+						type="submit"
+					>
+						<Icon icon="material-symbols:delete-outline-rounded" />
+						Delete transaction
+					</Button>
+				</form>
 			</div>
 		{/snippet}
 
@@ -929,7 +1177,7 @@
 					class="hidden lg:flex bg-card flex-col w-96 p-4 border rounded-2xl shadow-sm sticky top-[76px] max-h-[calc(100vh-92px)] overflow-y-auto shrink-0"
 					in:fly={{ y: 24, duration: 150 }}
 				>
-					{@render detailsPanel(t)}
+					{@render detailsPanel(t, 'desktop')}
 				</div>
 				<div
 					class="lg:hidden fixed inset-0 z-50 bg-black/35 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
@@ -944,7 +1192,7 @@
 						<div
 							class="sm:hidden mx-auto -mt-2 mb-2.5 h-1.5 w-10 rounded-full bg-muted-foreground/25"
 						></div>
-						{@render detailsPanel(t)}
+						{@render detailsPanel(t, 'mobile')}
 					</div>
 				</div>
 			{/each}
