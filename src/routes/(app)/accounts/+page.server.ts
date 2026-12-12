@@ -31,7 +31,7 @@ import {
 } from '#lib/server/statementSync.ts';
 import {
 	accountTable,
-	creditCardCycleTable,
+	accountStatementTable,
 	gmailConnectionTable,
 	transactionTable,
 	userTable
@@ -216,14 +216,14 @@ export const load = async ({ locals }) => {
 	const cardCycles = statementAccountIds.length
 		? await db
 				.select()
-				.from(creditCardCycleTable)
+				.from(accountStatementTable)
 				.where(
 					and(
-						eq(creditCardCycleTable.userId, userId),
-						inArray(creditCardCycleTable.accountId, statementAccountIds)
+						eq(accountStatementTable.userId, userId),
+						inArray(accountStatementTable.accountId, statementAccountIds)
 					)
 				)
-				.orderBy(desc(creditCardCycleTable.statementDate), desc(creditCardCycleTable.createdAt))
+				.orderBy(desc(accountStatementTable.statementDate), desc(accountStatementTable.createdAt))
 		: [];
 
 	return { gmailConnections, accountTransactions, cardCycles };
@@ -241,10 +241,10 @@ export const actions = {
 		try {
 			const storedRows = isR2Configured()
 				? await db
-						.select({ storageKey: creditCardCycleTable.storageKey })
-						.from(creditCardCycleTable)
+						.select({ storageKey: accountStatementTable.storageKey })
+						.from(accountStatementTable)
 						.where(
-							and(eq(creditCardCycleTable.accountId, id), eq(creditCardCycleTable.userId, userId))
+							and(eq(accountStatementTable.accountId, id), eq(accountStatementTable.userId, userId))
 						)
 				: [];
 
@@ -266,22 +266,20 @@ export const actions = {
 		}
 	},
 
-	addWalletOrCash: async ({ request, locals }) => {
+	addCash: async ({ request, locals }) => {
 		const userId = locals.user?.id;
 		if (!userId) return fail(401, { message: 'Unauthorized' });
 
 		const formData = await request.formData();
-		const type = formData.get('type')?.toString() === 'cash' ? 'cash' : 'wallet';
-		const name =
-			formData.get('name')?.toString().trim() || (type === 'cash' ? 'Cash on Hand' : 'Wallet');
+		const name = formData.get('name')?.toString().trim() || 'Cash on Hand';
 		const balance = Number(formData.get('balance') ?? 0) || 0;
 		const accountNo =
 			formData.get('accountNo')?.toString().trim() || name.slice(0, 4).toUpperCase();
 
 		await db.insert(accountTable).values({
 			userId,
-			type,
-			institution: type === 'cash' ? 'CASH' : 'WALLET',
+			type: 'cash',
+			institution: 'CASH',
 			productName: name,
 			accountNo,
 			balance,
@@ -341,17 +339,17 @@ export const actions = {
 
 		const [cycle] = await db
 			.select()
-			.from(creditCardCycleTable)
-			.where(and(eq(creditCardCycleTable.id, cycleId), eq(creditCardCycleTable.userId, userId)));
+			.from(accountStatementTable)
+			.where(and(eq(accountStatementTable.id, cycleId), eq(accountStatementTable.userId, userId)));
 		if (!cycle) return fail(404, { message: 'Cycle not found.' });
 
 		await db
-			.update(creditCardCycleTable)
+			.update(accountStatementTable)
 			.set({
 				paid,
 				amountPaid: paid ? cycle.totalAmountDue : 0
 			})
-			.where(and(eq(creditCardCycleTable.id, cycleId), eq(creditCardCycleTable.userId, userId)));
+			.where(and(eq(accountStatementTable.id, cycleId), eq(accountStatementTable.userId, userId)));
 
 		return { message: paid ? 'Marked cycle as paid.' : 'Marked cycle as unpaid.' };
 	},
@@ -732,12 +730,12 @@ export const actions = {
 				let rawSha256: string | null = null;
 				if (r2Enabled && stmt.gmailMessageId && stmt.gmailConnectionId && !stagedStorageKey) {
 					const [existingRow] = await db
-						.select({ storageKey: creditCardCycleTable.storageKey })
-						.from(creditCardCycleTable)
+						.select({ storageKey: accountStatementTable.storageKey })
+						.from(accountStatementTable)
 						.where(
 							and(
-								eq(creditCardCycleTable.accountId, account.id),
-								eq(creditCardCycleTable.gmailMessageId, stmt.gmailMessageId)
+								eq(accountStatementTable.accountId, account.id),
+								eq(accountStatementTable.gmailMessageId, stmt.gmailMessageId)
 							)
 						);
 					if (!existingRow?.storageKey) {

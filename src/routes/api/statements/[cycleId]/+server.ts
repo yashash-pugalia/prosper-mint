@@ -10,7 +10,7 @@ import {
 	putPdfObject,
 	sha256Hex
 } from '#lib/server/r2.ts';
-import { accountTable, creditCardCycleTable, gmailConnectionTable } from '#lib/server/schema.ts';
+import { accountTable, accountStatementTable, gmailConnectionTable } from '#lib/server/schema.ts';
 import type { RequestHandler } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
 
@@ -25,8 +25,8 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
 
 	const [cycle] = await db
 		.select()
-		.from(creditCardCycleTable)
-		.where(and(eq(creditCardCycleTable.id, cycleId), eq(creditCardCycleTable.userId, userId)));
+		.from(accountStatementTable)
+		.where(and(eq(accountStatementTable.id, cycleId), eq(accountStatementTable.userId, userId)));
 
 	if (!cycle) {
 		return new Response('Statement not found', { status: 404 });
@@ -93,14 +93,14 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
 			});
 			await putPdfObject(storageKey, uploadBytes);
 			await db
-				.update(creditCardCycleTable)
+				.update(accountStatementTable)
 				.set({
 					storageKey,
 					sha256: cycle.sha256 ?? sha256Hex(bytes),
 					sizeBytes: uploadBytes.byteLength,
 					filename: cycle.filename ?? filename
 				})
-				.where(eq(creditCardCycleTable.id, cycle.id));
+				.where(eq(accountStatementTable.id, cycle.id));
 			backfilledKey = storageKey;
 		} catch (err) {
 			console.error('Lazy R2 backfill failed:', err);

@@ -17,7 +17,7 @@ import { decryptPdfBytes } from './pdfDecrypt';
 import { buildStatementStorageKey, isR2Configured, putPdfObject, sha256Hex } from './r2';
 import {
 	accountTable,
-	creditCardCycleTable,
+	accountStatementTable,
 	gmailConnectionTable,
 	transactionTable,
 	userTable
@@ -124,11 +124,11 @@ export async function persistStatementRecordAndPdf(opts: {
 	const [existingByMsg] = opts.gmailMessageId
 		? await db
 				.select()
-				.from(creditCardCycleTable)
+				.from(accountStatementTable)
 				.where(
 					and(
-						eq(creditCardCycleTable.accountId, opts.accountId),
-						eq(creditCardCycleTable.gmailMessageId, opts.gmailMessageId)
+						eq(accountStatementTable.accountId, opts.accountId),
+						eq(accountStatementTable.gmailMessageId, opts.gmailMessageId)
 					)
 				)
 		: [];
@@ -137,11 +137,11 @@ export async function persistStatementRecordAndPdf(opts: {
 		!existingByMsg && sha256
 			? await db
 					.select()
-					.from(creditCardCycleTable)
+					.from(accountStatementTable)
 					.where(
 						and(
-							eq(creditCardCycleTable.accountId, opts.accountId),
-							eq(creditCardCycleTable.sha256, sha256)
+							eq(accountStatementTable.accountId, opts.accountId),
+							eq(accountStatementTable.sha256, sha256)
 						)
 					)
 			: [];
@@ -168,17 +168,17 @@ export async function persistStatementRecordAndPdf(opts: {
 	if (existing) {
 		if ((storageKey && !existing.storageKey) || (sha256 && !existing.sha256)) {
 			await db
-				.update(creditCardCycleTable)
+				.update(accountStatementTable)
 				.set({
 					storageKey: existing.storageKey ?? storageKey,
 					sha256: existing.sha256 ?? (existingBySha ? existing.sha256 : sha256),
 					sizeBytes: existing.sizeBytes ?? sizeBytes,
 					filename: existing.filename ?? opts.filename ?? null
 				})
-				.where(eq(creditCardCycleTable.id, existing.id));
+				.where(eq(accountStatementTable.id, existing.id));
 		}
 	} else {
-		await db.insert(creditCardCycleTable).values({
+		await db.insert(accountStatementTable).values({
 			userId: opts.userId,
 			accountId: opts.accountId,
 			statementDate: opts.parsed.statementDate ?? null,
@@ -249,15 +249,15 @@ export async function syncStatementsForConnection(opts: {
 
 	const existingCycles = await db
 		.select({
-			gmailMessageId: creditCardCycleTable.gmailMessageId,
-			storageKey: creditCardCycleTable.storageKey
+			gmailMessageId: accountStatementTable.gmailMessageId,
+			storageKey: accountStatementTable.storageKey
 		})
-		.from(creditCardCycleTable)
+		.from(accountStatementTable)
 		.where(
 			and(
-				eq(creditCardCycleTable.userId, opts.user.id),
+				eq(accountStatementTable.userId, opts.user.id),
 				inArray(
-					creditCardCycleTable.gmailMessageId,
+					accountStatementTable.gmailMessageId,
 					emails.map((e) => e.id)
 				)
 			)

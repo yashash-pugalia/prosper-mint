@@ -3,10 +3,6 @@
 		{
 			"path": "/api/cron/sync-statements",
 			"schedule": "0 6 * * *"
-		},
-		{
-			"path": "/api/cron/net-worth",
-			"schedule": "0 18 * * *"
 		}
 	]
 }

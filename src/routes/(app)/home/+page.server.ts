@@ -1,7 +1,7 @@
 import { db } from '#lib/server/db.ts';
 import { getNetWorth } from '#lib/server/netWorth.ts';
-import { creditCardCycleTable, transactionTable } from '#lib/server/schema.ts';
-import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { accountStatementTable, accountTable, transactionTable } from '#lib/server/schema.ts';
+import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 
 export const load = async ({ locals }) => {
 	const userId = locals.user?.id;
@@ -10,19 +10,16 @@ export const load = async ({ locals }) => {
 			allTransactions: [],
 			netWorth: {
 				liquid: 0,
-				investments: 0,
-				customAssets: 0,
 				debt: 0,
 				totalAssets: 0,
-				netWorth: 0,
-				snapshots: []
+				netWorth: 0
 			},
 			unpaidCycles: [],
-			statementCycles: []
+			accountStatements: []
 		};
 	}
 
-	const [allTransactions, netWorth, unpaidCycles, statementCycles] = await Promise.all([
+	const [allTransactions, netWorth, unpaidCycles, accountStatements] = await Promise.all([
 		db
 			.select()
 			.from(transactionTable)
@@ -31,30 +28,42 @@ export const load = async ({ locals }) => {
 		getNetWorth(userId),
 		db
 			.select()
-			.from(creditCardCycleTable)
-			.where(and(eq(creditCardCycleTable.userId, userId), eq(creditCardCycleTable.paid, false)))
-			.orderBy(desc(creditCardCycleTable.dueDate)),
-		db
-			.select({
-				accountId: creditCardCycleTable.accountId,
-				statementDate: sql<string>`to_char(${creditCardCycleTable.statementDate}, 'YYYY-MM-DD')`,
-				closingBalance: creditCardCycleTable.closingBalance
-			})
-			.from(creditCardCycleTable)
+			.from(accountStatementTable)
 			.where(
 				and(
-					eq(creditCardCycleTable.userId, userId),
-					isNotNull(creditCardCycleTable.statementDate),
-					isNotNull(creditCardCycleTable.closingBalance)
+					eq(accountStatementTable.userId, userId),
+					eq(accountStatementTable.paid, false),
+					inArray(
+						accountStatementTable.accountId,
+						db
+							.select({ id: accountTable.id })
+							.from(accountTable)
+							.where(and(eq(accountTable.userId, userId), eq(accountTable.type, 'credit')))
+					)
 				)
 			)
-			.orderBy(asc(creditCardCycleTable.statementDate), asc(creditCardCycleTable.createdAt))
+			.orderBy(desc(accountStatementTable.dueDate)),
+		db
+			.select({
+				accountId: accountStatementTable.accountId,
+				statementDate: sql<string>`to_char(${accountStatementTable.statementDate}, 'YYYY-MM-DD')`,
+				closingBalance: accountStatementTable.closingBalance,
+				totalAmountDue: accountStatementTable.totalAmountDue
+			})
+			.from(accountStatementTable)
+			.where(
+				and(
+					eq(accountStatementTable.userId, userId),
+					isNotNull(accountStatementTable.statementDate)
+				)
+			)
+			.orderBy(asc(accountStatementTable.statementDate), asc(accountStatementTable.createdAt))
 	]);
 
 	return {
 		allTransactions,
 		netWorth,
 		unpaidCycles,
-		statementCycles
+		accountStatements
 	};
 };

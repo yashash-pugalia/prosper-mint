@@ -1,7 +1,6 @@
 import {
 	boolean,
 	date,
-	doublePrecision,
 	integer,
 	pgTable,
 	primaryKey,
@@ -41,7 +40,7 @@ export const oauthAccountTable = pgTable(
 
 export const accountTable = pgTable('accountTable', {
 	id: serial('id').primaryKey(),
-	type: text('type').$type<'savings' | 'credit' | 'wallet' | 'cash'>().default('savings').notNull(),
+	type: text('type').$type<'savings' | 'credit' | 'cash'>().default('savings').notNull(),
 	accountNo: text('accountNo').notNull(),
 	balance: real('balance').default(0).notNull(),
 	// TODO: feat? balance history an array storing balance and timestamp?
@@ -87,8 +86,8 @@ export const transactionTable = pgTable('transactionTable', {
 	})
 });
 
-export const creditCardCycleTable = pgTable(
-	'creditCardCycleTable',
+export const accountStatementTable = pgTable(
+	'accountStatementTable',
 	{
 		id: serial('id').primaryKey(),
 		userId: integer('userId')
@@ -125,21 +124,6 @@ export const creditCardCycleTable = pgTable(
 	})
 );
 
-export const investmentTable = pgTable('investmentTable', {
-	id: serial('id').primaryKey(),
-	createdAt: timestamp('createdAt').defaultNow().notNull(),
-	userId: integer('userId')
-		.notNull()
-		.references(() => userTable.id, { onDelete: 'cascade' }),
-	amount: real('amount').notNull(),
-	name: text('name').notNull(),
-	type: text('type').$type<'stocks' | 'mf' | 'fd'>().notNull(),
-	quantity: doublePrecision('quantity').notNull(),
-	institution: text('institution'),
-	interestRate: real('interestRate'),
-	maturityDate: date('maturityDate', { mode: 'string' })
-});
-
 export const gmailConnectionTable = pgTable(
 	'gmailConnectionTable',
 	{
@@ -168,37 +152,3 @@ export const emailOtpTable = pgTable('emailOtpTable', {
 	expiresAt: timestamp('expiresAt', { withTimezone: true, mode: 'date' }).notNull(),
 	attempts: integer('attempts').default(0).notNull()
 });
-
-export const customEntryTable = pgTable('customEntryTable', {
-	id: serial('id').primaryKey(),
-	userId: integer('userId')
-		.notNull()
-		.references(() => userTable.id, { onDelete: 'cascade' }),
-	kind: text('kind').$type<'asset' | 'liability'>().default('asset').notNull(),
-	category: text('category').notNull(), // EPF, PPF, NPS, Property, Gold, Insurance, Loan, Money Lent, Money Borrowed, Other
-	name: text('name').notNull(),
-	amount: real('amount').notNull(),
-	institution: text('institution'),
-	renewalDate: date('renewalDate', { mode: 'string' }),
-	notes: text('notes'),
-	createdAt: timestamp('createdAt').defaultNow().notNull()
-});
-
-export const netWorthSnapshotTable = pgTable(
-	'netWorthSnapshotTable',
-	{
-		id: serial('id').primaryKey(),
-		userId: integer('userId')
-			.notNull()
-			.references(() => userTable.id, { onDelete: 'cascade' }),
-		date: date('date', { mode: 'string' }).notNull(),
-		liquid: real('liquid').default(0).notNull(),
-		investments: real('investments').default(0).notNull(),
-		debt: real('debt').default(0).notNull(),
-		netWorth: real('netWorth').default(0).notNull(),
-		createdAt: timestamp('createdAt').defaultNow().notNull()
-	},
-	(table) => ({
-		userDateIdx: uniqueIndex('net_worth_user_date_idx').on(table.userId, table.date)
-	})
-);
