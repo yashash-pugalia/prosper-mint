@@ -1,7 +1,6 @@
 import { inferTransactionMeta } from '#lib/categories.ts';
 import { db } from '#lib/server/db.ts';
-import { listSavedRecurring, recurringActions } from '#lib/server/recurring.ts';
-import { accountTable, transactionGroupTable, transactionTable } from '#lib/server/schema.ts';
+import { accountTable, transactionTable } from '#lib/server/schema.ts';
 import { fail } from '@sveltejs/kit';
 import { and, asc, desc, eq, gte, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 
@@ -12,7 +11,6 @@ export const load = async ({ locals, url }) => {
 	const accountId = Number(url.searchParams.get('accountId')) || 0;
 	const timeRange = url.searchParams.get('timeRange') || 'all'; // all | this_month | last_month | last_30
 	const tag = url.searchParams.get('tag') || '';
-	const groupId = Number(url.searchParams.get('groupId')) || 0;
 	const untagged = url.searchParams.get('untagged') === '1';
 	const noMerchant = url.searchParams.get('noMerchant') === '1';
 
@@ -43,77 +41,52 @@ export const load = async ({ locals, url }) => {
 					? asc(sql`ABS(${transactionTable.amount})`)
 					: desc(transactionTable.createdAt);
 
-	const [transactions, groups, allUserTxns, allCounts, creditAccounts, recurring] =
-		await Promise.all([
-			db.query.transactionTable.findMany({
-				where: and(
-					eq(transactionTable.userId, userId),
-					filterTransactionType === 'income'
-						? gt(transactionTable.amount, 0)
-						: filterTransactionType === 'expense'
-							? lt(transactionTable.amount, 0)
-							: undefined,
-					accountId ? eq(transactionTable.accountId, accountId) : undefined,
-					tag ? eq(transactionTable.tag, tag) : undefined,
-					groupId ? eq(transactionTable.groupId, groupId) : undefined,
-					untagged ? or(isNull(transactionTable.tag), eq(transactionTable.tag, '')) : undefined,
-					noMerchant
-						? or(isNull(transactionTable.merchant), eq(transactionTable.merchant, ''))
+	const [transactions, allCounts, creditAccounts] = await Promise.all([
+		db.query.transactionTable.findMany({
+			where: and(
+				eq(transactionTable.userId, userId),
+				filterTransactionType === 'income'
+					? gt(transactionTable.amount, 0)
+					: filterTransactionType === 'expense'
+						? lt(transactionTable.amount, 0)
 						: undefined,
-					...dateConditions
-				),
-				orderBy: orderByClause
-			}),
-			db
-				.select()
-				.from(transactionGroupTable)
-				.where(eq(transactionGroupTable.userId, userId))
-				.orderBy(desc(transactionGroupTable.createdAt)),
-			db
-				.select({
-					amount: transactionTable.amount,
-					groupId: transactionTable.groupId
-				})
-				.from(transactionTable)
-				.where(eq(transactionTable.userId, userId)),
-			db
-				.select({
-					untaggedCount: sql<number>`count(*) filter (where ${transactionTable.tag} is null or ${transactionTable.tag} = '')::int`,
-					noMerchantCount: sql<number>`count(*) filter (where ${transactionTable.merchant} is null or ${transactionTable.merchant} = '')::int`
-				})
-				.from(transactionTable)
-				.where(eq(transactionTable.userId, userId)),
-			db
-				.select({
-					id: accountTable.id,
-					institution: accountTable.institution,
-					accountNo: accountTable.accountNo,
-					cardName: accountTable.cardName
-				})
-				.from(accountTable)
-				.where(and(eq(accountTable.userId, userId), eq(accountTable.type, 'credit'))),
-			listSavedRecurring(userId)
-		]);
-
-	const groupSummaries = groups.map((g) => {
-		const txns = allUserTxns.filter((t) => t.groupId === g.id);
-		const inflow = txns.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
-		const outflow = txns.filter((t) => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0);
-		return { ...g, count: txns.length, inflow, outflow, netSpend: outflow - inflow };
-	});
+				accountId ? eq(transactionTable.accountId, accountId) : undefined,
+				tag ? eq(transactionTable.tag, tag) : undefined,
+				untagged ? or(isNull(transactionTable.tag), eq(transactionTable.tag, '')) : undefined,
+				noMerchant
+					? or(isNull(transactionTable.merchant), eq(transactionTable.merchant, ''))
+					: undefined,
+				...dateConditions
+			),
+			orderBy: orderByClause
+		}),
+		db
+			.select({
+				untaggedCount: sql<number>`count(*) filter (where ${transactionTable.tag} is null or ${transactionTable.tag} = '')::int`,
+				noMerchantCount: sql<number>`count(*) filter (where ${transactionTable.merchant} is null or ${transactionTable.merchant} = '')::int`
+			})
+			.from(transactionTable)
+			.where(eq(transactionTable.userId, userId)),
+		db
+			.select({
+				id: accountTable.id,
+				institution: accountTable.institution,
+				accountNo: accountTable.accountNo,
+				cardName: accountTable.cardName
+			})
+			.from(accountTable)
+			.where(and(eq(accountTable.userId, userId), eq(accountTable.type, 'credit')))
+	]);
 
 	return {
 		transactions,
 		creditAccounts,
-		groups: groupSummaries,
-		recurring,
 		untaggedCount: allCounts[0]?.untaggedCount ?? 0,
 		noMerchantCount: allCounts[0]?.noMerchantCount ?? 0
 	};
 };
 
 export const actions = {
-	...recurringActions,
 	add: async ({ request, locals }) => {
 		const formData = await request.formData();
 
@@ -171,8 +144,6 @@ export const actions = {
 		const merchant = formData.get('merchant')?.toString();
 		const notes = formData.get('notes')?.toString();
 		const tag = formData.get('tag')?.toString() || null;
-		const groupRaw = Number(formData.get('groupId'));
-		const groupId = Number.isInteger(groupRaw) && groupRaw > 0 ? groupRaw : null;
 		const linkedRaw = formData.get('linkedAccountId')?.toString() || '';
 		const linkedAccountId = linkedRaw ? Number(linkedRaw) : null;
 		const excludeFromCashflow =
@@ -205,20 +176,10 @@ export const actions = {
 			if (!linkedAccount) return fail(400, { message: 'Linked credit card not found.' });
 		}
 
-		if (groupId !== null) {
-			const [ownedGroup] = await db
-				.select({ id: transactionGroupTable.id })
-				.from(transactionGroupTable)
-				.where(
-					and(eq(transactionGroupTable.id, groupId), eq(transactionGroupTable.userId, userId))
-				);
-			if (!ownedGroup) return fail(400, { message: 'Group not found.' });
-		}
-
 		try {
 			await db
 				.update(transactionTable)
-				.set({ accountId, merchant, notes, tag, groupId, linkedAccountId, excludeFromCashflow })
+				.set({ accountId, merchant, notes, tag, linkedAccountId, excludeFromCashflow })
 				.where(and(eq(transactionTable.id, id), eq(transactionTable.userId, userId)));
 			return { message: 'Transaction details updated successfully' };
 		} catch (e) {
@@ -263,19 +224,6 @@ export const actions = {
 		else if (actionType === 'removeTag') patch.tag = null;
 		else if (actionType === 'merchant') patch.merchant = value || null;
 		else if (actionType === 'removeMerchant') patch.merchant = null;
-		else if (actionType === 'group') {
-			const gid = Number(value);
-			if (Number.isInteger(gid) && gid > 0) {
-				const [ownedGroup] = await db
-					.select({ id: transactionGroupTable.id })
-					.from(transactionGroupTable)
-					.where(and(eq(transactionGroupTable.id, gid), eq(transactionGroupTable.userId, userId)));
-				if (!ownedGroup) return fail(400, { message: 'Group not found.' });
-				patch.groupId = gid;
-			} else {
-				patch.groupId = null;
-			}
-		} else if (actionType === 'removeGroup') patch.groupId = null;
 		else if (actionType === 'exclude') patch.excludeFromCashflow = true;
 		else if (actionType === 'include') patch.excludeFromCashflow = false;
 		else return fail(400, { message: 'Unknown bulk action.' });
@@ -347,7 +295,6 @@ export const actions = {
 				merchant: txn.merchant,
 				notes: splitNotes || `${txn.notes ?? txn.merchant ?? 'Transaction'} (Split)`,
 				tag: splitTag ?? txn.tag,
-				groupId: txn.groupId,
 				excludeFromCashflow: txn.excludeFromCashflow,
 				source: txn.source,
 				parentTransactionId: txn.parentTransactionId ?? txn.id
@@ -396,28 +343,5 @@ export const actions = {
 		});
 
 		return { message: `Merged ${family.length} split parts back together.` };
-	},
-
-	createGroup: async ({ request, locals }) => {
-		const userId = locals.user?.id!;
-		const formData = await request.formData();
-		const name = formData.get('name')?.toString().trim();
-		const kind = formData.get('kind')?.toString() === 'refund' ? 'refund' : 'group';
-		if (!name) return fail(400, { message: 'Group name is required.' });
-
-		await db.insert(transactionGroupTable).values({ userId, name, kind });
-		return { message: `Created ${kind === 'refund' ? 'refund group' : 'group'} "${name}".` };
-	},
-
-	deleteGroup: async ({ request, locals }) => {
-		const userId = locals.user?.id!;
-		const formData = await request.formData();
-		const id = Number(formData.get('id'));
-		if (!id) return fail(400, { message: 'Group id is required.' });
-
-		await db
-			.delete(transactionGroupTable)
-			.where(and(eq(transactionGroupTable.id, id), eq(transactionGroupTable.userId, userId)));
-		return { message: 'Group deleted.' };
 	}
 };

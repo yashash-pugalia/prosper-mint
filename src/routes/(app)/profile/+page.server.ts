@@ -2,7 +2,6 @@ import { db } from '#lib/server/db.ts';
 import {
 	gmailConnectionTable,
 	investmentTable,
-	transactionGroupTable,
 	transactionTable,
 	userTable
 } from '#lib/server/schema.ts';
@@ -14,18 +13,13 @@ export const load = async ({ locals }) => {
 	if (!userId) {
 		return {
 			investmentCount: 0,
-			groupCount: 0,
 			gmailConnections: [],
 			txnStats: { total: 0, tagged: 0, withMerchant: 0 }
 		};
 	}
 
-	const [[inv], [grp], gmailConnections, [txnStats]] = await Promise.all([
+	const [[inv], gmailConnections, [txnStats]] = await Promise.all([
 		db.select({ count: count() }).from(investmentTable).where(eq(investmentTable.userId, userId)),
-		db
-			.select({ count: count() })
-			.from(transactionGroupTable)
-			.where(eq(transactionGroupTable.userId, userId)),
 		db
 			.select({
 				id: gmailConnectionTable.id,
@@ -46,7 +40,6 @@ export const load = async ({ locals }) => {
 
 	return {
 		investmentCount: inv?.count ?? 0,
-		groupCount: grp?.count ?? 0,
 		gmailConnections,
 		txnStats: txnStats ?? { total: 0, tagged: 0, withMerchant: 0 }
 	};

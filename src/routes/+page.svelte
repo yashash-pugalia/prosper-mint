@@ -48,7 +48,7 @@
 				<div>
 					<div class="font-semibold text-sm">Smart Cash Flow</div>
 					<p class="text-xs text-muted-foreground mt-0.5">
-						Auto-tag merchants, split bills, track recurring expenses, and group refunds.
+						Auto-tag merchants, split bills, and exclude internal transfers.
 					</p>
 				</div>
 			</div>

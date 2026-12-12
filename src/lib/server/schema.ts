@@ -62,29 +62,6 @@ export const accountTable = pgTable('accountTable', {
 	lastSyncedAt: timestamp('lastSyncedAt', { withTimezone: true, mode: 'date' })
 });
 
-export const transactionGroupTable = pgTable('transactionGroupTable', {
-	id: serial('id').primaryKey(),
-	userId: integer('userId')
-		.notNull()
-		.references(() => userTable.id, { onDelete: 'cascade' }),
-	name: text('name').notNull(),
-	kind: text('kind').$type<'group' | 'refund'>().default('group').notNull(),
-	createdAt: timestamp('createdAt').defaultNow().notNull()
-});
-
-export const recurringExpenseTable = pgTable('recurringExpenseTable', {
-	id: serial('id').primaryKey(),
-	userId: integer('userId')
-		.notNull()
-		.references(() => userTable.id, { onDelete: 'cascade' }),
-	merchant: text('merchant').notNull(),
-	amount: real('amount').notNull(),
-	cadence: text('cadence').$type<'Monthly' | 'Periodic'>().default('Monthly').notNull(),
-	nextDueDate: date('nextDueDate', { mode: 'string' }).notNull(),
-	tag: text('tag'),
-	createdAt: timestamp('createdAt').defaultNow().notNull()
-});
-
 export const transactionTable = pgTable('transactionTable', {
 	id: serial('id').primaryKey(),
 	amount: real('amount').notNull(),
@@ -104,7 +81,6 @@ export const transactionTable = pgTable('transactionTable', {
 		onDelete: 'set null'
 	}),
 	parentTransactionId: integer('parentTransactionId'),
-	groupId: integer('groupId').references(() => transactionGroupTable.id, { onDelete: 'set null' }),
 	excludeFromCashflow: boolean('excludeFromCashflow').default(false).notNull(),
 	linkedAccountId: integer('linkedAccountId').references(() => accountTable.id, {
 		onDelete: 'set null'

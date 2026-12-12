@@ -3,7 +3,6 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import BankLogo from '#lib/components/BankLogo.svelte';
-	import RecurringDialog from '#lib/components/RecurringDialog.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
@@ -27,15 +26,13 @@
 	let showDetailsId = $state(0);
 	let search = $state('');
 	let excludedOnly = $state(false);
-	let recurringModalOpen = $state(false);
 	let splitAmount = $state('');
 	let splitTag = $state('');
 	let splitNotes = $state('');
 
 	let addModalOpen = $state(false);
-	let groupsModalOpen = $state(false);
 	let filtersOpen = $state(false);
-	let bulkView = $state<'menu' | 'tag' | 'merchant' | 'group'>('menu');
+	let bulkView = $state<'menu' | 'tag' | 'merchant'>('menu');
 	let bulkTagQuery = $state('');
 	let bulkMerchantInput = $state('');
 	let bulkBusy = $state(false);
@@ -46,7 +43,6 @@
 		timeRange: ssp.string('all'),
 		accountId: ssp.string(''),
 		tag: ssp.string(''),
-		groupId: ssp.string(''),
 		untagged: ssp.string(''),
 		noMerchant: ssp.string('')
 	});
@@ -106,7 +102,6 @@
 			params.timeRange !== 'all',
 			Boolean(params.accountId),
 			Boolean(params.tag),
-			Boolean(params.groupId),
 			params.untagged === '1',
 			params.noMerchant === '1'
 		].filter(Boolean).length
@@ -122,7 +117,6 @@
 		params.timeRange = 'all';
 		params.accountId = '';
 		params.tag = '';
-		params.groupId = '';
 		params.untagged = '';
 		params.noMerchant = '';
 	}
@@ -217,24 +211,6 @@
 		<Button
 			variant="outline"
 			size="sm"
-			class="bg-card rounded-xl shrink-0"
-			onclick={() => (groupsModalOpen = true)}
-		>
-			<Icon icon="material-symbols:workspaces-outline" class="text-base" />
-			Groups ({data.groups.length})
-		</Button>
-		<Button
-			variant="outline"
-			size="sm"
-			class="bg-card rounded-xl shrink-0"
-			onclick={() => (recurringModalOpen = true)}
-		>
-			<Icon icon="material-symbols:event-repeat-outline-rounded" class="text-base" />
-			Recurring ({data.recurring.length})
-		</Button>
-		<Button
-			variant="outline"
-			size="sm"
 			class="bg-card rounded-xl shrink-0 ml-auto"
 			aria-label="Export CSV"
 			onclick={exportCsv}
@@ -243,26 +219,6 @@
 			<span class="hidden sm:inline">Export</span>
 		</Button>
 	</div>
-
-	<!-- Refund & Transaction Groups Summary -->
-	{#if data.groups.length > 0}
-		<div class="flex flex-wrap gap-2 items-center">
-			{#each data.groups as g}
-				{@const activeGroup = params.groupId === String(g.id)}
-				<Button
-					variant={activeGroup ? 'default' : 'outline'}
-					size="sm"
-					onclick={() => (params.groupId = activeGroup ? '' : String(g.id))}
-					class="rounded-xl {activeGroup ? '' : 'bg-card'}"
-				>
-					<span>{g.kind === 'refund' ? '↩' : '◈'} {g.name}</span>
-					<span class="opacity-70 tabular-nums">
-						Net ₹{g.netSpend.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-					</span>
-				</Button>
-			{/each}
-		</div>
-	{/if}
 
 	<div class="flex flex-col lg:flex-row gap-4 w-full items-start">
 		<div class="bg-card flex flex-col w-full min-w-0 p-3 sm:p-4 gap-3 border rounded-2xl shadow-sm">
@@ -344,7 +300,6 @@
 						<div class="sm:hidden flex flex-col gap-2">
 							{#each group.items as t (t.id)}
 								{@const acc = data.accounts.find((a) => a.id === t.accountId)}
-								{@const grp = t.groupId ? data.groups.find((g) => g.id === t.groupId) : null}
 								<div
 									role="button"
 									tabindex="0"
@@ -407,11 +362,6 @@
 													{t.tag}
 												</Badge>
 											{/if}
-											{#if grp}
-												<Badge variant="outline" class="text-[10px] truncate max-w-20">
-													{grp.name}
-												</Badge>
-											{/if}
 											{#if t.parentTransactionId || parentIds.has(t.id)}
 												<Badge
 													variant="outline"
@@ -452,7 +402,6 @@
 								<Table.Body>
 									{#each group.items as t (t.id)}
 										{@const acc = data.accounts.find((a) => a.id === t.accountId)}
-										{@const grp = t.groupId ? data.groups.find((g) => g.id === t.groupId) : null}
 										<Table.Row
 											class="cursor-pointer {t.excludeFromCashflow
 												? 'opacity-65'
@@ -505,9 +454,6 @@
 														<Badge variant="secondary" class="uppercase text-[10px] tracking-wider">
 															{t.tag}
 														</Badge>
-													{/if}
-													{#if grp}
-														<Badge variant="outline" class="text-[10px]">{grp.name}</Badge>
 													{/if}
 													{#if t.parentTransactionId || parentIds.has(t.id)}
 														<Badge
@@ -636,30 +582,6 @@
 							<span>Remove merchant</span>
 						</button>
 					</div>
-
-					{#if data.groups.length > 0}
-						<div class="rounded-xl border bg-background/50 divide-y overflow-hidden">
-							<button
-								type="button"
-								disabled={bulkBusy}
-								onclick={() => (bulkView = 'group')}
-								class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
-							>
-								<Icon icon="material-symbols:workspaces-outline" class="text-base opacity-70" />
-								<span class="grow">Assign group</span>
-								<Icon icon="material-symbols:chevron-right-rounded" class="text-base opacity-40" />
-							</button>
-							<button
-								type="button"
-								disabled={bulkBusy}
-								onclick={() => runBulkAction('removeGroup')}
-								class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
-							>
-								<Icon icon="material-symbols:link-off-rounded" class="text-base opacity-70" />
-								<span>Remove from group</span>
-							</button>
-						</div>
-					{/if}
 
 					<div class="rounded-xl border bg-background/50 divide-y overflow-hidden">
 						<button
@@ -815,34 +737,6 @@
 							</button>
 						{/each}
 					</div>
-				{:else if bulkView === 'group'}
-					<div class="flex items-center justify-between gap-2">
-						<Button
-							variant="outline"
-							size="sm"
-							class="rounded-full gap-1"
-							onclick={() => (bulkView = 'menu')}
-						>
-							<Icon icon="material-symbols:arrow-back-rounded" class="text-base" />
-							Back
-						</Button>
-						<span class="text-xs font-semibold uppercase tracking-wider opacity-60">
-							Assign group
-						</span>
-					</div>
-					<div class="rounded-xl border bg-background/50 divide-y max-h-72 overflow-y-auto">
-						{#each data.groups as g}
-							<button
-								type="button"
-								disabled={bulkBusy}
-								onclick={() => runBulkAction('group', String(g.id))}
-								class="w-full px-3.5 py-2.5 text-left text-xs font-semibold hover:bg-muted/60 transition-colors flex items-center justify-between"
-							>
-								<span>{g.name}</span>
-								<span class="opacity-50 uppercase text-[10px]">{g.kind}</span>
-							</button>
-						{/each}
-					</div>
 				{/if}
 			</div>
 		{/snippet}
@@ -986,25 +880,6 @@
 										<NativeSelect.Option value={card.id}>
 											{card.cardName || card.institution} **{card.accountNo.slice(-4)}
 										</NativeSelect.Option>
-									{/each}
-								</NativeSelect.Root>
-							</div>
-						{/if}
-
-						{#if data.groups.length > 0}
-							<div class="flex flex-col gap-1">
-								<Label for="txn-group" class="text-xs opacity-70">Group / Refund Group</Label>
-								<NativeSelect.Root
-									id="txn-group"
-									size="sm"
-									class="w-full rounded-xl"
-									name="groupId"
-									value={t.groupId ?? ''}
-									onchange={(e) => e.currentTarget.form?.requestSubmit()}
-								>
-									<NativeSelect.Option value="">None</NativeSelect.Option>
-									{#each data.groups as g}
-										<NativeSelect.Option value={g.id}>{g.name} ({g.kind})</NativeSelect.Option>
 									{/each}
 								</NativeSelect.Root>
 							</div>
@@ -1304,63 +1179,6 @@
 	</Dialog.Content>
 </Dialog.Root>
 
-<!-- Groups & Refund Groups Modal -->
-<Dialog.Root bind:open={groupsModalOpen}>
-	<Dialog.Content class="sm:max-w-md">
-		<Dialog.Header>
-			<Dialog.Title>Transaction & Refund Groups</Dialog.Title>
-			<Dialog.Description class="text-xs">
-				Group trip expenses or track purchases alongside their refunds to see net spend.
-			</Dialog.Description>
-		</Dialog.Header>
-
-		<form action="?/createGroup" method="post" use:enhance class="flex flex-col sm:flex-row gap-2">
-			<Input
-				type="text"
-				name="name"
-				placeholder="e.g. Goa Trip or Amazon Return"
-				class="h-9 rounded-xl grow"
-				required
-			/>
-			<div class="flex gap-2">
-				<NativeSelect.Root name="kind" class="rounded-xl grow sm:grow-0">
-					<NativeSelect.Option value="group">Group</NativeSelect.Option>
-					<NativeSelect.Option value="refund">Refund</NativeSelect.Option>
-				</NativeSelect.Root>
-				<Button size="default" class="rounded-xl" type="submit">Create</Button>
-			</div>
-		</form>
-
-		{#if data.groups.length === 0}
-			<p class="text-sm opacity-60">No groups created yet.</p>
-		{:else}
-			<div class="divide-y border rounded-xl">
-				{#each data.groups as g}
-					<div class="p-3 flex items-center justify-between gap-2 text-sm">
-						<div>
-							<div class="font-medium">{g.name}</div>
-							<div class="text-xs opacity-60">
-								{g.kind === 'refund' ? 'Refund Group' : 'Group'} · {g.count} txn(s) · Net ₹{g.netSpend.toLocaleString(
-									'en-IN'
-								)}
-							</div>
-						</div>
-						<form action="?/deleteGroup" method="post" use:enhance>
-							<input type="hidden" name="id" value={g.id} />
-							<Button variant="ghost" size="xs" class="text-destructive" type="submit">
-								Delete
-							</Button>
-						</form>
-					</div>
-				{/each}
-			</div>
-		{/if}
-	</Dialog.Content>
-</Dialog.Root>
-
-<!-- Recurring Expenses Modal -->
-<RecurringDialog bind:open={recurringModalOpen} recurring={data.recurring} />
-
 <!-- Filter Modal -->
 <Dialog.Root bind:open={filtersOpen}>
 	<Dialog.Content class="sm:max-w-md">
@@ -1456,38 +1274,20 @@
 				</div>
 			</div>
 
-			<!-- Tag & Group -->
-			<div class="grid {data.groups.length > 0 ? 'grid-cols-2' : 'grid-cols-1'} gap-2.5">
-				<div class="flex flex-col gap-1">
-					<Label for="m-filter-tag" class="text-xs opacity-70">Tag</Label>
-					<NativeSelect.Root
-						id="m-filter-tag"
-						size="sm"
-						class="w-full rounded-xl"
-						bind:value={params.tag}
-					>
-						<NativeSelect.Option value="">All tags</NativeSelect.Option>
-						{#each tags as tag}
-							<NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
-						{/each}
-					</NativeSelect.Root>
-				</div>
-				{#if data.groups.length > 0}
-					<div class="flex flex-col gap-1">
-						<Label for="m-filter-group" class="text-xs opacity-70">Group</Label>
-						<NativeSelect.Root
-							id="m-filter-group"
-							size="sm"
-							class="w-full rounded-xl"
-							bind:value={params.groupId}
-						>
-							<NativeSelect.Option value="">All groups</NativeSelect.Option>
-							{#each data.groups as g}
-								<NativeSelect.Option value={String(g.id)}>{g.name}</NativeSelect.Option>
-							{/each}
-						</NativeSelect.Root>
-					</div>
-				{/if}
+			<!-- Tag -->
+			<div class="flex flex-col gap-1">
+				<Label for="m-filter-tag" class="text-xs opacity-70">Tag</Label>
+				<NativeSelect.Root
+					id="m-filter-tag"
+					size="sm"
+					class="w-full rounded-xl"
+					bind:value={params.tag}
+				>
+					<NativeSelect.Option value="">All tags</NativeSelect.Option>
+					{#each tags as tag}
+						<NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
+					{/each}
+				</NativeSelect.Root>
 			</div>
 
 			<!-- Quick toggles -->

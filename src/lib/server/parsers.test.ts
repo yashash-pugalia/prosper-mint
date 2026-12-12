@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { inferTransactionMeta } from '../categories';
 import { buildMonthlyCashSeries } from '../monthlyCash';
-import { detectRecurringTransactions, filterNewRecurringCandidates } from '../recurring';
 import { verifyCronRequest } from './cronAuth';
 import { decryptSecret, encryptSecret } from './crypto';
 import { parseBankAlertEmail } from './emailAlertParser';
@@ -335,7 +334,7 @@ test('parses SBI YONO savings account statement and generates SBI mobile+DOB pas
 	assert.equal(parsed.transactions[1].merchant, 'YASHASH');
 });
 
-test('generates candidate PDF passwords and detects monthly recurring expenses', () => {
+test('generates candidate PDF passwords and infers credit card meta', () => {
 	const pwds = getCandidatePdfPasswords({
 		name: 'Yashash Pugalia',
 		dob: '1998-05-14',
@@ -399,29 +398,6 @@ test('generates candidate PDF passwords and detects monthly recurring expenses',
 	const meta = inferTransactionMeta('CRED CLUB PAYMENT', 15000);
 	assert.equal(meta.tag, 'Credit Bill');
 	assert.equal(meta.excludeFromCashflow, true);
-
-	const rec = detectRecurringTransactions([
-		{
-			amount: -649,
-			merchant: 'Netflix',
-			createdAt: new Date('2026-10-05T10:00:00Z'),
-			tag: 'Subscription'
-		},
-		{
-			amount: -649,
-			merchant: 'Netflix',
-			createdAt: new Date('2026-11-05T10:00:00Z'),
-			tag: 'Subscription'
-		}
-	]);
-	assert.equal(rec.length, 1);
-	assert.equal(rec[0].cadence, 'Monthly');
-	assert.equal(rec[0].amount, 649);
-
-	const filtered = filterNewRecurringCandidates(rec, ['  netflix  ']);
-	assert.equal(filtered.length, 0);
-	const unfiltered = filterNewRecurringCandidates(rec, ['Spotify']);
-	assert.equal(unfiltered.length, 1);
 });
 
 test('parses bank savings account statement PDF with period, closing balance, and transactions', () => {

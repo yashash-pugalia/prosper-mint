@@ -63,12 +63,6 @@
 			count: data.gmailConnections.length,
 			icon: 'material-symbols:mail-outline-rounded',
 			href: '/accounts'
-		},
-		{
-			label: 'Transaction Groups',
-			count: data.groupCount,
-			icon: 'material-symbols:folder-outline-rounded',
-			href: '/transactions'
 		}
 	]);
 

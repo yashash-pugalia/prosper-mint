@@ -1,6 +1,5 @@
 import { db } from '#lib/server/db.ts';
 import { getNetWorth } from '#lib/server/netWorth.ts';
-import { listSavedRecurring, recurringActions } from '#lib/server/recurring.ts';
 import { creditCardCycleTable, transactionTable } from '#lib/server/schema.ts';
 import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
 
@@ -19,12 +18,11 @@ export const load = async ({ locals }) => {
 				snapshots: []
 			},
 			unpaidCycles: [],
-			statementCycles: [],
-			recurring: []
+			statementCycles: []
 		};
 	}
 
-	const [allTransactions, netWorth, unpaidCycles, statementCycles, recurring] = await Promise.all([
+	const [allTransactions, netWorth, unpaidCycles, statementCycles] = await Promise.all([
 		db
 			.select()
 			.from(transactionTable)
@@ -50,17 +48,13 @@ export const load = async ({ locals }) => {
 					isNotNull(creditCardCycleTable.closingBalance)
 				)
 			)
-			.orderBy(asc(creditCardCycleTable.statementDate), asc(creditCardCycleTable.createdAt)),
-		listSavedRecurring(userId)
+			.orderBy(asc(creditCardCycleTable.statementDate), asc(creditCardCycleTable.createdAt))
 	]);
 
 	return {
 		allTransactions,
 		netWorth,
 		unpaidCycles,
-		statementCycles,
-		recurring
+		statementCycles
 	};
 };
-
-export const actions = { ...recurringActions };
