@@ -1,6 +1,7 @@
 import {
 	boolean,
 	date,
+	doublePrecision,
 	integer,
 	pgTable,
 	primaryKey,
@@ -132,8 +133,8 @@ export const investmentTable = pgTable('investmentTable', {
 		.references(() => userTable.id, { onDelete: 'cascade' }),
 	amount: real('amount').notNull(),
 	name: text('name').notNull(),
-	type: text('type').notNull(), // stocks mf fd
-	quantity: integer('quantity').notNull(),
+	type: text('type').$type<'stocks' | 'mf' | 'fd'>().notNull(),
+	quantity: doublePrecision('quantity').notNull(),
 	institution: text('institution'),
 	interestRate: real('interestRate'),
 	maturityDate: date('maturityDate', { mode: 'string' })

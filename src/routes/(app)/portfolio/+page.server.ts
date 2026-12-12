@@ -75,17 +75,25 @@ export const actions = {
 		const userId = locals.user?.id!;
 		const name = formData.get('name')?.toString().trim();
 		const amount = parseFloat(formData.get('amount')?.toString() || '0');
-		const quantity = parseInt(formData.get('quantity')?.toString() || '1', 10) || 1;
 		const type = formData.get('type')?.toString() ?? 'stocks';
+		if (type !== 'stocks' && type !== 'mf' && type !== 'fd')
+			return fail(400, { message: 'Invalid investment type' });
+		const quantity = Number(formData.get('quantity')?.toString() || '1');
 		const institution = formData.get('institution')?.toString().trim() || null;
 		const rateRaw = formData.get('interestRate')?.toString();
 		const interestRate = rateRaw ? parseFloat(rateRaw) : null;
 		const maturityDate = formData.get('maturityDate')?.toString().trim() || null;
 
-		if (!name || !userId || !Number.isFinite(amount) || amount <= 0 || quantity <= 0 || !type)
+		if (
+			!name ||
+			!userId ||
+			!Number.isFinite(amount) ||
+			amount <= 0 ||
+			!Number.isFinite(quantity) ||
+			quantity <= 0 ||
+			(type !== 'mf' && !Number.isInteger(quantity))
+		)
 			return fail(400, { message: 'Valid name, positive amount, and quantity are required' });
-		if (!['stocks', 'mf', 'fd'].includes(type))
-			return fail(400, { message: 'Invalid investment type' });
 		if (!isValidDateOrNull(maturityDate)) return fail(400, { message: 'Invalid maturity date.' });
 
 		try {

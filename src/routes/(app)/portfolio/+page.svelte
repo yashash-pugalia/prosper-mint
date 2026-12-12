@@ -567,7 +567,7 @@
 			</div>
 			<div class="flex flex-col gap-1.5">
 				<Label for="mf-qty" class="text-xs">Units</Label>
-				<Input id="mf-qty" type="number" name="quantity" required />
+				<Input id="mf-qty" type="number" step="any" name="quantity" required />
 			</div>
 			<Button class="mt-1" type="submit">Save</Button>
 		</form>
