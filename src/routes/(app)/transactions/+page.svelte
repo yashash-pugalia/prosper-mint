@@ -26,9 +26,6 @@
 	let showDetailsId = $state(0);
 	let search = $state('');
 	let excludedOnly = $state(false);
-	let splitAmount = $state('');
-	let splitTag = $state('');
-	let splitNotes = $state('');
 
 	let addModalOpen = $state(false);
 	let filtersOpen = $state(false);
@@ -60,9 +57,6 @@
 
 	function openDetails(t: (typeof data.transactions)[number]) {
 		showDetailsId = showDetailsId === t.id ? 0 : t.id;
-		splitAmount = '';
-		splitTag = t.tag ?? '';
-		splitNotes = '';
 	}
 
 	function toggleSelectedTxn(id: number) {
@@ -150,12 +144,6 @@
 		}
 		return [...groups.entries()].map(([label, items]) => ({ label, items }));
 	});
-
-	const parentIds = $derived(
-		new Set(
-			data.transactions.map((t) => t.parentTransactionId).filter((id): id is number => Boolean(id))
-		)
-	);
 
 	function exportCsv() {
 		const header = ['Date', 'Amount', 'Merchant', 'Tag', 'Account', 'Notes'];
@@ -362,14 +350,6 @@
 													{t.tag}
 												</Badge>
 											{/if}
-											{#if t.parentTransactionId || parentIds.has(t.id)}
-												<Badge
-													variant="outline"
-													class="text-[10px] border-sky-500/40 text-sky-600 dark:text-sky-400"
-												>
-													Split
-												</Badge>
-											{/if}
 											{#if t.excludeFromCashflow}
 												<Icon
 													icon="material-symbols:visibility-off-outline-rounded"
@@ -453,14 +433,6 @@
 													{#if t.tag}
 														<Badge variant="secondary" class="uppercase text-[10px] tracking-wider">
 															{t.tag}
-														</Badge>
-													{/if}
-													{#if t.parentTransactionId || parentIds.has(t.id)}
-														<Badge
-															variant="outline"
-															class="text-[10px] border-sky-500/40 text-sky-600 dark:text-sky-400"
-														>
-															Split
 														</Badge>
 													{/if}
 												</div>
@@ -871,8 +843,8 @@
 									id="txn-cc"
 									size="sm"
 									class="w-full rounded-xl"
-									name="linkedAccountId"
-									value={t.linkedAccountId ?? ''}
+									name="linkedCcBillAccountId"
+									value={t.linkedCcBillAccountId ?? ''}
 									onchange={(e) => e.currentTarget.form?.requestSubmit()}
 								>
 									<NativeSelect.Option value="">None</NativeSelect.Option>
@@ -921,63 +893,6 @@
 						</div>
 					</div>
 				</form>
-
-				<!-- Split / Merge Split -->
-				<div class="rounded-xl border bg-background/50 p-3 flex flex-col gap-2">
-					<div class="flex items-center justify-between">
-						<span class="text-xs font-semibold uppercase tracking-wider opacity-60">
-							Split Transaction
-						</span>
-						{#if t.parentTransactionId || parentIds.has(t.id)}
-							<form action="?/mergeSplit" method="post" use:enhance>
-								<input type="hidden" name="id" value={t.id} />
-								<Button
-									variant="ghost"
-									size="xs"
-									class="text-sky-600 dark:text-sky-400"
-									type="submit"
-								>
-									Merge Split
-								</Button>
-							</form>
-						{/if}
-					</div>
-					<form action="?/split" method="post" use:enhance class="flex flex-col gap-2">
-						<input type="hidden" name="id" value={t.id} />
-						<div class="flex gap-1.5">
-							<Input
-								type="number"
-								step="0.01"
-								name="splitAmount"
-								bind:value={splitAmount}
-								placeholder="Split ₹"
-								class="h-8 text-xs rounded-xl w-24"
-								required
-							/>
-							<NativeSelect.Root
-								name="splitTag"
-								bind:value={splitTag}
-								size="sm"
-								class="rounded-xl grow"
-							>
-								<NativeSelect.Option value="">Same tag</NativeSelect.Option>
-								{#each tags as tag}
-									<NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
-								{/each}
-							</NativeSelect.Root>
-						</div>
-						<div class="flex gap-1.5">
-							<Input
-								type="text"
-								name="splitNotes"
-								bind:value={splitNotes}
-								placeholder="Split note (optional)"
-								class="h-8 text-xs rounded-xl grow"
-							/>
-							<Button variant="outline" size="sm" class="rounded-xl" type="submit">Split</Button>
-						</div>
-					</form>
-				</div>
 
 				<form action="?/delete" method="post" use:enhance>
 					<input type="hidden" name="id" value={t.id} />

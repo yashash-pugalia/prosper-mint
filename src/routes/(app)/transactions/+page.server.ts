@@ -144,10 +144,10 @@ export const actions = {
 		const merchant = formData.get('merchant')?.toString();
 		const notes = formData.get('notes')?.toString();
 		const tag = formData.get('tag')?.toString() || null;
-		const linkedRaw = formData.get('linkedAccountId')?.toString() || '';
-		const linkedAccountId = linkedRaw ? Number(linkedRaw) : null;
+		const linkedRaw = formData.get('linkedCcBillAccountId')?.toString() || '';
+		const linkedCcBillAccountId = linkedRaw ? Number(linkedRaw) : null;
 		const excludeFromCashflow =
-			formData.get('excludeFromCashflow') === 'on' || linkedAccountId !== null;
+			formData.get('excludeFromCashflow') === 'on' || linkedCcBillAccountId !== null;
 
 		if (!id) return fail(400, { message: 'Transaction ID is required.' });
 		if (!Number.isInteger(accountId) || accountId <= 0) {
@@ -159,16 +159,16 @@ export const actions = {
 			.from(accountTable)
 			.where(and(eq(accountTable.id, accountId), eq(accountTable.userId, userId)));
 		if (!ownedAccount) return fail(400, { message: 'Account not found.' });
-		if (linkedRaw && (!Number.isInteger(linkedAccountId) || linkedAccountId! <= 0)) {
+		if (linkedRaw && (!Number.isInteger(linkedCcBillAccountId) || linkedCcBillAccountId! <= 0)) {
 			return fail(400, { message: 'Invalid linked credit card.' });
 		}
-		if (linkedAccountId) {
+		if (linkedCcBillAccountId) {
 			const [linkedAccount] = await db
 				.select({ id: accountTable.id })
 				.from(accountTable)
 				.where(
 					and(
-						eq(accountTable.id, linkedAccountId),
+						eq(accountTable.id, linkedCcBillAccountId),
 						eq(accountTable.userId, userId),
 						eq(accountTable.type, 'credit')
 					)
@@ -179,7 +179,7 @@ export const actions = {
 		try {
 			await db
 				.update(transactionTable)
-				.set({ accountId, merchant, notes, tag, linkedAccountId, excludeFromCashflow })
+				.set({ accountId, merchant, notes, tag, linkedCcBillAccountId, excludeFromCashflow })
 				.where(and(eq(transactionTable.id, id), eq(transactionTable.userId, userId)));
 			return { message: 'Transaction details updated successfully' };
 		} catch (e) {
@@ -253,95 +253,5 @@ export const actions = {
 			.delete(transactionTable)
 			.where(and(eq(transactionTable.userId, userId), inArray(transactionTable.id, ids)));
 		return { message: `Deleted ${ids.length} transaction(s).` };
-	},
-
-	split: async ({ request, locals }) => {
-		const userId = locals.user?.id!;
-		const formData = await request.formData();
-		const id = Number(formData.get('id'));
-		const splitAbs = Math.abs(Number(formData.get('splitAmount')));
-		const splitTag = formData.get('splitTag')?.toString() || null;
-		const splitNotes = formData.get('splitNotes')?.toString().trim() || null;
-
-		const [txn] = await db
-			.select()
-			.from(transactionTable)
-			.where(and(eq(transactionTable.id, id), eq(transactionTable.userId, userId)));
-
-		if (!txn) return fail(404, { message: 'Transaction not found.' });
-		const origAbs = Math.abs(txn.amount);
-		if (!splitAbs || splitAbs <= 0 || splitAbs >= origAbs) {
-			return fail(400, { message: `Split amount must be between ₹1 and ₹${origAbs - 0.01}.` });
-		}
-
-		const sign = txn.amount < 0 ? -1 : 1;
-		const remaining = Number((sign * (origAbs - splitAbs)).toFixed(2));
-		const splitAmount = Number((sign * splitAbs).toFixed(2));
-		if (splitAmount === 0 || remaining === 0) {
-			return fail(400, { message: 'Both split parts must be at least ₹0.01.' });
-		}
-
-		await db.transaction(async (tx) => {
-			await tx
-				.update(transactionTable)
-				.set({ amount: remaining })
-				.where(and(eq(transactionTable.id, txn.id), eq(transactionTable.userId, userId)));
-
-			await tx.insert(transactionTable).values({
-				userId,
-				accountId: txn.accountId,
-				amount: splitAmount,
-				createdAt: txn.createdAt,
-				merchant: txn.merchant,
-				notes: splitNotes || `${txn.notes ?? txn.merchant ?? 'Transaction'} (Split)`,
-				tag: splitTag ?? txn.tag,
-				excludeFromCashflow: txn.excludeFromCashflow,
-				source: txn.source,
-				parentTransactionId: txn.parentTransactionId ?? txn.id
-			});
-		});
-
-		return { message: 'Transaction split successfully.' };
-	},
-
-	mergeSplit: async ({ request, locals }) => {
-		const userId = locals.user?.id!;
-		const formData = await request.formData();
-		const id = Number(formData.get('id'));
-
-		const [txn] = await db
-			.select()
-			.from(transactionTable)
-			.where(and(eq(transactionTable.id, id), eq(transactionTable.userId, userId)));
-		if (!txn) return fail(404, { message: 'Transaction not found.' });
-
-		const rootId = txn.parentTransactionId ?? txn.id;
-		const family = await db
-			.select()
-			.from(transactionTable)
-			.where(
-				and(
-					eq(transactionTable.userId, userId),
-					or(eq(transactionTable.id, rootId), eq(transactionTable.parentTransactionId, rootId))
-				)
-			);
-
-		if (family.length < 2) return fail(400, { message: 'No split parts found to merge.' });
-
-		const total = Number(family.reduce((s, r) => s + r.amount, 0).toFixed(2));
-		await db.transaction(async (tx) => {
-			await tx
-				.update(transactionTable)
-				.set({ amount: total })
-				.where(and(eq(transactionTable.id, rootId), eq(transactionTable.userId, userId)));
-
-			await tx
-				.delete(transactionTable)
-				.where(
-					and(eq(transactionTable.userId, userId), eq(transactionTable.parentTransactionId, rootId))
-				);
-		});
-
-		return { message: `Merged ${family.length} split parts back together.` };
 	}
 };

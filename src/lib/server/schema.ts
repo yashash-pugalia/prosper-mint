@@ -80,9 +80,8 @@ export const transactionTable = pgTable('transactionTable', {
 	gmailConnectionId: integer('gmailConnectionId').references(() => gmailConnectionTable.id, {
 		onDelete: 'set null'
 	}),
-	parentTransactionId: integer('parentTransactionId'),
 	excludeFromCashflow: boolean('excludeFromCashflow').default(false).notNull(),
-	linkedAccountId: integer('linkedAccountId').references(() => accountTable.id, {
+	linkedCcBillAccountId: integer('linkedCcBillAccountId').references(() => accountTable.id, {
 		onDelete: 'set null'
 	})
 });
