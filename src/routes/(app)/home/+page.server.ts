@@ -1,7 +1,7 @@
 import { db } from '#lib/server/db.ts';
 import { getNetWorth } from '#lib/server/netWorth.ts';
 import { accountStatementTable, accountTable, transactionTable } from '#lib/server/schema.ts';
-import { and, asc, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
 
 export const load = async ({ locals }) => {
 	const userId = locals.user?.id;
@@ -14,12 +14,12 @@ export const load = async ({ locals }) => {
 				totalAssets: 0,
 				netWorth: 0
 			},
-			unpaidCycles: [],
+			latestCardStatements: [],
 			accountStatements: []
 		};
 	}
 
-	const [allTransactions, netWorth, unpaidCycles, accountStatements] = await Promise.all([
+	const [allTransactions, netWorth, accountStatements] = await Promise.all([
 		db
 			.select()
 			.from(transactionTable)
@@ -27,43 +27,44 @@ export const load = async ({ locals }) => {
 			.orderBy(desc(transactionTable.createdAt)),
 		getNetWorth(userId),
 		db
-			.select()
-			.from(accountStatementTable)
-			.where(
-				and(
-					eq(accountStatementTable.userId, userId),
-					eq(accountStatementTable.paid, false),
-					inArray(
-						accountStatementTable.accountId,
-						db
-							.select({ id: accountTable.id })
-							.from(accountTable)
-							.where(and(eq(accountTable.userId, userId), eq(accountTable.type, 'credit')))
-					)
-				)
-			)
-			.orderBy(desc(accountStatementTable.dueDate)),
-		db
 			.select({
+				id: accountStatementTable.id,
 				accountId: accountStatementTable.accountId,
+				accountType: accountTable.type,
+				accountStatus: accountTable.status,
 				statementDate: sql<string>`to_char(${accountStatementTable.statementDate}, 'YYYY-MM-DD')`,
 				closingBalance: accountStatementTable.closingBalance,
-				totalAmountDue: accountStatementTable.totalAmountDue
+				totalAmountDue: accountStatementTable.totalAmountDue,
+				dueDate: accountStatementTable.dueDate,
+				paid: accountStatementTable.paid
 			})
 			.from(accountStatementTable)
+			.innerJoin(accountTable, eq(accountStatementTable.accountId, accountTable.id))
 			.where(
 				and(
 					eq(accountStatementTable.userId, userId),
+					eq(accountTable.userId, userId),
 					isNotNull(accountStatementTable.statementDate)
 				)
 			)
-			.orderBy(asc(accountStatementTable.statementDate), asc(accountStatementTable.createdAt))
+			.orderBy(
+				asc(accountStatementTable.statementDate),
+				asc(accountStatementTable.createdAt),
+				asc(accountStatementTable.id)
+			)
 	]);
+	const latestByCard = new Map<number, (typeof accountStatements)[number]>();
+	for (const statement of accountStatements) {
+		if (statement.accountType === 'credit' && statement.accountStatus !== 'closed') {
+			latestByCard.set(statement.accountId, statement);
+		}
+	}
+	const latestCardStatements = [...latestByCard.values()];
 
 	return {
 		allTransactions,
 		netWorth,
-		unpaidCycles,
+		latestCardStatements,
 		accountStatements
 	};
 };

@@ -134,7 +134,14 @@
 		cashAccounts.filter((a) => a.type === 'savings' && !excludedIds.includes(a.id))
 	);
 	const includedCash = $derived(includedCashAccounts.reduce((sum, a) => sum + (a.balance || 0), 0));
-	const totalCardDue = $derived(creditCards.reduce((sum, a) => sum + (a.balance || 0), 0));
+	const latestCardDues = $derived(
+		data.latestCardStatements
+			.filter((statement) => !statement.paid && statement.totalAmountDue > 0)
+			.sort((a, b) => (b.dueDate ?? '').localeCompare(a.dueDate ?? ''))
+	);
+	const totalCardDue = $derived(
+		latestCardDues.reduce((sum, statement) => sum + statement.totalAmountDue, 0)
+	);
 
 	const filteredCashflowTxns = $derived(
 		data.allTransactions.filter((t) => {
@@ -368,7 +375,7 @@
 				<div class="mt-auto pt-3 border-t flex items-center justify-between text-xs">
 					<span class="uppercase tracking-wider opacity-60 font-semibold">Cards Due</span>
 					<a href="/accounts" class="font-semibold tabular-nums hover:underline">
-						₹{formatInr(totalCardDue)} ({creditCards.length})
+						₹{formatInr(totalCardDue)} ({latestCardDues.length})
 					</a>
 				</div>
 			{/if}
@@ -686,13 +693,13 @@
 				<a class="text-xs font-semibold opacity-60 hover:opacity-100" href="/accounts">Cards</a>
 			</div>
 
-			{#if data.unpaidCycles.length === 0}
+			{#if latestCardDues.length === 0}
 				<p class="text-sm opacity-60 py-6 text-center">No upcoming card bills.</p>
 			{:else}
 				<div class="flex flex-col divide-y">
-					{#each data.unpaidCycles.slice(0, 3) as cycle}
+					{#each latestCardDues as cycle (cycle.accountId)}
 						{@const card = data.accounts.find((a) => a.id === cycle.accountId)}
-						{#if card && cycle.totalAmountDue > 0}
+						{#if card}
 							<div class="py-2.5 flex items-center justify-between gap-2 text-sm">
 								<div class="flex items-center gap-2.5 min-w-0">
 									<BankLogo institution={card.institution} />
