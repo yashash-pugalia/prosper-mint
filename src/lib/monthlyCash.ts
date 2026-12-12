@@ -121,7 +121,7 @@ export function buildMonthlyCashSeries(
 
 		let sum = 0;
 		for (const acc of included) {
-			if (acc.type === 'wallet' || acc.type === 'cash') {
+			if (acc.type === 'cash') {
 				sum += acc.balance || 0;
 				continue;
 			}

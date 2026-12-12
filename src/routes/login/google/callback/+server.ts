@@ -75,7 +75,7 @@ export async function GET(event: RequestEvent): Promise<Response> {
 				...sessionCookie.attributes
 			});
 		}
-		return new Response(null, { status: 302, headers: { Location: '/portfolio' } });
+		return new Response(null, { status: 302, headers: { Location: '/home' } });
 	} catch (e) {
 		// the specific error message depends on the provider
 		if (e instanceof OAuth2RequestError) return new Response(null, { status: 400 });

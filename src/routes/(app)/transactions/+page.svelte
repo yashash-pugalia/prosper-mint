@@ -125,8 +125,7 @@
 				t.merchant?.toLowerCase().includes(q) ||
 				t.tag?.toLowerCase().includes(q) ||
 				t.notes?.toLowerCase().includes(q) ||
-				acc?.institution.toLowerCase().includes(q) ||
-				acc?.accountNo.includes(q)
+				`${acc?.institution ?? ''} ${acc?.productName ?? ''}`.toLowerCase().includes(q)
 			);
 		})
 	);
@@ -221,7 +220,7 @@
 						<Input
 							class="rounded-xl w-full pl-9"
 							type="text"
-							placeholder="Search transactions..."
+							placeholder="Search merchant, tag, notes, or account..."
 							bind:value={search}
 						/>
 					</div>

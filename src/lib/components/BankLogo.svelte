@@ -10,7 +10,6 @@
 		'IDFC FIRST BANK': 'bg-red-800 text-white',
 		'YES BANK': 'bg-blue-700 text-white',
 		'INDUSIND BANK': 'bg-amber-800 text-white',
-		WALLET: 'bg-violet-600 text-white',
 		CASH: 'bg-emerald-700 text-white'
 	};
 

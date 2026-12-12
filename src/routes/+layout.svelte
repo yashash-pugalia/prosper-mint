@@ -29,12 +29,6 @@
 			label: 'Accounts',
 			icon: 'material-symbols:account-balance-outline-rounded'
 		},
-		{
-			href: '/portfolio',
-			routeId: '/(app)/portfolio',
-			label: 'Portfolio',
-			icon: 'material-symbols:monitoring-rounded'
-		}
 	] as const;
 
 	onNavigate((navigation) => {

@@ -27,8 +27,64 @@
 	const monthName = now.toLocaleString('en-US', { month: 'long' }).toUpperCase();
 	const weekday = now.toLocaleString('en-US', { weekday: 'long' }).toUpperCase();
 	const firstName = $derived((data.user?.name?.split(' ')[0] ?? 'THERE').toUpperCase());
-
 	const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+	type NetWorthPoint = { date: string; netWorth: number; label: string };
+	let hoveredNetWorth = $state<NetWorthPoint | null>(null);
+	const netWorthHistory = $derived.by(() => {
+		const included = data.accounts.filter(
+			(a) =>
+				a.includeInNetWorth &&
+				a.status !== 'closed' &&
+				(a.type === 'savings' || a.type === 'credit')
+		);
+		const includedIds = new Set(included.map((a) => a.id));
+		const statements = data.accountStatements.filter((s) => includedIds.has(s.accountId));
+		const currentYm = monthKey(now);
+		const statementMonths = statements
+			.map((s) => s.statementDate?.slice(0, 7))
+			.filter((ym): ym is string => typeof ym === 'string' && ym <= currentYm);
+		const firstYm = statementMonths.length ? statementMonths.sort()[0] : currentYm;
+		const [startYear, startMonth] = firstYm.split('-').map(Number);
+		const months: string[] = [];
+		let year = startYear;
+		let month = startMonth;
+		while (year < now.getFullYear() || (year === now.getFullYear() && month <= now.getMonth() + 1)) {
+			months.push(`${year}-${String(month).padStart(2, '0')}`);
+			if (++month > 12) {
+				month = 1;
+				year++;
+			}
+		}
+		const points = months.slice(-30).map((ym) => {
+			let liquid = 0;
+			let debt = 0;
+			for (const account of included) {
+				let balance: number | null = null;
+				if (ym === currentYm) {
+					balance = account.balance;
+				} else {
+					for (const statement of statements) {
+						if (statement.accountId !== account.id || !statement.statementDate) continue;
+						if (statement.statementDate.slice(0, 7) > ym) break;
+						balance = account.type === 'credit'
+							? statement.totalAmountDue
+							: statement.closingBalance;
+					}
+				}
+				if (balance === null || !Number.isFinite(balance)) continue;
+				if (account.type === 'credit') debt += Math.max(0, balance);
+				else liquid += balance;
+			}
+			const [pointYear, pointMonth] = ym.split('-').map(Number);
+			return {
+				date: `${ym}-01`,
+				netWorth: Math.round(liquid) - Math.round(debt),
+				label: `${new Date(pointYear, pointMonth - 1).toLocaleString('en-US', { month: 'short' })} ${pointYear}`
+			};
+		});
+		return { points, delta: points.at(-1)!.netWorth - points[0].netWorth };
+	});
+
 	const currentMonthKey = monthKey(now);
 
 	const availableMonths = $derived.by(() => {
@@ -74,7 +130,9 @@
 			: [...excludedIds, id];
 	};
 
-	const includedCashAccounts = $derived(cashAccounts.filter((a) => !excludedIds.includes(a.id)));
+	const includedCashAccounts = $derived(
+		cashAccounts.filter((a) => a.type === 'savings' && !excludedIds.includes(a.id))
+	);
 	const includedCash = $derived(includedCashAccounts.reduce((sum, a) => sum + (a.balance || 0), 0));
 	const totalCardDue = $derived(creditCards.reduce((sum, a) => sum + (a.balance || 0), 0));
 
@@ -175,7 +233,7 @@
 		});
 
 	const monthlyPoints = $derived(
-		buildMonthlyCashSeries(includedCashAccounts, data.statementCycles ?? [], now)
+		buildMonthlyCashSeries(includedCashAccounts, data.accountStatements ?? [], now)
 	);
 
 	let hoveredPoint = $state<MonthlyCashPoint | null>(null);
@@ -205,16 +263,49 @@
 				IT’S {day}{ordinal} OF {monthName}, A {weekday}
 			</h1>
 		</div>
-		<a
-			href="/portfolio"
-			class="bg-card border rounded-2xl px-4 py-2 shadow-sm flex items-center justify-between sm:justify-start gap-3 w-full sm:w-auto hover:bg-muted/60 transition-colors"
-		>
+		<div class="bg-card border rounded-2xl px-4 py-2 shadow-sm flex items-center justify-between sm:justify-start gap-3 w-full sm:w-auto">
 			<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Net Worth</span>
 			<span class="text-base font-bold tabular-nums">
 				{data.netWorth.netWorth < 0 ? '-' : ''}₹{formatInr(data.netWorth.netWorth)}
 			</span>
-		</a>
+		</div>
 	</div>
+
+	<section class="bg-card rounded-2xl border shadow-sm p-4 sm:p-5 pb-0">
+		<div class="flex items-center justify-between gap-2">
+			<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Net Worth History</span>
+			<span class="text-xs tabular-nums">
+				{#if hoveredNetWorth}
+					{hoveredNetWorth.label}
+				{:else if netWorthHistory.points.length > 1}
+					{netWorthHistory.points[0].label} – {netWorthHistory.points.at(-1)?.label}
+				{:else}
+					{netWorthHistory.points[0]?.label ?? ''}
+				{/if}
+			</span>
+		</div>
+		<div class="flex items-baseline justify-between gap-3 mt-1">
+			<div class="text-2xl font-bold tabular-nums">
+				{(hoveredNetWorth?.netWorth ?? data.netWorth.netWorth) < 0 ? '-' : ''}₹{formatInr(
+					hoveredNetWorth?.netWorth ?? data.netWorth.netWorth
+				)}
+			</div>
+			{#if netWorthHistory.points.length > 1}
+				<div class="text-xs font-semibold tabular-nums {netWorthHistory.delta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}">
+					{netWorthHistory.delta >= 0 ? '+' : '-'}₹{formatInr(netWorthHistory.delta)}
+				</div>
+			{/if}
+		</div>
+		<div class="mt-2 -mx-4 sm:-mx-5 h-32">
+			<SparkAreaChart
+				data={netWorthHistory.points}
+				yKey="netWorth"
+				seriesLabel="Net worth"
+				bind:hovered={hoveredNetWorth}
+				class="h-full w-full aspect-auto"
+			/>
+		</div>
+	</section>
 
 	<!-- Hero Card: Accounts + Cumulative Cash -->
 	<section
@@ -233,7 +324,7 @@
 
 			{#if cashAccounts.length === 0}
 				<div class="text-xs opacity-60 py-2">
-					No bank or wallet accounts yet.
+					No bank or cash accounts yet.
 					<a href="/accounts" class="text-primary underline underline-offset-4 hover:opacity-80">
 						Connect Gmail or upload a statement
 					</a>.

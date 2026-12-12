@@ -21,10 +21,10 @@
 	let addStep = $state<'provider' | 'email' | 'loading' | 'results'>('provider');
 	let selectedProviderId = $state('ALL');
 	let selectedConnectionId = $state(0);
-	let walletModalOpen = $state(false);
+	let cashModalOpen = $state(false);
 	let editAccountModalOpen = $state(false);
 	let autoDiscoverForm: HTMLFormElement;
-	let accountTypeFilter = $state<'all' | 'savings' | 'credit' | 'wallet'>('all');
+	let accountTypeFilter = $state<'all' | 'savings' | 'credit' | 'cash'>('all');
 
 	const PROVIDERS = [
 		{ id: 'ALL', label: 'All Supported Banks & Cards', query: '' },
@@ -184,22 +184,17 @@
 	const typeLabel: Record<string, string> = {
 		savings: 'Bank',
 		credit: 'Credit',
-		wallet: 'Wallet',
 		cash: 'Cash'
 	};
 
 	const bankAccounts = $derived(data.accounts.filter((a) => a.type === 'savings'));
 	const creditCards = $derived(data.accounts.filter((a) => a.type === 'credit'));
-	const walletAndCash = $derived(
-		data.accounts.filter((a) => a.type === 'wallet' || a.type === 'cash')
-	);
-	const allSelectableAccounts = $derived([...bankAccounts, ...creditCards, ...walletAndCash]);
+	const cashAccounts = $derived(data.accounts.filter((a) => a.type === 'cash'));
+	const allSelectableAccounts = $derived([...bankAccounts, ...creditCards, ...cashAccounts]);
 	const visibleAccounts = $derived(
 		accountTypeFilter === 'all'
 			? allSelectableAccounts
-			: accountTypeFilter === 'wallet'
-				? walletAndCash
-				: allSelectableAccounts.filter((a) => a.type === accountTypeFilter)
+			: allSelectableAccounts.filter((a) => a.type === accountTypeFilter)
 	);
 	const activeAccount = $derived(
 		visibleAccounts.find((a) => a.id === selectedAccountId) ?? visibleAccounts[0] ?? null
@@ -273,10 +268,8 @@
 
 	onMount(() => {
 		const urlType = page.url.searchParams.get('type');
-		if (urlType === 'savings' || urlType === 'credit' || urlType === 'wallet') {
+		if (urlType === 'savings' || urlType === 'credit' || urlType === 'cash') {
 			accountTypeFilter = urlType;
-		} else if (urlType === 'cash') {
-			accountTypeFilter = 'wallet';
 		}
 		if (page.url.searchParams.get('gmail') === 'connected') {
 			toast.success('Gmail connected');
@@ -295,7 +288,7 @@
 		<div>
 			<h1 class="text-2xl font-bold tracking-tight">Accounts</h1>
 			<p class="text-xs opacity-60 mt-0.5">
-				Gmail sync, bank accounts, credit card cycles, wallets & cash
+				Gmail sync, bank accounts, credit card cycles, and cash on hand
 			</p>
 		</div>
 		<Button size="sm" class="sm:h-10 sm:px-4 rounded-xl" onclick={openAddAccountFlow}>
@@ -373,10 +366,10 @@
 		</div>
 	{/if}
 
-	<!-- Unified Single-Select Account Strip (Bank Accounts, Credit Cards, Wallets, Cash) -->
+	<!-- Unified Single-Select Account Strip (Bank Accounts, Credit Cards, Cash) -->
 	{#if allSelectableAccounts.length === 0}
 		<div class="bg-card rounded-2xl border p-6 text-sm opacity-60 shadow-sm">
-			No accounts added yet. Connect Gmail, upload a statement PDF, or add a wallet/cash account.
+			No accounts added yet. Connect Gmail, upload a statement PDF, or add cash on hand.
 		</div>
 	{:else}
 		<section class="flex flex-col gap-3">
@@ -384,7 +377,7 @@
 				<div
 					class="inline-flex items-center gap-1 bg-card border rounded-xl p-1 shadow-xs overflow-x-auto max-w-full"
 				>
-					{#each [{ value: 'all', label: `All (${allSelectableAccounts.length})` }, { value: 'savings', label: `Banks (${bankAccounts.length})` }, { value: 'credit', label: `Cards (${creditCards.length})` }, { value: 'wallet', label: `Wallets (${walletAndCash.length})` }] as tab}
+					{#each [{ value: 'all', label: `All (${allSelectableAccounts.length})` }, { value: 'savings', label: `Banks (${bankAccounts.length})` }, { value: 'credit', label: `Cards (${creditCards.length})` }, { value: 'cash', label: `Cash (${cashAccounts.length})` }] as tab}
 						{@const active = accountTypeFilter === tab.value}
 						<button
 							type="button"
@@ -832,7 +825,7 @@
 					</div>
 				{/if}
 			{:else}
-				<!-- Wallet or Cash on Hand detail card -->
+				<!-- Cash on Hand detail card -->
 				<div
 					class="bg-card rounded-2xl border p-5 shadow-sm flex flex-wrap items-center justify-between gap-4"
 				>
@@ -855,9 +848,7 @@
 									</Badge>
 								{/if}
 							</div>
-							<div class="text-xs opacity-60 mt-0.5">
-								{activeAccount.type === 'cash' ? 'Physical cash on hand' : 'Prepaid wallet balance'}
-							</div>
+							<div class="text-xs opacity-60 mt-0.5">Manually maintained cash balance</div>
 						</div>
 					</div>
 					<div class="flex items-center gap-4 ml-auto">
@@ -1077,45 +1068,36 @@
 	{/if}
 </div>
 
-<!-- Add Wallet / Cash Modal -->
-<Dialog.Root bind:open={walletModalOpen}>
+<!-- Add Cash Modal -->
+<Dialog.Root bind:open={cashModalOpen}>
 	<Dialog.Content class="sm:max-w-sm">
 		<Dialog.Header>
-			<Dialog.Title>Add Wallet or Cash</Dialog.Title>
+			<Dialog.Title>Add Cash</Dialog.Title>
 		</Dialog.Header>
 		<form
 			class="flex flex-col gap-3"
-			action="?/addWalletOrCash"
+			action="?/addCash"
 			method="post"
 			use:enhance={() => {
 				return async ({ update }) => {
 					await update();
-					walletModalOpen = false;
+					cashModalOpen = false;
 				};
 			}}
 		>
 			<div class="flex flex-col gap-1">
-				<Label for="wallet-type" class="text-xs">Type</Label>
-				<NativeSelect.Root id="wallet-type" name="type" class="w-full">
-					<NativeSelect.Option value="wallet">
-						Prepaid Wallet (Amazon Pay, PayTM, etc.)
-					</NativeSelect.Option>
-					<NativeSelect.Option value="cash">Cash on Hand</NativeSelect.Option>
-				</NativeSelect.Root>
-			</div>
-			<div class="flex flex-col gap-1">
-				<Label for="wallet-name" class="text-xs">Name</Label>
+				<Label for="cash-name" class="text-xs">Name</Label>
 				<Input
-					id="wallet-name"
+					id="cash-name"
 					type="text"
 					name="name"
-					placeholder="e.g. Amazon Pay or Wallet Cash"
+					placeholder="e.g. Cash on Hand"
 					required
 				/>
 			</div>
 			<div class="flex flex-col gap-1">
-				<Label for="wallet-balance" class="text-xs">Current Balance (₹)</Label>
-				<Input id="wallet-balance" type="number" step="0.01" name="balance" value="0" required />
+				<Label for="cash-balance" class="text-xs">Current Balance (₹)</Label>
+				<Input id="cash-balance" type="number" step="0.01" name="balance" value="0" required />
 			</div>
 			<Button class="mt-1" type="submit">Save</Button>
 		</form>
@@ -1392,11 +1374,11 @@
 						class="rounded-xl text-xs"
 						onclick={() => {
 							addAccountOpen = false;
-							walletModalOpen = true;
+							cashModalOpen = true;
 						}}
 					>
-						<Icon icon="material-symbols:account-balance-wallet-outline" />
-						Wallet / Cash
+						<Icon icon="material-symbols:payments-outline-rounded" />
+						Cash on Hand
 					</Button>
 				</div>
 			</div>

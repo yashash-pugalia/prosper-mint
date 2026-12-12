@@ -19,9 +19,7 @@
 
 	const bankCount = $derived(data.accounts.filter((a) => a.type === 'savings').length);
 	const creditCount = $derived(data.accounts.filter((a) => a.type === 'credit').length);
-	const walletCashCount = $derived(
-		data.accounts.filter((a) => a.type === 'wallet' || a.type === 'cash').length
-	);
+	const cashCount = $derived(data.accounts.filter((a) => a.type === 'cash').length);
 
 	const pdfUnlockConfigured = $derived(Boolean(data.user?.dob || data.user?.phone));
 
@@ -47,16 +45,10 @@
 			href: '/accounts?type=credit'
 		},
 		{
-			label: 'Investments',
-			count: data.investmentCount,
-			icon: 'material-symbols:monitoring-rounded',
-			href: '/portfolio'
-		},
-		{
-			label: 'Wallets & Cash',
-			count: walletCashCount,
-			icon: 'material-symbols:account-balance-wallet-outline',
-			href: '/accounts?type=wallet'
+			label: 'Cash',
+			count: cashCount,
+			icon: 'material-symbols:payments-outline-rounded',
+			href: '/accounts?type=cash'
 		},
 		{
 			label: 'Connected Emails',

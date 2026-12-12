@@ -80,7 +80,7 @@
 
 		<p class="text-sm sm:text-base text-muted-foreground max-w-2xl">
 			Seamlessly monitor your financial world with Prosper Mint. It transforms chaos into clarity,
-			effortlessly handling expenses, investments, and cash flow so you can build smarter financial
+			effortlessly handling accounts, expenses, and cash flow so you can build smarter financial
 			habits.
 		</p>
 	</section>

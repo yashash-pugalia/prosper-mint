@@ -119,6 +119,6 @@ export const actions = {
 			...sessionCookie.attributes
 		});
 
-		redirect(303, '/portfolio');
+		redirect(303, '/home');
 	}
 };
