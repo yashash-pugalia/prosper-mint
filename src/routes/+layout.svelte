@@ -1,32 +1,38 @@
 <script lang="ts">
 	import { onNavigate } from '$app/navigation';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import Icon from '@iconify/svelte';
-	import { onMount } from 'svelte';
+	import { ModeWatcher, mode, setMode, userPrefersMode } from 'mode-watcher';
 	import { Toaster } from 'svelte-sonner';
-	import { slide } from 'svelte/transition';
-	import 'tailwindcss/tailwind.css';
-	import { themeChange } from 'theme-change';
-	import './app.pcss';
+	import './app.css';
 
-	export let data;
+	let { data, children } = $props();
 
-	let showNav = true;
-
-	let theme: 'system' | 'dark' | 'light' = 'system';
-
-	onMount(() => {
-		window.addEventListener('resize', () => {
-			if (window.innerWidth > 640) showNav = true;
-			else showNav = false;
-		});
-
-		themeChange(false);
-		let tl = localStorage.getItem('theme') as '' | 'light' | 'dark' | null;
-		if (tl) theme = tl;
-	});
+	const navItems = [
+		{
+			href: '/home',
+			routeId: '/(app)/home',
+			label: 'Home',
+			icon: 'material-symbols:home-outline-rounded'
+		},
+		{
+			href: '/transactions',
+			routeId: '/(app)/transactions',
+			label: 'Transactions',
+			icon: 'material-symbols:receipt-long-outline-rounded'
+		},
+		{
+			href: '/accounts',
+			routeId: '/(app)/accounts',
+			label: 'Accounts',
+			icon: 'material-symbols:account-balance-outline-rounded'
+		},
+	] as const;
 
 	onNavigate((navigation) => {
+		if (navigation.shallow && navigation.type === 'goto') return;
 		if (!document.startViewTransition) return;
 
 		return new Promise((resolve) => {
@@ -38,95 +44,144 @@
 	});
 </script>
 
-<Toaster {theme} />
+<ModeWatcher />
+<Toaster theme={mode.current} />
 
-<div class="max-w-screen-xl p-4 w-full mx-auto min-h-screen">
-	<nav
-		class="border-b -mx-4 -mt-4 py-2 px-4 flex flex-wrap justify-between items-center sticky top-0 z-50 bg-base-300"
+<Tooltip.Provider>
+	<div
+		class="max-w-screen-xl px-3 sm:px-6 pt-3 sm:pt-4 w-full mx-auto min-h-screen flex flex-col {data.user
+			? 'pb-24 md:pb-12'
+			: 'pb-12'}"
 	>
-		<a class="text-lg font-semibold" href="/">Prosper Mint</a>
+		<nav class="flex items-center justify-between gap-2 sticky top-3 z-40 mb-4">
+			<a
+				class="flex items-center gap-2 bg-card/95 backdrop-blur border rounded-2xl px-3.5 py-2 shadow-sm font-semibold tracking-tight shrink-0"
+				href={data.user ? '/home' : '/'}
+			>
+				<span
+					class="w-6 h-6 rounded-full bg-primary text-primary-foreground grid place-items-center text-xs font-bold"
+				>
+					P
+				</span>
+				<span class="text-sm sm:text-base">Prosper Mint</span>
+			</a>
 
-		<button on:click={() => (showNav = !showNav)} class="btn btn-sm btn-ghost btn-square sm:hidden">
-			<Icon icon="material-symbols:menu-rounded" class="text-xl" />
-		</button>
-
-		{#if showNav}
-			<div class="flex rounded gap-2 flex-col w-full sm:w-auto sm:flex-row" transition:slide>
+			<!-- Desktop navigation -->
+			<div class="hidden md:flex items-center gap-2">
 				{#if data.user}
-					<a
-						href="/portfolio"
-						class="btn btn-sm"
-						class:btn-active={$page.route.id === '/portfolio'}
+					<div
+						class="flex items-center gap-1 bg-card/95 backdrop-blur border rounded-2xl p-1.5 shadow-sm"
 					>
-						<Icon icon="material-symbols:monitoring-rounded" />
-						Portfolio
-					</a>
+						{#each navItems as item}
+							{@const active = page.route.id === item.routeId}
+							<a
+								href={item.href}
+								class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold uppercase tracking-wider transition-colors"
+								class:bg-primary={active}
+								class:text-primary-foreground={active}
+								class:hover:bg-muted={!active}
+								class:opacity-75={!active}
+							>
+								<Icon icon={item.icon} class="text-base" />
+								{item.label}
+							</a>
+						{/each}
+					</div>
+
 					<a
-						href="/home"
-						class="btn btn-sm"
-						class:btn-active={$page.route.id === '/home'}
+						href="/profile"
+						class="w-10 h-10 rounded-2xl bg-card/95 backdrop-blur border shadow-sm grid place-items-center font-semibold text-sm hover:bg-muted transition-colors shrink-0"
+						title="Profile"
+						class:ring-2={page.route.id === '/(app)/profile'}
+						class:ring-primary={page.route.id === '/(app)/profile'}
 					>
-						<Icon icon="material-symbols:monitoring-rounded" />
-						Home
-					</a>
-					<a
-						href="/transactions"
-						class="btn btn-sm"
-						class:btn-active={$page.route.id === '/transactions'}
-					>
-						<Icon icon="material-symbols:featured-play-list-outline-rounded" />
-						Transactions
-					</a>
-					<a href="/banks" class="btn btn-sm" class:btn-active={$page.route.id === '/banks'}>
-						<Icon icon="material-symbols:account-balance-outline-rounded" />
-						Banks
+						{(data.user.name?.[0] ?? data.user.email?.[0] ?? 'U').toUpperCase()}
 					</a>
 				{:else}
-					<a href="/login" class="btn btn-sm" class:btn-active={$page.route.id === '/login'}>
-						<Icon icon="material-symbols:login-rounded" />
-						Sign Up
+					<a
+						href="/login"
+						class="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-2xl text-xs font-semibold uppercase tracking-wider shadow-sm hover:opacity-90 transition-opacity"
+					>
+						<Icon icon="material-symbols:login-rounded" class="text-base" />
+						Sign In
 					</a>
 				{/if}
 			</div>
+
+			<!-- Mobile right control -->
+			<div class="flex md:hidden items-center gap-2">
+				{#if data.user}
+					<a
+						href="/profile"
+						class="w-9 h-9 rounded-2xl bg-card/95 backdrop-blur border shadow-sm grid place-items-center font-semibold text-sm hover:bg-muted transition-colors shrink-0"
+						title="Profile"
+						class:ring-2={page.route.id === '/(app)/profile'}
+						class:ring-primary={page.route.id === '/(app)/profile'}
+					>
+						{(data.user.name?.[0] ?? data.user.email?.[0] ?? 'U').toUpperCase()}
+					</a>
+				{:else}
+					<a
+						href="/login"
+						class="flex items-center gap-1.5 bg-primary text-primary-foreground px-3.5 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider shadow-sm"
+					>
+						<Icon icon="material-symbols:login-rounded" class="text-base" />
+						Sign In
+					</a>
+				{/if}
+			</div>
+		</nav>
+
+		{#if data.user}
+			<!-- Floating bottom navigation bar on mobile (Fold-style) -->
+			<div class="md:hidden fixed bottom-3 inset-x-3 z-40 flex justify-center pointer-events-none">
+				<div
+					class="pointer-events-auto grid grid-cols-4 gap-1 w-full max-w-sm bg-card/95 backdrop-blur-md border rounded-2xl p-1.5 shadow-lg"
+				>
+					{#each navItems as item}
+						{@const active = page.route.id === item.routeId}
+						<a
+							href={item.href}
+							aria-label={item.label}
+							class="flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-[10px] font-semibold tracking-wide transition-colors"
+							class:bg-primary={active}
+							class:text-primary-foreground={active}
+							class:opacity-70={!active}
+						>
+							<Icon icon={item.icon} class="text-lg" />
+							<span class="truncate max-w-full">{item.label}</span>
+						</a>
+					{/each}
+				</div>
+			</div>
 		{/if}
-	</nav>
 
-	<slot />
+		<main class="grow">{@render children?.()}</main>
 
-	<footer class="bg-base-200 flex -mx-4 -mb-4 px-4 p-1 gap-2 border-t sticky top-full">
-		{#each [{ icon: 'mdi:twitter', href: 'https://twitter.com/yashash_pugalia' }, { icon: 'mdi:github', href: 'https://github.com/yashash-pugalia' }, { icon: 'mdi:linkedin', href: 'https://www.linkedin.com/in/yashash-pugalia/' }] as e}
-			<a class="btn btn-sm btn-square btn-ghost" href={e.href}>
-				<Icon icon={e.icon} class="text-xl" />
-			</a>
-		{/each}
+		<footer
+			class="mt-10 bg-card/80 backdrop-blur border rounded-2xl px-4 py-2 flex items-center gap-2 shadow-sm"
+		>
+			{#each [{ icon: 'mdi:twitter', label: 'Twitter', href: 'https://twitter.com/yashash_pugalia' }, { icon: 'mdi:github', label: 'GitHub', href: 'https://github.com/yashash-pugalia' }, { icon: 'mdi:linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/yashash-pugalia/' }] as e}
+				<Button variant="ghost" size="icon-sm" href={e.href} aria-label={e.label}>
+					<Icon icon={e.icon} class="text-xl" />
+				</Button>
+			{/each}
 
-		<div class="flex rounded-full ml-auto">
-			<button
-				class="btn btn-sm btn-circle btn-ghost"
-				data-set-theme="dark"
-				data-act-class="btn-active"
-			>
-				<Icon icon="material-symbols:nightlight-outline-rounded" class="text-lg" />
-			</button>
-			<button
-				class="btn btn-sm btn-circle btn-ghost"
-				data-set-theme="light"
-				data-act-class="btn-active"
-			>
-				<Icon icon="material-symbols:sunny-outline-rounded" class="text-lg" />
-			</button>
-			<button class="btn btn-sm btn-circle btn-ghost" data-set-theme="" data-act-class="btn-active">
-				<Icon icon="material-symbols:desktop-windows-outline-rounded" class="text-lg" />
-			</button>
-
-			<button class="btn-active hidden">so svelte doesn't remove btn-active css</button>
-		</div>
-	</footer>
-</div>
-
-<style lang="postcss">
-	/* looks cool just the buttom moving around */
-	nav a.btn-active {
-		view-transition-name: active-page;
-	}
-</style>
+			<div class="flex items-center gap-0.5 rounded-full ml-auto">
+				{#each [{ value: 'dark', icon: 'material-symbols:nightlight-outline-rounded', label: 'Dark theme' }, { value: 'light', icon: 'material-symbols:sunny-outline-rounded', label: 'Light theme' }, { value: 'system', icon: 'material-symbols:desktop-windows-outline-rounded', label: 'System theme' }] as opt}
+					{@const active = userPrefersMode.current === opt.value}
+					<Button
+						variant={active ? 'secondary' : 'ghost'}
+						size="icon-sm"
+						class="rounded-full"
+						aria-label={opt.label}
+						aria-pressed={active}
+						onclick={() => setMode(opt.value as 'dark' | 'light' | 'system')}
+					>
+						<Icon icon={opt.icon} class="text-lg" />
+					</Button>
+				{/each}
+			</div>
+		</footer>
+	</div>
+</Tooltip.Provider>

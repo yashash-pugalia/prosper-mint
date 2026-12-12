@@ -1,0 +1,708 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { inferTransactionMeta } from '../categories';
+import { buildMonthlyCashSeries } from '../monthlyCash';
+import { verifyCronRequest } from './cronAuth';
+import { decryptSecret, encryptSecret } from './crypto';
+import { parseBankAlertEmail } from './emailAlertParser';
+import { calculateNetWorthBreakdown } from './netWorth';
+import {
+	getCandidatePdfPasswords,
+	getSavedAccountPdfPasswords,
+	inferAccountTypeFromHeader
+} from './pdfPasswords';
+import { buildStatementStorageKey, createPresignedPdfUrl, sha256Hex } from './r2';
+import { decryptPdfBytes } from './pdfDecrypt';
+import { extractPdfText } from './pdfText';
+import { parseStatementPdf } from './statementParser';
+
+test('parses HDFC Millennia credit card statement with due dates, productName, and auto-tags', () => {
+	const text = `
+		HDFC BANK Millennia Credit Card Statement
+		Statement Date: 12/11/2026
+		Payment Due Date: 02/12/2026
+		Credit Card No. 518159XXXXXX0548
+		TOTAL CREDIT LIMIT (Including Cash) AVAILABLE CREDIT LIMIT AVAILABLE CASH LIMIT
+		C 1,87,000 C 1,86,765 C 74,800
+		TOTAL AMOUNT DUE C 235.00
+		MINIMUM AMOUNT DUE C 100.00
+		03/11/2026| 06:13 BPPY PYMT (Ref# 123) + C 926.00 l
+		05/11/2026| 19:20 SWIGGY INSTAMART C 199.00 l
+		07/11/2026| 10:05 NETFLIX.COM C 649.00 l
+	`;
+
+	const parsed = parseStatementPdf({
+		text,
+		from: 'statements@hdfcbank.net',
+		subject: 'Your HDFC Bank - Millennia Credit Card Statement - November-2026'
+	});
+
+	assert.ok(parsed);
+	assert.equal(parsed.institution, 'HDFC BANK');
+	assert.equal(parsed.accountNo, '0548');
+	assert.equal(parsed.productName, 'Millennia');
+	assert.equal(parsed.balance, 235);
+	assert.equal(parsed.minimumDue, 100);
+	assert.equal(parsed.dueDate, '2026-12-02');
+	assert.equal(parsed.statementDate, '2026-11-12');
+	assert.equal(parsed.creditLimit, 187000);
+	assert.equal(parsed.availableLimit, 186765);
+	assert.equal(parsed.transactions.length, 3);
+	assert.equal(parsed.transactions[0].amount, 926);
+	assert.equal(parsed.transactions[0].tag, 'Credit Bill');
+	assert.equal(parsed.transactions[0].excludeFromCashflow, true);
+	assert.equal(parsed.transactions[1].amount, -199);
+	assert.equal(parsed.transactions[2].tag, 'Subscription');
+});
+
+test('parses non-HDFC (ICICI) credit card statement via generic multi-issuer parser', () => {
+	const text = `
+		ICICI BANK Coral Credit Card Statement
+		Statement Date: 15-11-2026
+		Payment Due Date: 03-12-2026
+		Card No: 4375XXXXXXXX9012
+		Total Credit Limit: Rs. 2,50,000.00
+		Available Credit Limit: Rs. 2,38,500.00
+		Total Amount Due: Rs. 11,500.00
+		Minimum Amount Due: Rs. 575.00
+		10/11/2026 AMAZON PAY INDIA 1,500.00 DR
+		12/11/2026 CASHBACK CREDIT 250.00 CR
+	`;
+
+	const parsed = parseStatementPdf({
+		text,
+		from: 'credit_cards@icicibank.com',
+		subject: 'ICICI Bank Credit Card Statement',
+		filename: '6528XXXXXXXX8006_123891_Retail_Coral_NORM.pdf'
+	});
+
+	assert.ok(parsed);
+	assert.equal(parsed.institution, 'ICICI BANK');
+	assert.equal(parsed.accountNo, '9012');
+	assert.equal(parsed.productName, 'Coral');
+	assert.equal(parsed.balance, 11500);
+	assert.equal(parsed.minimumDue, 575);
+	assert.equal(parsed.dueDate, '2026-12-03');
+	assert.equal(parsed.transactions.length, 2);
+	assert.equal(parsed.transactions[0].amount, -1500);
+	assert.equal(parsed.transactions[0].tag, 'Shopping');
+	assert.equal(parsed.transactions[1].amount, 250);
+	assert.equal(parsed.transactions[1].tag, 'Cashback');
+	assert.equal(parsed.transactions[1].excludeFromCashflow, false);
+
+	const yesParsed = parseStatementPdf({
+		text: 'YES Bank Credit Card Statement\nCard No: XX1122\nTotal Amount Due: INR 500.00',
+		from: 'cards@yesbank.in',
+		subject: 'YES Bank Credit Card Statement'
+	});
+	assert.ok(yesParsed);
+	assert.equal(yesParsed.unsupported, true);
+});
+
+test('parses IndusInd, Axis, IDFC FIRST, and Kotak credit card statements', () => {
+	const indusindText = `
+INDUSIND BANK TIGER CREDIT CARD STATEMENT
+04/11/2026 To 03/12/2026
+03/12/2026
+1,78,000.00   1,77,221.88   35,600.00   35,600.00
+778.00 DR
+100.00
+778.12 DR
+23/12/2026   100.00
+4147XXXXXXXX0327 (Mention your full Credit Card No.)
+15/11/2026   DISTRICT DINING GURUGRAM IN   RESTAURANTS   0   2.00 CR
+15/11/2026   BIG TREE ENTERTAINMENT MUMBAI IN   CINEMA   8   778.18 DR
+	`;
+	const indus = parseStatementPdf({
+		text: indusindText,
+		from: 'creditcard.estatements@indusind.com',
+		subject: 'Your IndusInd Bank Credit Card statement for period 04-Nov-26 to 03-Dec-26'
+	});
+	assert.ok(indus);
+	assert.equal(indus.institution, 'INDUSIND BANK');
+	assert.equal(indus.accountNo, '0327');
+	assert.equal(indus.productName, 'TIGER');
+	assert.equal(indus.balance, 778);
+	assert.equal(indus.minimumDue, 100);
+	assert.equal(indus.dueDate, '2026-12-23');
+	assert.equal(indus.statementDate, '2026-12-03');
+	assert.equal(indus.creditLimit, 178000);
+	assert.equal(indus.availableLimit, 177221.88);
+	assert.equal(indus.transactions.length, 2);
+	assert.equal(indus.transactions[0].amount, 2);
+	assert.equal(indus.transactions[1].amount, -778.18);
+
+	const axisText = `
+PAYMENT SUMMARY
+Total Payment Due   Minimum Payment Due   Statement Period   Payment Due Date   Statement Generation Date
+03/11/2026 - 01/12/2026   21/12/2026   01/12/2026 415.80   Dr   100.00   Dr
+653047******8350   32,000.00   31,584.20   3,200.00
+Account Summary
+15/11/2026   DISTRICT DINING RZP   RESTAURANTS   2.00 Dr
+22/11/2026   UPI/DOMINOSPIZZA   RESTAURANTS   415.80 Dr
+**** End of Statement ****
+Neo Rupay Credit Card Statement
+	`;
+	const axis = parseStatementPdf({
+		text: axisText,
+		from: 'cc.statements@axis.bank.in',
+		subject: 'Your Axis Bank Neo Rupay Credit Card Statement ending XX50 - December 2026'
+	});
+	assert.ok(axis);
+	assert.equal(axis.accountNo, '8350');
+	assert.equal(axis.balance, 415.8);
+	assert.equal(axis.dueDate, '2026-12-21');
+	assert.equal(axis.transactions.length, 2);
+
+	const idfcText = `
+Credit Card Statement
+Payments & Refunds
+16/Dec/2026
+r 14,602.82 DR
+Minimum Amount Due
+r 293.00 DR
+Credit Limit
+r 2,30,000
+(FIRST Select XX4534)
+Statement Date: 01/Dec/2026
+Card Number: XXXX 4534
+30 Oct 26   AGODA.COM ABIAN HARM, Internet   Convert   3,352.46 DR
+03 Nov 26   BillDesk BBPS CC
+Payment/DP116307130145hUbggq   81,094.36 CR
+	`;
+	const idfc = parseStatementPdf({
+		text: idfcText,
+		from: 'statement@idfcfirst.bank.in',
+		subject: 'Your FIRST Select Credit Card Statement'
+	});
+	assert.ok(idfc);
+	assert.equal(idfc.accountNo, '4534');
+	assert.equal(idfc.productName, 'FIRST Select');
+	assert.equal(idfc.balance, 14602.82);
+	assert.equal(idfc.minimumDue, 293);
+	assert.equal(idfc.dueDate, '2026-12-16');
+	assert.equal(idfc.transactions.length, 2);
+	assert.equal(idfc.transactions[0].amount, -3352.46);
+	assert.equal(idfc.transactions[1].amount, 81094.36);
+
+	const kotakText = `
+Monthly statement for your   League Credit Card   X7272
+Credit limit   ₹ 1,17,000.00
+Available Credit limit   ₹ 1,17,000.00
+Billing Date   01-Dec-2026
+Total Amount Due (TAD)   ₹ 0.00
+Minimum Amount Due (MAD)   ₹ 0.00
+Due Date   No Payment Due
+Transactions Details from 02-Nov-2026 to 01-Dec-2026
+02-Nov-2026   AS0163061123262IP2R9   720.00 Cr
+15-Nov-2026   DISTRICT DINING RZP   GURUGRAM   IN   Restaurants   2.00
+Total Purchases   0.00
+	`;
+	const kotak = parseStatementPdf({
+		text: kotakText,
+		from: 'cardstatement@kotak.bank.in',
+		subject: 'Dec-2026 Statement for League Credit Card X7272'
+	});
+	assert.ok(kotak);
+	assert.equal(kotak.accountNo, '7272');
+	assert.equal(kotak.productName, 'League');
+	assert.equal(kotak.balance, 0);
+	assert.equal(kotak.dueDate, null);
+	assert.equal(kotak.transactions.length, 2);
+});
+
+test('parses UPI savings debit and credit card spend email alerts', () => {
+	const upiAlert = parseBankAlertEmail({
+		from: 'alerts@hdfcbank.net',
+		subject: 'Rs. 245.00 debited from A/c **1234',
+		body: 'Rs. 245.00 has been debited from A/c **1234 to VPA swiggy@icici on 05-12-26. Avl Bal is INR 42,100.50'
+	});
+	assert.ok(upiAlert);
+	assert.equal(upiAlert.accountType, 'savings');
+	assert.equal(upiAlert.institution, 'HDFC BANK');
+	assert.equal(upiAlert.last4, '1234');
+	assert.equal(upiAlert.amount, -245);
+	assert.equal(upiAlert.availableBalance, 42100.5);
+	assert.equal(upiAlert.tag, 'Food & Drinks');
+
+	const ccAlert = parseBankAlertEmail({
+		from: 'alerts@icicibank.com',
+		subject: 'Transaction alert on ICICI Bank Credit Card XX5678',
+		body: 'INR 1,499.00 spent on ICICI Bank Credit Card XX5678 at AMAZON on 06-Dec-26. Available Credit Limit: INR 85,000.00'
+	});
+	assert.ok(ccAlert);
+	assert.equal(ccAlert.accountType, 'credit');
+	assert.equal(ccAlert.institution, 'ICICI BANK');
+	assert.equal(ccAlert.last4, '5678');
+	assert.equal(ccAlert.amount, -1499);
+	assert.equal(ccAlert.availableLimit, 85000);
+	assert.equal(ccAlert.tag, 'Shopping');
+
+	const rupayCcUpiAlert = parseBankAlertEmail({
+		from: 'alerts@hdfcbank.bank.in',
+		subject: '❗ You have done a UPI txn. Check details!',
+		body: `We're sharing this alert to help you quickly check a recent UPI transaction made using your RuPay Credit Card.
+
+Transaction Details:
+Rs.3936.00 has been debited from your RuPay Credit Card (ending 5121)
+Paid to ******ITCH@ybl
+Date: 11-12-26
+UPI Transaction Reference Number: 465310092564`
+	});
+	assert.ok(rupayCcUpiAlert);
+	assert.equal(rupayCcUpiAlert.accountType, 'credit');
+	assert.equal(rupayCcUpiAlert.institution, 'HDFC BANK');
+	assert.equal(rupayCcUpiAlert.last4, '5121');
+	assert.equal(rupayCcUpiAlert.amount, -3936);
+	assert.equal(rupayCcUpiAlert.merchant, '******ITCH@ybl');
+
+	const amexAlert = parseBankAlertEmail({
+		from: 'American Express <donotreply@communication.americanexpress.co.in>',
+		subject: 'Your transaction update',
+		body: 'A transaction has been initiated on your Card. Account ending: 1009. Date: 03-12-2026. Merchant: UBER. Amount: INR 173.69'
+	});
+	assert.ok(amexAlert);
+	assert.equal(amexAlert.institution, 'AMERICAN EXPRESS');
+	assert.equal(amexAlert.accountType, 'credit');
+	assert.equal(amexAlert.last4, '1009');
+	assert.equal(amexAlert.amount, -173.69);
+	assert.equal(amexAlert.merchant, 'UBER');
+	assert.equal(amexAlert.date.toISOString().slice(0, 10), '2026-12-03');
+});
+
+test('parses SBI YONO savings account statement and generates SBI mobile+DOB password', () => {
+	const pwds = getCandidatePdfPasswords({
+		name: 'Yashash Pugalia',
+		dob: '2004-11-15',
+		phone: '9876512345',
+		institution: 'STATE BANK OF INDIA'
+	});
+	assert.ok(pwds.includes('12345151104'));
+
+	const sbiText = `
+		Account Summary
+		Date of Statement   :   10-12-2026
+		Uncleared Amount
+		Clear Balance
+		:
+		:
+		Account open Date   :
+		12,863.69CR
+		: CIF Number
+		: Account Number
+		: Product
+		: IFSC Code
+		91167988923
+		41784127860
+		REGULAR SB CHQ-INDIVIDUALS
+		SBIN0031502
+		Statement From   : 01-11-2026 to 30-11-2026
+		STATEMENT OF ACCOUNT
+		State Bank of India
+		02/11/2026   02/11/2026   WDL TFR
+		UPI/DR/630660872024/Axis
+		Ban/UTIB/axisbbpsbi/UPI
+		0097690162095 AT 31502 RAM
+		MANDIR
+		-   720.00   -   78,934.45
+		02/11/2026   02/11/2026   DEP TFR
+		UPI/CR/630645973475/YASHASH
+		/DCBL/yashash151/UPI
+		0097732162091 AT 31502 RAM
+		MANDIR
+		-   -   2,852.51   81,786.96
+	`;
+
+	const parsed = parseStatementPdf({
+		text: sbiText,
+		from: 'yonobysbi@alerts.sbi.bank.in',
+		subject: 'Email Statement'
+	});
+
+	assert.ok(parsed);
+	assert.equal(parsed.type, 'savings');
+	assert.equal(parsed.institution, 'STATE BANK OF INDIA');
+	assert.equal(parsed.accountNo, '41784127860');
+	assert.equal(parsed.ifsc, 'SBIN0031502');
+	assert.equal(parsed.balance, 12863.69);
+	assert.equal(parsed.periodStart, '2026-11-01');
+	assert.equal(parsed.statementDate, '2026-12-10');
+	assert.equal(parsed.transactions.length, 2);
+	assert.equal(parsed.transactions[0].amount, -720);
+	assert.equal(parsed.transactions[0].merchant, 'Axis Ban');
+	assert.equal(parsed.transactions[1].amount, 2852.51);
+	assert.equal(parsed.transactions[1].merchant, 'YASHASH');
+});
+
+test('generates candidate PDF passwords and infers credit card meta', () => {
+	const pwds = getCandidatePdfPasswords({
+		name: 'Yashash Pugalia',
+		dob: '1998-05-14',
+		institution: 'AXIS BANK'
+	});
+	assert.ok(pwds.includes('YASH1405'));
+	assert.ok(pwds.includes('14051998'));
+
+	const sbiPwds = getCandidatePdfPasswords({
+		dob: '1982-09-16',
+		phone: '9876512345',
+		institution: 'STATE BANK OF INDIA'
+	});
+	assert.equal(sbiPwds[0], '12345160982');
+
+	const prevKey = process.env.DATA_ENCRYPTION_KEY;
+	process.env.DATA_ENCRYPTION_KEY =
+		'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+	try {
+		const hdfcSavingsPwds = getCandidatePdfPasswords({
+			name: 'Yashash Pugalia',
+			dob: '1998-05-14',
+			customPasswords: getSavedAccountPdfPasswords(
+				[
+					{ institution: 'HDFC BANK', type: 'savings', pdfPassword: encryptSecret('12345678') },
+					{ institution: 'ICICI BANK', type: 'savings', pdfPassword: encryptSecret('other') }
+				],
+				'HDFC BANK',
+				'savings'
+			),
+			institution: 'HDFC BANK',
+			accountType: 'savings'
+		});
+		assert.deepEqual(hdfcSavingsPwds, ['12345678']);
+	} finally {
+		if (prevKey === undefined) delete process.env.DATA_ENCRYPTION_KEY;
+		else process.env.DATA_ENCRYPTION_KEY = prevKey;
+	}
+
+	const hdfcCcPwds = getCandidatePdfPasswords({
+		name: 'Yashash Pugalia',
+		dob: '1998-05-14',
+		customPassword: '12345678',
+		institution: 'HDFC BANK',
+		accountType: 'credit'
+	});
+	assert.deepEqual(hdfcCcPwds, ['12345678', 'YASH1405', 'yash1405']);
+
+	assert.equal(
+		inferAccountTypeFromHeader(
+			'statements@hdfcbank.net Your HDFC Bank - Millennia Credit Card Statement'
+		),
+		'credit'
+	);
+	assert.equal(
+		inferAccountTypeFromHeader('Your HDFC Bank Savings Account Statement - Nov 2026'),
+		'savings'
+	);
+	assert.equal(inferAccountTypeFromHeader('Your HDFC Bank E-Statement'), null);
+
+	const meta = inferTransactionMeta('CRED CLUB PAYMENT', 15000);
+	assert.equal(meta.tag, 'Credit Bill');
+	assert.equal(meta.excludeFromCashflow, true);
+});
+
+test('parses bank savings account statement PDF with period, closing balance, and transactions', () => {
+	const text = `
+		HDFC BANK Savings Account Statement
+		Account No: 50100123456789
+		Statement Period: 01/11/2026 to 30/11/2026
+		01/11/2026 OPENING BALANCE 40,000.00
+		05/11/2026 UPI-SWIGGY-ORDER 245.00 39,755.00
+		10/11/2026 NEFT SALARY CREDIT 50,000.00 89,755.00
+		Closing Balance: Rs. 89,755.00
+	`;
+
+	const parsed = parseStatementPdf({
+		text,
+		from: 'statements@hdfcbank.net',
+		subject: 'Your HDFC Bank Savings Account Statement - Nov 2026'
+	});
+
+	assert.ok(parsed);
+	assert.equal(parsed.type, 'savings');
+	assert.equal(parsed.institution, 'HDFC BANK');
+	assert.equal(parsed.accountNo, '50100123456789');
+	assert.equal(parsed.periodStart, '2026-11-01');
+	assert.equal(parsed.statementDate, '2026-11-30');
+	assert.equal(parsed.balance, 89755);
+	assert.equal(parsed.transactions.length, 2);
+	assert.equal(parsed.transactions[0].amount, -245);
+	assert.equal(parsed.transactions[1].amount, 50000);
+	assert.equal(parsed.transactions[1].tag, 'Salary');
+	assert.equal(parsed.transactions[1].excludeFromCashflow, false);
+});
+
+test('parses HDFC netbanking savings statement with DD/MM/YY rows, wrapped narrations, and summary balance', () => {
+	const hdfcSavingsText = `
+Date   Narration   Chq./Ref.No.   Value Dt   Withdrawal Amt.   Deposit Amt.   Closing Balance 
+02/11/26   NEFT CR-YESB0000001-ZERODHA BROKING
+LTD-
+YESF363066098327   02/11/26   50,813.19   208,189.47
+DSCNB A/C-TEST USER-YESF3630660983
+27
+03/11/26   UPI-TEST USER-*********11-7@OKICI   0000132287470369   03/11/26   50,000.00   158,189.47
+CI-SBIN0031502-132287470369-UPI
+15/11/26   POS 406584XXXXXX2120 631907452900 15NOV2   0000631907452900   15/11/26   2.00   158,187.47
+6 12:55:20 GURUGRAM DISTRICT DINING RZP
+17/11/26   CRV POS 406584******2120   DISTRICT D   000000000000000   17/11/26   2.00   158,189.47 
+STATEMENT SUMMARY :- 
+Opening Balance   Dr Count   Cr Count   Debits   Credits   Closing Bal 
+157,376.28   2   2   50,002.00   50,815.19   158,189.47 
+Page No .: 1 
+Statement of account From : 01/11/2026   To : 30/11/2026
+Cust ID   : 12345678
+Account No   : 50100192059999   Imperia
+RTGS/NEFT IFSC : HDFC0001672   MICR : 110240203
+Account Type   : SAVINGS A/C - RESIDENT(100) 
+HDFC BANK LIMITED 
+	`;
+
+	const parsed = parseStatementPdf({
+		text: hdfcSavingsText,
+		subject: 'Acct Statement_9999_10122026_11.09.23.pdf'
+	});
+
+	assert.ok(parsed);
+	assert.equal(parsed.type, 'savings');
+	assert.equal(parsed.institution, 'HDFC BANK');
+	assert.equal(parsed.accountNo, '50100192059999');
+	assert.equal(parsed.ifsc, 'HDFC0001672');
+	assert.equal(parsed.periodStart, '2026-11-01');
+	assert.equal(parsed.statementDate, '2026-11-30');
+	assert.equal(parsed.balance, 158189.47);
+	assert.equal(parsed.transactions.length, 4);
+	assert.equal(parsed.transactions[0].amount, 50813.19);
+	assert.equal(parsed.transactions[0].tag, 'Investment');
+	assert.ok(parsed.transactions[0].description.includes('ZERODHA BROKING LTD- DSCNB'));
+	assert.equal(parsed.transactions[1].amount, -50000);
+	assert.ok(parsed.transactions[1].description.includes('CI-SBIN0031502'));
+	assert.equal(parsed.transactions[2].amount, -2);
+	assert.ok(parsed.transactions[2].description.includes('GURUGRAM DISTRICT DINING RZP'));
+	assert.equal(parsed.transactions[3].amount, 2);
+});
+
+test('builds deterministic R2 keys and SigV4 presigned URLs', () => {
+	const key = buildStatementStorageKey({
+		userId: 7,
+		accountId: 12,
+		statementDate: '2026-11-30',
+		uniquePart: 'msg_abc/123'
+	});
+	assert.equal(key, 'statements/7/12/2026-11-30_msg_abc123.pdf');
+	assert.equal(
+		sha256Hex('abc'),
+		'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+	);
+
+	const url = createPresignedPdfUrl(
+		key,
+		'hdfc "nov".pdf',
+		60,
+		{
+			accountId: 'acc123',
+			accessKeyId: 'key123',
+			secretAccessKey: 'secret123',
+			bucketName: 'prosper-mint'
+		},
+		new Date('2026-12-01T00:00:00.000Z')
+	);
+	const parsed = new URL(url);
+	assert.equal(parsed.host, 'acc123.r2.cloudflarestorage.com');
+	assert.equal(parsed.pathname, '/prosper-mint/statements/7/12/2026-11-30_msg_abc123.pdf');
+	assert.equal(parsed.searchParams.get('X-Amz-Algorithm'), 'AWS4-HMAC-SHA256');
+	assert.equal(parsed.searchParams.get('X-Amz-Credential'), 'key123/20261201/auto/s3/aws4_request');
+	assert.equal(parsed.searchParams.get('X-Amz-Expires'), '60');
+	assert.equal(
+		parsed.searchParams.get('response-content-disposition'),
+		'inline; filename="hdfc nov.pdf"'
+	);
+	assert.match(parsed.searchParams.get('X-Amz-Signature') ?? '', /^[a-f0-9]{64}$/);
+});
+
+function buildMinimalPdf(line?: string): Uint8Array {
+	const stream = line ? `BT\n/F1 12 Tf\n72 720 Td\n(${line}) Tj\nET\n` : '';
+	const header = '%PDF-1.4\n';
+	const o1 = '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n';
+	const o2 = '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n';
+	const o3 = line
+		? '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n'
+		: '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>\nendobj\n';
+	const o4 = '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n';
+	const o5 = `5 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}endstream\nendobj\n`;
+	const objs = line ? [o1, o2, o3, o4, o5] : [o1, o2, o3];
+	const offsets: number[] = [];
+	let cursor = header.length;
+	for (const obj of objs) {
+		offsets.push(cursor);
+		cursor += obj.length;
+	}
+	const pad = (n: number) => String(n).padStart(10, '0');
+	const xref =
+		`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` +
+		offsets.map((off) => `${pad(off)} 00000 n \n`).join('');
+	const trailer = `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${cursor}\n%%EOF\n`;
+	return new TextEncoder().encode(header + objs.join('') + xref + trailer);
+}
+
+test('decryptPdfBytes and extractPdfText handle plain and AES-256 encrypted PDFs', async () => {
+	const plain = buildMinimalPdf('HDFC Millennia Statement');
+	const unchanged = await decryptPdfBytes(plain, ['12345160982']);
+	assert.equal(unchanged.decrypted, false);
+	assert.equal(unchanged.bytes.byteLength, plain.byteLength);
+
+	const plainExtracted = await extractPdfText(plain, []);
+	assert.equal(plainExtracted.pageCount, 1);
+	assert.equal(plainExtracted.matchedPassword, '');
+	assert.match(plainExtracted.text, /HDFC Millennia Statement/);
+
+	const { default: createQpdf } = await import('@neslinesli93/qpdf-wasm');
+	const { createRequire } = await import('node:module');
+	const { pathToFileURL } = await import('node:url');
+	const wasmPath = createRequire(
+		import.meta.url || pathToFileURL(`${process.cwd()}/package.json`).href
+	).resolve('@neslinesli93/qpdf-wasm/dist/qpdf.wasm');
+	const qpdf = (await createQpdf({ locateFile: () => wasmPath })) as unknown as {
+		callMain: (args: string[]) => number;
+		FS: { writeFile: (p: string, d: Uint8Array) => void; readFile: (p: string) => Uint8Array };
+	};
+	qpdf.FS.writeFile('/test_plain.pdf', plain);
+	assert.equal(
+		qpdf.callMain([
+			'--encrypt',
+			'12345160982',
+			'ownerpass',
+			'256',
+			'--',
+			'/test_plain.pdf',
+			'/test_enc.pdf'
+		]),
+		0
+	);
+	const encrypted = qpdf.FS.readFile('/test_enc.pdf').slice();
+	assert.ok(Buffer.from(encrypted).includes('/Encrypt'));
+
+	const extracted = await extractPdfText(encrypted, ['wrong', '12345160982']);
+	assert.equal(extracted.pageCount, 1);
+	assert.equal(extracted.matchedPassword, '12345160982');
+	assert.match(extracted.text, /HDFC Millennia Statement/);
+	await assert.rejects(() => extractPdfText(encrypted, ['wrong']), /PDF_PASSWORD_FAILED/);
+
+	const decrypted = await decryptPdfBytes(encrypted, ['wrong', '12345160982']);
+	assert.equal(decrypted.decrypted, true);
+	assert.equal(Buffer.from(decrypted.bytes).includes('/Encrypt'), false);
+	assert.ok(Buffer.from(decrypted.bytes).subarray(0, 5).toString('utf8') === '%PDF-');
+});
+
+test('builds monthly end-of-month closing balance series from statement closing balances', () => {
+	const accounts = [
+		{ id: 1, type: 'savings', balance: 158189.47 },
+		{ id: 2, type: 'savings', balance: 12863.69 },
+		{ id: 3, type: 'cash', balance: 1500 }
+	];
+	const cycles = [
+		{ accountId: 1, statementDate: '2026-09-30', closingBalance: 120000 },
+		{ accountId: 1, statementDate: '2026-11-30', closingBalance: 158189.47 },
+		{ accountId: 2, statementDate: '2026-10-31', closingBalance: 10000 },
+		{ accountId: 2, statementDate: '2026-12-10', closingBalance: 12863.69 }
+	];
+
+	const series = buildMonthlyCashSeries(accounts, cycles, new Date('2026-12-10T12:00:00+05:30'));
+	assert.deepEqual(series, [
+		{ ym: '2026-09', label: 'Sep 2026', balance: 121500 },
+		{ ym: '2026-10', label: 'Oct 2026', balance: 131500 },
+		{ ym: '2026-11', label: 'Nov 2026', balance: 169689.47 },
+		{ ym: '2026-12', label: 'Dec 2026', balance: 172553.16 }
+	]);
+
+	// Excluding account 1 updates all monthly points to only include accounts 2 + 3.
+	const onlySbiAndCash = buildMonthlyCashSeries(
+		accounts.filter((a) => a.id !== 1),
+		cycles,
+		new Date('2026-12-10T12:00:00+05:30')
+	);
+	assert.deepEqual(onlySbiAndCash, [
+		{ ym: '2026-10', label: 'Oct 2026', balance: 11500 },
+		{ ym: '2026-11', label: 'Nov 2026', balance: 11500 },
+		{ ym: '2026-12', label: 'Dec 2026', balance: 14363.69 }
+	]);
+
+	// Fallback when no statements exist for selected accounts.
+	const cashOnly = buildMonthlyCashSeries(
+		[{ id: 3, type: 'cash', balance: 1500 }],
+		cycles,
+		new Date('2026-12-10T12:00:00+05:30')
+	);
+	assert.deepEqual(cashOnly, [{ ym: '2026-12', label: 'Dec 2026', balance: 1500 }]);
+});
+
+test('verifyCronRequest enforces CRON_SECRET bearer auth', () => {
+	const prev = process.env.CRON_SECRET;
+	try {
+		delete process.env.CRON_SECRET;
+		const unconfigured = verifyCronRequest(new Request('https://example.com/api/cron/test'));
+		assert.equal(unconfigured?.status, 500);
+
+		process.env.CRON_SECRET = 'super-secret';
+		const missing = verifyCronRequest(new Request('https://example.com/api/cron/test'));
+		assert.equal(missing?.status, 401);
+
+		const wrong = verifyCronRequest(
+			new Request('https://example.com/api/cron/test', {
+				headers: { authorization: 'Bearer wrong' }
+			})
+		);
+		assert.equal(wrong?.status, 401);
+
+		const valid = verifyCronRequest(
+			new Request('https://example.com/api/cron/test', {
+				headers: { authorization: 'Bearer super-secret' }
+			})
+		);
+		assert.equal(valid, null);
+	} finally {
+		if (prev === undefined) delete process.env.CRON_SECRET;
+		else process.env.CRON_SECRET = prev;
+	}
+});
+
+test('calculateNetWorthBreakdown computes liquid assets and card debt', () => {
+	const breakdown = calculateNetWorthBreakdown(
+		[
+			{ type: 'savings', balance: 50000, includeInNetWorth: true, status: 'active' },
+			{ type: 'savings', balance: 99999, includeInNetWorth: false, status: 'active' },
+			{ type: 'cash', balance: 2000, includeInNetWorth: true, status: 'closed' },
+			{ type: 'credit', balance: 12000, includeInNetWorth: true, status: 'active' },
+			{ type: 'credit', balance: -500, includeInNetWorth: true, status: 'active' }
+		]
+	);
+
+	assert.deepEqual(breakdown, {
+		liquid: 50000,
+		debt: 12000,
+		totalAssets: 50000,
+		netWorth: 38000
+	});
+});
+
+test('encryptSecret and decryptSecret roundtrip AES-256-GCM and reject plaintext', () => {
+	const prev = process.env.DATA_ENCRYPTION_KEY;
+	process.env.DATA_ENCRYPTION_KEY =
+		'0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+	try {
+		const enc = encryptSecret('ABCDE1234F');
+		assert.ok(enc.startsWith('enc:v1:'));
+		assert.notEqual(enc, 'ABCDE1234F');
+		assert.equal(decryptSecret(enc), 'ABCDE1234F');
+		assert.throws(() => decryptSecret('legacy_plain'), /Invalid encrypted secret format/);
+		assert.deepEqual(
+			getSavedAccountPdfPasswords(
+				[{ institution: 'DCB BANK', type: 'savings', pdfPassword: enc }],
+				'DCB BANK',
+				'savings'
+			),
+			['ABCDE1234F']
+		);
+	} finally {
+		if (prev === undefined) delete process.env.DATA_ENCRYPTION_KEY;
+		else process.env.DATA_ENCRYPTION_KEY = prev;
+	}
+});

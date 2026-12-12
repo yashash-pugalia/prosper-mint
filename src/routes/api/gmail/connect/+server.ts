@@ -1,0 +1,39 @@
+import { createGmailOAuthClient } from '#lib/server/gmail.ts';
+import { redirect, type RequestEvent } from '@sveltejs/kit';
+import { generateCodeVerifier, generateState } from 'arctic';
+
+export async function GET(event: RequestEvent): Promise<Response> {
+	if (!event.locals.user) {
+		redirect(303, '/login');
+	}
+
+	const state = generateState();
+	const codeVerifier = generateCodeVerifier();
+	const gmailOAuth = createGmailOAuthClient(event.url.origin);
+
+	const url = gmailOAuth.createAuthorizationURL(state, codeVerifier, [
+		'email',
+		'https://www.googleapis.com/auth/gmail.readonly'
+	]);
+	// Request offline access + consent so Google returns a refresh_token for background/later sync
+	url.searchParams.set('access_type', 'offline');
+	url.searchParams.set('prompt', 'consent');
+
+	event.cookies.set('GMAIL_OAUTH_STATE', state, {
+		path: '/',
+		secure: import.meta.env.PROD,
+		httpOnly: true,
+		maxAge: 60 * 10,
+		sameSite: 'lax'
+	});
+
+	event.cookies.set('GMAIL_OAUTH_CODE_VERIFIER', codeVerifier, {
+		path: '/',
+		secure: import.meta.env.PROD,
+		httpOnly: true,
+		maxAge: 60 * 10,
+		sameSite: 'lax'
+	});
+
+	redirect(302, url.toString(), { external: ['https://accounts.google.com'] });
+}
