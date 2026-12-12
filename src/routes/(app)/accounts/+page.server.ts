@@ -175,7 +175,7 @@ async function resolveUnlockProfile(
 		dob = dobInput;
 	}
 	let phone = user.phone ?? null;
-	if (phoneInput && phoneInput.replace(/\D/g, '').length >= 5 && phoneInput !== phone) {
+	if (phoneInput && /^\d{10}$/.test(phoneInput) && phoneInput !== phone) {
 		patch.phone = phoneInput;
 		phone = phoneInput;
 	}

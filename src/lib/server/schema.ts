@@ -16,8 +16,8 @@ export const userTable = pgTable('userTable', {
 	createdAt: timestamp('createdAt').defaultNow().notNull(),
 	email: text('email').unique(),
 	name: text('name'),
-	dob: date('dob', { mode: 'string' }), // YYYY-MM-DD, used for statement PDF password generation
-	phone: text('phone') // used for SBI savings statement PDF password (last 5 digits + DDMMYY)
+	dob: date('dob', { mode: 'string' }),
+	phone: text('phone')
 });
 export const sessionTable = pgTable('sessionTable', {
 	id: text('id').primaryKey(),
