@@ -43,7 +43,7 @@ export const actions = {
 					'Content-Type': 'application/json'
 				},
 				body: JSON.stringify({
-					from: RESEND_FROM || 'Prosper Mint <onboarding@resend.dev>',
+					from: RESEND_FROM || 'Prosper Mint <login@prosper.yashash.com>',
 					to: [email],
 					subject: `Your Prosper Mint login code: ${code}`,
 					text: `Your one-time login code is ${code}. It expires in 10 minutes.`
