@@ -56,13 +56,14 @@ export function parseBankAlertEmail(input: {
 	const last4 = acctMatch[1];
 
 	const isCredit = /\b(?:credited|received|deposited|refund|refunded|reversed)\b/i.test(combined);
-	const isStrictDebit = /\b(?:debited|spent|paid|withdrawn|purchase of)\b/i.test(combined);
+	const isStrictDebit = /\b(?:debited|spent|paid|withdrawn|purchase of|transaction has been initiated)\b/i.test(combined);
 	const isDebit = isStrictDebit || /\b(?:used|transaction of)\b/i.test(combined);
 	if (!isCredit && !isDebit) return null;
 
 	const amount = isCredit && !isStrictDebit ? absAmount : -absAmount;
 
 	const merchantMatch =
+		combined.match(/\bMerchant:\s*([A-Za-z0-9@&*_ -]{2,48}?)(?:[.,]\s*|\s+(?:Amount|Date):|$)/i) ??
 		combined.match(
 			/\b(?:Paid\s+to|VPA)\s+([A-Za-z0-9@._\- &*]{2,48}?)(?:\s+(?:on|via|using|Date)\b|\s+Avl|\s+Info|\.|,|$)/i
 		) ??
@@ -77,7 +78,12 @@ export function parseBankAlertEmail(input: {
 	const availVal = availMatch ? Number(availMatch[1].replace(/,/g, '')) : null;
 
 	const meta = inferTransactionMeta(`${merchant} ${input.subject}`, amount);
-	const parsedDate = input.dateHeader ? new Date(input.dateHeader) : new Date();
+	const amexDate = combined.match(/\bDate:\s*(\d{2})-(\d{2})-(\d{4})\b/i);
+	const parsedDate = amexDate
+		? new Date(Date.UTC(Number(amexDate[3]), Number(amexDate[2]) - 1, Number(amexDate[1])))
+		: input.dateHeader
+			? new Date(input.dateHeader)
+			: new Date();
 	const date = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
 
 	return {

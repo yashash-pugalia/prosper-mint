@@ -257,7 +257,7 @@ export async function fetchBankAlertEmails(
 		}
 		const recent = await searchGmailMessages(
 			accessToken,
-			'(from:bank.in OR from:alerts@hdfcbank.bank.in OR from:icicibank.com OR from:axisbank.com OR from:sbi.co.in) newer_than:14d -filename:pdf',
+			'(from:bank.in OR from:alerts@hdfcbank.bank.in OR from:icicibank.com OR from:axisbank.com OR from:sbi.co.in OR from:communication.americanexpress.co.in) newer_than:14d -filename:pdf',
 			20
 		);
 		messageIds = recent.map((m) => m.id);

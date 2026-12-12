@@ -64,6 +64,7 @@ export function inferAccountTypeFromHeader(header: string): 'savings' | 'credit'
 /** Infers a bank key from a sender email/name or PDF text. */
 export function inferInstitutionFromSender(from: string): string | null {
 	const upper = from.toUpperCase();
+	if (upper.includes('AMERICAN EXPRESS') || upper.includes('AMEX')) return 'AMERICAN EXPRESS';
 	if (upper.includes('HDFC')) return 'HDFC BANK';
 	if (upper.includes('ICICI')) return 'ICICI BANK';
 	if (upper.includes('AXIS')) return 'AXIS BANK';

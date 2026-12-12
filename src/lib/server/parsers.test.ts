@@ -256,6 +256,19 @@ UPI Transaction Reference Number: 465310092564`
 	assert.equal(rupayCcUpiAlert.last4, '5121');
 	assert.equal(rupayCcUpiAlert.amount, -3936);
 	assert.equal(rupayCcUpiAlert.merchant, '******ITCH@ybl');
+
+	const amexAlert = parseBankAlertEmail({
+		from: 'American Express <donotreply@communication.americanexpress.co.in>',
+		subject: 'Your transaction update',
+		body: 'A transaction has been initiated on your Card. Account ending: 1009. Date: 03-12-2026. Merchant: UBER. Amount: INR 173.69'
+	});
+	assert.ok(amexAlert);
+	assert.equal(amexAlert.institution, 'AMERICAN EXPRESS');
+	assert.equal(amexAlert.accountType, 'credit');
+	assert.equal(amexAlert.last4, '1009');
+	assert.equal(amexAlert.amount, -173.69);
+	assert.equal(amexAlert.merchant, 'UBER');
+	assert.equal(amexAlert.date.toISOString().slice(0, 10), '2026-12-03');
 });
 
 test('parses SBI YONO savings account statement and generates SBI mobile+DOB password', () => {
