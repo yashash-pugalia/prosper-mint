@@ -57,7 +57,7 @@ export const accountTable = pgTable('accountTable', {
 	dueDate: date('dueDate', { mode: 'string' }),
 	statementDate: date('statementDate', { mode: 'string' }),
 	includeInNetWorth: boolean('includeInNetWorth').default(true).notNull(),
-	isClosed: boolean('isClosed').default(false).notNull(),
+	status: text('status').$type<'active' | 'closed'>().default('active').notNull(),
 	parentAccountId: integer('parentAccountId'),
 	pdfPassword: text('pdfPassword'),
 	lastSyncedAt: timestamp('lastSyncedAt', { withTimezone: true, mode: 'date' })
@@ -99,7 +99,7 @@ export const transactionTable = pgTable('transactionTable', {
 	merchant: text('merchant'),
 	notes: text('notes'),
 	tag: text('tag'),
-	source: text('source').$type<'manual' | 'csv' | 'email'>().default('manual').notNull(),
+	source: text('source').$type<'manual' | 'email'>().default('manual').notNull(),
 	gmailMessageId: text('gmailMessageId').unique(),
 	gmailConnectionId: integer('gmailConnectionId').references(() => gmailConnectionTable.id, {
 		onDelete: 'set null'

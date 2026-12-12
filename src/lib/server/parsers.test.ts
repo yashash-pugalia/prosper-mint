@@ -691,11 +691,11 @@ test('verifyCronRequest enforces CRON_SECRET bearer auth', () => {
 test('calculateNetWorthBreakdown computes liquid, investments, custom entries, and debt', () => {
 	const breakdown = calculateNetWorthBreakdown(
 		[
-			{ type: 'savings', balance: 50000, includeInNetWorth: true, isClosed: false },
-			{ type: 'savings', balance: 99999, includeInNetWorth: false, isClosed: false },
-			{ type: 'cash', balance: 2000, includeInNetWorth: true, isClosed: true },
-			{ type: 'credit', balance: 12000, includeInNetWorth: true, isClosed: false },
-			{ type: 'credit', balance: -500, includeInNetWorth: true, isClosed: false }
+			{ type: 'savings', balance: 50000, includeInNetWorth: true, status: 'active' },
+			{ type: 'savings', balance: 99999, includeInNetWorth: false, status: 'active' },
+			{ type: 'cash', balance: 2000, includeInNetWorth: true, status: 'closed' },
+			{ type: 'credit', balance: 12000, includeInNetWorth: true, status: 'active' },
+			{ type: 'credit', balance: -500, includeInNetWorth: true, status: 'active' }
 		],
 		[
 			{ type: 'stocks', name: 'TCS', quantity: 10, amount: 3000 },

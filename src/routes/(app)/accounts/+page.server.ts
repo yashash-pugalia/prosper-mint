@@ -310,8 +310,8 @@ export const actions = {
 		if (formData.has('includeInNetWorth')) {
 			patch.includeInNetWorth = formData.get('includeInNetWorth') === 'true';
 		}
-		if (formData.has('isClosed')) {
-			patch.isClosed = formData.get('isClosed') === 'true';
+		if (formData.has('status')) {
+			patch.status = formData.get('status') === 'closed' ? 'closed' : 'active';
 		}
 		if (formData.get('clearPdfPassword') === 'true') {
 			patch.pdfPassword = null;

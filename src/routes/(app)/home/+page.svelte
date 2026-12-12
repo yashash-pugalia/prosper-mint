@@ -69,8 +69,12 @@
 		})
 	);
 
-	const cashAccounts = $derived(data.accounts.filter((a) => a.type !== 'credit' && !a.isClosed));
-	const creditCards = $derived(data.accounts.filter((a) => a.type === 'credit' && !a.isClosed));
+	const cashAccounts = $derived(
+		data.accounts.filter((a) => a.type !== 'credit' && a.status !== 'closed')
+	);
+	const creditCards = $derived(
+		data.accounts.filter((a) => a.type === 'credit' && a.status !== 'closed')
+	);
 
 	let excludedIds = $state<number[]>(
 		untrack(() => data.accounts.filter((a) => !a.includeInNetWorth).map((a) => a.id))

@@ -32,13 +32,13 @@ export function calculateNetWorthBreakdown(
 		type: string;
 		balance: number | null;
 		includeInNetWorth: boolean;
-		isClosed: boolean;
+		status: string;
 	}[],
 	investments: { type: string; name: string; quantity: number; amount: number }[],
 	customEntries: { kind: string; amount: number | null }[],
 	stockPrices: Map<string, number> = new Map()
 ): NetWorthTotals {
-	const activeAccounts = accounts.filter((a) => a.includeInNetWorth && !a.isClosed);
+	const activeAccounts = accounts.filter((a) => a.includeInNetWorth && a.status !== 'closed');
 	const liquid = activeAccounts
 		.filter((a) => a.type !== 'credit')
 		.reduce((s, a) => s + (a.balance || 0), 0);

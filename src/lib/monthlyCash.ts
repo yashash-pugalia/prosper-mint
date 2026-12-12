@@ -2,7 +2,7 @@ export interface MonthlyCashAccount {
 	id: number;
 	type: string;
 	balance: number;
-	isClosed?: boolean;
+	status?: string;
 }
 
 export interface StatementClosingPoint {
@@ -76,7 +76,7 @@ export function buildMonthlyCashSeries(
 	now: Date = new Date()
 ): MonthlyCashPoint[] {
 	const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-	const included = accounts.filter((a) => a.type !== 'credit' && !a.isClosed);
+	const included = accounts.filter((a) => a.type !== 'credit' && a.status !== 'closed');
 	const currentTotal = Math.round(included.reduce((s, a) => s + (a.balance || 0), 0) * 100) / 100;
 
 	if (included.length === 0) {

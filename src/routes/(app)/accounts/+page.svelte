@@ -424,7 +424,9 @@
 							onclick={() => selectAccount(acc.id)}
 							class="relative flex flex-col justify-between min-w-48 max-w-60 p-3 rounded-xl border text-left transition-colors duration-100 shrink-0 {isSelected
 								? 'bg-primary text-primary-foreground border-primary shadow-sm'
-								: 'bg-card hover:bg-muted/70'} {acc.isClosed && !isSelected ? 'opacity-60' : ''}"
+								: 'bg-card hover:bg-muted/70'} {acc.status === 'closed' && !isSelected
+								? 'opacity-60'
+								: ''}"
 						>
 							<div class="flex items-center justify-between gap-2 w-full">
 								<div class="flex items-center gap-1.5 min-w-0">
@@ -474,7 +476,7 @@
 			{#if activeAccount.type === 'savings'}
 				<div
 					class="bg-card rounded-2xl border shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12"
-					class:opacity-60={activeAccount.isClosed}
+					class:opacity-60={activeAccount.status === 'closed'}
 				>
 					<div
 						class="md:col-span-6 flex flex-col justify-between border-b md:border-b-0 md:border-r"
@@ -490,7 +492,7 @@
 										<span class="text-xs opacity-60 ml-1.5">{activeAccount.institution}</span>
 									{/if}
 								</div>
-								{#if activeAccount.isClosed}
+								{#if activeAccount.status === 'closed'}
 									<Badge variant="secondary" class="text-[10px]">Closed</Badge>
 								{/if}
 								{#if !activeAccount.includeInNetWorth}
@@ -1242,15 +1244,18 @@
 					<span class="text-sm">Mark Account Closed</span>
 					<Switch
 						size="sm"
-						bind:checked={editingAccount.isClosed}
+						checked={editingAccount.status === 'closed'}
 						onCheckedChange={(checked) => {
+							if (!editingAccount) return;
+							const nextStatus = checked ? 'closed' : 'active';
+							editingAccount.status = nextStatus;
 							const f = document.getElementById('account-edit-form') as HTMLFormElement | null;
-							const hidden = f?.querySelector<HTMLInputElement>('input[name="isClosed"]');
-							if (hidden) hidden.value = String(checked);
+							const hidden = f?.querySelector<HTMLInputElement>('input[name="status"]');
+							if (hidden) hidden.value = nextStatus;
 							f?.requestSubmit();
 						}}
 					/>
-					<input type="hidden" name="isClosed" value={String(editingAccount.isClosed)} />
+					<input type="hidden" name="status" value={editingAccount.status} />
 				</label>
 
 				<div class="flex justify-between gap-2 mt-2">
