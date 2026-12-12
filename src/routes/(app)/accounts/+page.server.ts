@@ -319,18 +319,6 @@ export const actions = {
 			const pdfPwd = formData.get('pdfPassword')?.toString().trim();
 			if (pdfPwd) patch.pdfPassword = encryptSecret(pdfPwd);
 		}
-		if (formData.has('parentAccountId')) {
-			const p = Number(formData.get('parentAccountId'));
-			if (Number.isInteger(p) && p > 0 && p !== id) {
-				const [parent] = await db
-					.select({ id: accountTable.id })
-					.from(accountTable)
-					.where(and(eq(accountTable.id, p), eq(accountTable.userId, userId)));
-				patch.parentAccountId = parent?.id ?? null;
-			} else {
-				patch.parentAccountId = null;
-			}
-		}
 
 		if (Object.keys(patch).length === 0) return { message: 'No changes.' };
 

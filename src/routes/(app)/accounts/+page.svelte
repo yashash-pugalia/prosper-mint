@@ -1172,25 +1172,6 @@
 					/>
 				</div>
 
-				{#if editingAccount.type === 'credit'}
-					<div class="flex flex-col gap-1">
-						<Label for="edit-parent-card" class="text-xs">Add-on of Primary Card (optional)</Label>
-						<NativeSelect.Root
-							id="edit-parent-card"
-							name="parentAccountId"
-							class="w-full"
-							value={editingAccount.parentAccountId ?? ''}
-						>
-							<NativeSelect.Option value="">None (Primary Card)</NativeSelect.Option>
-							{#each creditCards.filter((c) => c.id !== editingAccount?.id) as card}
-								<NativeSelect.Option value={card.id}>
-									{card.cardName || card.institution} **{card.accountNo.slice(-4)}
-								</NativeSelect.Option>
-							{/each}
-						</NativeSelect.Root>
-					</div>
-				{/if}
-
 				{#if editingAccount.type === 'savings' || editingAccount.type === 'credit'}
 					<div class="flex flex-col gap-1">
 						<div class="flex items-center justify-between">

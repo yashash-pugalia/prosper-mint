@@ -58,7 +58,6 @@ export const accountTable = pgTable('accountTable', {
 	statementDate: date('statementDate', { mode: 'string' }),
 	includeInNetWorth: boolean('includeInNetWorth').default(true).notNull(),
 	status: text('status').$type<'active' | 'closed'>().default('active').notNull(),
-	parentAccountId: integer('parentAccountId'),
 	pdfPassword: text('pdfPassword'),
 	lastSyncedAt: timestamp('lastSyncedAt', { withTimezone: true, mode: 'date' })
 });
