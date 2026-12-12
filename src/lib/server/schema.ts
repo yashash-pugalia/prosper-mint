@@ -52,7 +52,7 @@ export const accountTable = pgTable('accountTable', {
 		.references(() => userTable.id, { onDelete: 'cascade' }),
 	creditLimit: real('creditLimit'),
 	availableLimit: real('availableLimit'),
-	cardName: text('cardName'),
+	productName: text('cardName'),
 	minimumDue: real('minimumDue'),
 	dueDate: date('dueDate', { mode: 'string' }),
 	statementDate: date('statementDate', { mode: 'string' }),

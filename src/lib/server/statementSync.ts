@@ -70,7 +70,7 @@ export async function findOrCreateStatementAccount(opts: {
 							statementDate: opts.item.statementDate ?? match.statementDate
 						}
 					: {}),
-				cardName: match.cardName ?? opts.item.cardName,
+				productName: match.productName ?? opts.item.productName,
 				ifsc: opts.item.ifsc ?? match.ifsc,
 				...(encryptedPdfPassword ? { pdfPassword: encryptedPdfPassword } : {}),
 				lastSyncedAt: new Date()
@@ -92,7 +92,7 @@ export async function findOrCreateStatementAccount(opts: {
 			balance: opts.item.balance ?? 0,
 			creditLimit: opts.item.creditLimit ?? null,
 			availableLimit: opts.item.availableLimit ?? null,
-			cardName: opts.item.cardName ?? null,
+			productName: opts.item.productName ?? null,
 			minimumDue: opts.item.minimumDue ?? null,
 			dueDate: opts.item.dueDate ?? null,
 			statementDate: opts.item.statementDate ?? null,

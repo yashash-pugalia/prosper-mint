@@ -16,7 +16,7 @@ import { decryptPdfBytes } from './pdfDecrypt';
 import { extractPdfText } from './pdfText';
 import { parseStatementPdf } from './statementParser';
 
-test('parses HDFC Millennia credit card statement with due dates, cardName, and auto-tags', () => {
+test('parses HDFC Millennia credit card statement with due dates, productName, and auto-tags', () => {
 	const text = `
 		HDFC BANK Millennia Credit Card Statement
 		Statement Date: 12/11/2026
@@ -40,7 +40,7 @@ test('parses HDFC Millennia credit card statement with due dates, cardName, and 
 	assert.ok(parsed);
 	assert.equal(parsed.institution, 'HDFC BANK');
 	assert.equal(parsed.accountNo, '0548');
-	assert.equal(parsed.cardName, 'Millennia');
+	assert.equal(parsed.productName, 'Millennia');
 	assert.equal(parsed.balance, 235);
 	assert.equal(parsed.minimumDue, 100);
 	assert.equal(parsed.dueDate, '2026-12-02');
@@ -79,7 +79,7 @@ test('parses non-HDFC (ICICI) credit card statement via generic multi-issuer par
 	assert.ok(parsed);
 	assert.equal(parsed.institution, 'ICICI BANK');
 	assert.equal(parsed.accountNo, '9012');
-	assert.equal(parsed.cardName, 'Coral');
+	assert.equal(parsed.productName, 'Coral');
 	assert.equal(parsed.balance, 11500);
 	assert.equal(parsed.minimumDue, 575);
 	assert.equal(parsed.dueDate, '2026-12-03');
@@ -121,7 +121,7 @@ INDUSIND BANK TIGER CREDIT CARD STATEMENT
 	assert.ok(indus);
 	assert.equal(indus.institution, 'INDUSIND BANK');
 	assert.equal(indus.accountNo, '0327');
-	assert.equal(indus.cardName, 'TIGER');
+	assert.equal(indus.productName, 'TIGER');
 	assert.equal(indus.balance, 778);
 	assert.equal(indus.minimumDue, 100);
 	assert.equal(indus.dueDate, '2026-12-23');
@@ -177,7 +177,7 @@ Payment/DP116307130145hUbggq   81,094.36 CR
 	});
 	assert.ok(idfc);
 	assert.equal(idfc.accountNo, '4534');
-	assert.equal(idfc.cardName, 'FIRST Select');
+	assert.equal(idfc.productName, 'FIRST Select');
 	assert.equal(idfc.balance, 14602.82);
 	assert.equal(idfc.minimumDue, 293);
 	assert.equal(idfc.dueDate, '2026-12-16');
@@ -205,7 +205,7 @@ Total Purchases   0.00
 	});
 	assert.ok(kotak);
 	assert.equal(kotak.accountNo, '7272');
-	assert.equal(kotak.cardName, 'League');
+	assert.equal(kotak.productName, 'League');
 	assert.equal(kotak.balance, 0);
 	assert.equal(kotak.dueDate, null);
 	assert.equal(kotak.transactions.length, 2);

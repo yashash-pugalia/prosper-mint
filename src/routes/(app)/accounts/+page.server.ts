@@ -282,7 +282,7 @@ export const actions = {
 			userId,
 			type,
 			institution: type === 'cash' ? 'CASH' : 'WALLET',
-			cardName: name,
+			productName: name,
 			accountNo,
 			balance,
 			includeInNetWorth: true
@@ -300,8 +300,8 @@ export const actions = {
 		if (!id) return fail(400, { message: 'Account id is required.' });
 
 		const patch: Partial<typeof accountTable.$inferInsert> = {};
-		if (formData.has('cardName')) {
-			patch.cardName = formData.get('cardName')?.toString().trim() || null;
+		if (formData.has('productName')) {
+			patch.productName = formData.get('productName')?.toString().trim() || null;
 		}
 		if (formData.has('balance')) {
 			const bal = Number(formData.get('balance'));

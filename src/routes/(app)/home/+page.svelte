@@ -261,7 +261,7 @@
 							<BankLogo institution={account.institution} />
 							<div class="grow min-w-0">
 								<div class="text-xs font-semibold truncate">
-									{account.cardName || account.institution}
+									{account.productName || account.institution}
 								</div>
 								<div class="text-[11px] opacity-60 font-mono">**{account.accountNo.slice(-4)}</div>
 							</div>
@@ -607,7 +607,7 @@
 									<BankLogo institution={card.institution} />
 									<div class="min-w-0">
 										<div class="font-medium truncate">
-											{card.cardName || card.institution} Bill
+											{card.productName || card.institution} Bill
 										</div>
 										<div class="text-xs opacity-60">
 											{cycle.dueDate ? `Due ${cycle.dueDate}` : 'Statement due'}

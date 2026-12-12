@@ -18,7 +18,7 @@ export interface ParsedAccountCandidate {
 	balance: number;
 	creditLimit: number | null;
 	availableLimit: number | null;
-	cardName: string | null;
+	productName: string | null;
 	minimumDue: number | null;
 	dueDate: string | null; // YYYY-MM-DD
 	statementDate: string | null; // YYYY-MM-DD
@@ -201,16 +201,16 @@ export function parseHdfcCreditCardStatement(
 		/STATEMENT DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4}|[0-9]{1,2}\s+[A-Za-z]{3}\s+[0-9]{4})/i
 	);
 
-	const cardNameMatch =
+	const productNameMatch =
 		text.match(/([A-Za-z0-9+&\- ]+?)\s+Credit Card\s+Statement/i) ??
 		sourceSubject.match(/-\s*([A-Za-z0-9+&\- ]+?)\s+Credit Card/i) ??
 		text.match(/([A-Za-z0-9+& ]+?)\s+HDFC Bank\s+Credit Card/i);
-	const cleanedCardName = cardNameMatch?.[1]
+	const cleanedProductName = productNameMatch?.[1]
 		?.replace(/HDFC\s*Bank/gi, '')
 		.replace(/^[\s\-–:]+|[\s\-–:]+$/g, '')
 		.trim();
-	const cardName = cleanedCardName || 'HDFC Card';
-	const label = `${cardName} Credit Card`.trim();
+	const productName = cleanedProductName || 'HDFC Card';
+	const label = `${productName} Credit Card`.trim();
 
 	return {
 		type: 'credit',
@@ -219,7 +219,7 @@ export function parseHdfcCreditCardStatement(
 		balance,
 		creditLimit,
 		availableLimit,
-		cardName,
+		productName,
 		minimumDue,
 		dueDate,
 		statementDate,
@@ -264,8 +264,8 @@ export function parseIndusIndCreditCardStatement(
 			: parseIndianNumber(duesBlock[1])
 		: 0;
 
-	const cardNameMatch = text.match(/INDUSIND\s+BANK\s+([A-Za-z0-9 ]{2,25}?)\s+CREDIT\s+CARD\s+STATEMENT/i);
-	const cardName = cardNameMatch ? cardNameMatch[1].trim() : 'IndusInd Card';
+	const productNameMatch = text.match(/INDUSIND\s+BANK\s+([A-Za-z0-9 ]{2,25}?)\s+CREDIT\s+CARD\s+STATEMENT/i);
+	const productName = productNameMatch ? productNameMatch[1].trim() : 'IndusInd Card';
 
 	const transactions: ParsedTransaction[] = [];
 	const txnRegex = /^(\d{2}\/\d{2}\/\d{4})\s+(.+?)\s+\d+\s+([\d,]+\.\d{2})\s+(CR|DR)\b/gm;
@@ -284,11 +284,11 @@ export function parseIndusIndCreditCardStatement(
 		balance,
 		creditLimit,
 		availableLimit,
-		cardName,
+		productName,
 		minimumDue,
 		dueDate,
 		statementDate,
-		label: `${cardName} Credit Card`.trim(),
+		label: `${productName} Credit Card`.trim(),
 		sourceSubject,
 		transactions
 	};
@@ -321,11 +321,11 @@ export function parseAxisCreditCardStatement(
 	const creditLimit = limitMatch ? parseIndianNumber(limitMatch[1]) : null;
 	const availableLimit = limitMatch ? parseIndianNumber(limitMatch[2]) : null;
 
-	const cardNameMatch =
+	const productNameMatch =
 		text.match(/([A-Za-z0-9 ]{3,30}?)\s+Credit Card Statement/i) ??
 		sourceSubject.match(/Axis Bank\s+([A-Za-z0-9 ]{3,30}?)\s+Credit Card/i);
-	const rawName = cardNameMatch?.[1]?.trim();
-	const cardName = rawName && /[A-Za-z]/.test(rawName) ? rawName : 'Axis Card';
+	const rawName = productNameMatch?.[1]?.trim();
+	const productName = rawName && /[A-Za-z]/.test(rawName) ? rawName : 'Axis Card';
 
 	const transactions: ParsedTransaction[] = [];
 	const txnSection = text.split(/Account Summary/i)[1]?.split(/\*\*\*\*\s*End of Statement/i)[0] ?? text;
@@ -345,11 +345,11 @@ export function parseAxisCreditCardStatement(
 		balance,
 		creditLimit,
 		availableLimit,
-		cardName,
+		productName,
 		minimumDue,
 		dueDate,
 		statementDate,
-		label: `${cardName} Credit Card`.trim(),
+		label: `${productName} Credit Card`.trim(),
 		sourceSubject,
 		transactions
 	};
@@ -366,7 +366,7 @@ export function parseIdfcCreditCardStatement(
 	const accountNo = cardMatch?.[2] ?? cardMatch?.[1];
 	if (!accountNo || !/^\d{4}$/.test(accountNo)) return null;
 
-	const cardName =
+	const productName =
 		(cardMatch?.[2] ? cardMatch[1].trim() : null) ??
 		sourceSubject.match(/Your\s+([A-Za-z0-9 ]+?)\s+Credit Card/i)?.[1]?.trim() ??
 		'IDFC FIRST Card';
@@ -413,11 +413,11 @@ export function parseIdfcCreditCardStatement(
 		balance,
 		creditLimit,
 		availableLimit: null,
-		cardName,
+		productName,
 		minimumDue,
 		dueDate,
 		statementDate,
-		label: `${cardName} Credit Card`.trim(),
+		label: `${productName} Credit Card`.trim(),
 		sourceSubject,
 		transactions
 	};
@@ -433,10 +433,10 @@ export function parseKotakCreditCardStatement(
 	if (!cardMatch) return null;
 	const accountNo = cardMatch[1];
 
-	const cardNameMatch =
+	const productNameMatch =
 		text.match(/Monthly statement for your\s+([A-Za-z0-9 ]+?)\s+Credit Card/i) ??
 		sourceSubject.match(/Statement for\s+([A-Za-z0-9 ]+?)\s+Credit Card/i);
-	const cardName = cardNameMatch?.[1]?.trim() || 'Kotak Card';
+	const productName = productNameMatch?.[1]?.trim() || 'Kotak Card';
 
 	const creditLimit = extractAmountAfterLabel(text, /Credit limit\s+₹\s*([\d,]+\.\d{2})/i);
 	const availableLimit = extractAmountAfterLabel(
@@ -470,11 +470,11 @@ export function parseKotakCreditCardStatement(
 		balance,
 		creditLimit,
 		availableLimit,
-		cardName,
+		productName,
 		minimumDue,
 		dueDate,
 		statementDate,
-		label: `${cardName} Credit Card`.trim(),
+		label: `${productName} Credit Card`.trim(),
 		sourceSubject,
 		transactions
 	};
@@ -539,7 +539,7 @@ export function parseIciciCreditCardStatement(
 		text.match(/(Coral|Rubyx|Sapphiro|Emeralde|Amazon Pay|Platinum|HPCL|Manchester|Adani|MakeMyTrip)\b/i)?.[1] ??
 		sourceSubject.match(/ICICI Bank\s+([A-Za-z0-9 ]{3,25}?)\s+Credit Card/i)?.[1] ??
 		filenameCardMatch?.[1]?.replace(/_/g, ' ');
-	const cardName = rawCardName && /[A-Za-z]/.test(rawCardName) ? rawCardName.trim() : 'ICICI Card';
+	const productName = rawCardName && /[A-Za-z]/.test(rawCardName) ? rawCardName.trim() : 'ICICI Card';
 
 	return {
 		type: 'credit',
@@ -548,11 +548,11 @@ export function parseIciciCreditCardStatement(
 		balance,
 		creditLimit,
 		availableLimit,
-		cardName,
+		productName,
 		minimumDue,
 		dueDate,
 		statementDate,
-		label: `${cardName} Credit Card`.trim(),
+		label: `${productName} Credit Card`.trim(),
 		sourceSubject,
 		transactions: transactions.length > 0 ? transactions : parseGenericStatementTransactions(text)
 	};
@@ -602,7 +602,7 @@ export function parseGenericCreditCardStatement(
 		sourceSubject.match(/([A-Za-z0-9 ]{3,30}?)\s+Credit Card/i)
 	)?.[1]?.trim();
 	const shortBank = institution.replace(/\s*BANK$/i, '').trim();
-	const cardName =
+	const productName =
 		rawCardName && /[A-Za-z]/.test(rawCardName) ? rawCardName : `${shortBank} Card`;
 
 	return {
@@ -612,11 +612,11 @@ export function parseGenericCreditCardStatement(
 		balance,
 		creditLimit,
 		availableLimit,
-		cardName,
+		productName,
 		minimumDue,
 		dueDate,
 		statementDate,
-		label: `${cardName} Credit Card`.trim(),
+		label: `${productName} Credit Card`.trim(),
 		sourceSubject,
 		transactions: parseGenericStatementTransactions(text)
 	};
@@ -901,7 +901,7 @@ export function parseBankAccountStatement(
 		balance,
 		creditLimit: null,
 		availableLimit: null,
-		cardName: null,
+		productName: null,
 		minimumDue: null,
 		dueDate: null,
 		statementDate,

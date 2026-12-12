@@ -72,7 +72,7 @@ export const load = async ({ locals, url }) => {
 				id: accountTable.id,
 				institution: accountTable.institution,
 				accountNo: accountTable.accountNo,
-				cardName: accountTable.cardName
+				productName: accountTable.productName
 			})
 			.from(accountTable)
 			.where(and(eq(accountTable.userId, userId), eq(accountTable.type, 'credit')))

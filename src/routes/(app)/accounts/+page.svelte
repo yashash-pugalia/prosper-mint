@@ -102,7 +102,7 @@
 		balance: number;
 		creditLimit: number | null;
 		availableLimit: number | null;
-		cardName: string | null;
+		productName: string | null;
 		minimumDue: number | null;
 		dueDate: string | null;
 		statementDate: string | null;
@@ -442,7 +442,7 @@
 								{/if}
 							</div>
 							<div class="font-semibold text-sm mt-2 truncate">
-								{acc.cardName ||
+								{acc.productName ||
 									(acc.type === 'credit'
 										? 'Credit Card'
 										: acc.type === 'savings'
@@ -486,9 +486,9 @@
 								<BankLogo institution={activeAccount.institution} />
 								<div class="min-w-0">
 									<span class="font-semibold text-sm tracking-wide">
-										{activeAccount.cardName || activeAccount.institution}
+										{activeAccount.productName || activeAccount.institution}
 									</span>
-									{#if activeAccount.cardName}
+									{#if activeAccount.productName}
 										<span class="text-xs opacity-60 ml-1.5">{activeAccount.institution}</span>
 									{/if}
 								</div>
@@ -697,7 +697,7 @@
 						<div class="p-4 sm:p-5 flex flex-col justify-between col-span-2 sm:col-span-1">
 							<div>
 								<div class="text-xs font-medium opacity-60 truncate">
-									{activeAccount.cardName || activeAccount.institution}
+									{activeAccount.productName || activeAccount.institution}
 								</div>
 								<div class="font-mono font-semibold text-lg mt-1">
 									**** {activeAccount.accountNo.slice(-4)}
@@ -841,7 +841,7 @@
 						<div class="min-w-0">
 							<div class="flex items-center gap-2">
 								<span class="font-bold text-base truncate">
-									{activeAccount.cardName || activeAccount.institution}
+									{activeAccount.productName || activeAccount.institution}
 								</span>
 								<Badge variant="secondary" class="text-[10px] uppercase">
 									{activeAccount.type}
@@ -897,7 +897,7 @@
 					<div class="flex items-center gap-2">
 						<span class="font-semibold text-sm">Recent Transactions</span>
 						<span class="text-xs opacity-60 truncate max-w-48">
-							{activeAccount.cardName || activeAccount.institution}
+							{activeAccount.productName || activeAccount.institution}
 						</span>
 					</div>
 					<div class="flex items-center gap-3 text-xs tabular-nums">
@@ -1151,8 +1151,8 @@
 					<Input
 						id="edit-name"
 						type="text"
-						name="cardName"
-						value={editingAccount.cardName ?? ''}
+						name="productName"
+						value={editingAccount.productName ?? ''}
 						placeholder={editingAccount.type === 'credit'
 							? 'e.g. Millennia, Swiggy, Tata Neu Plus'
 							: editingAccount.institution}
@@ -1634,8 +1634,8 @@
 								<div class="flex flex-wrap items-center gap-2">
 									<BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
 									<span class="font-semibold text-sm">{acc.institution}</span>
-									{#if acc.cardName}
-										<Badge variant="secondary">{acc.cardName}</Badge>
+									{#if acc.productName}
+										<Badge variant="secondary">{acc.productName}</Badge>
 									{/if}
 									<Badge variant="outline">
 										{acc.type === 'credit' ? 'Credit Card' : 'Savings'}
