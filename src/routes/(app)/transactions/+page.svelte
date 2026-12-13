@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatInr } from '#lib/index.ts';
 	import { deserialize, enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -44,15 +45,6 @@
 	});
 
 	let addModalKind = $state<'expense' | 'income'>('expense');
-
-	function formatInr(amount: number, forceDecimals = false) {
-		const abs = Math.abs(amount);
-		const frac = forceDecimals || abs % 1 !== 0 ? 2 : 0;
-		return abs.toLocaleString('en-IN', {
-			minimumFractionDigits: frac,
-			maximumFractionDigits: frac
-		});
-	}
 
 	function openDetails(t: (typeof data.transactions)[number]) {
 		showDetailsId = showDetailsId === t.id ? 0 : t.id;
@@ -276,9 +268,9 @@
 							<h3 class="font-semibold text-sm">{group.label}</h3>
 							<div class="flex gap-2.5 sm:gap-3 text-xs opacity-70 tabular-nums">
 								<span>{group.items.length} transaction(s)</span>
-								<span>-₹{formatInr(groupOut)}</span>
+								<span>{formatInr(groupOut)}</span>
 								<span class="text-emerald-600 dark:text-emerald-400">
-									+₹{formatInr(groupIn)}
+									+{formatInr(groupIn)}
 								</span>
 							</div>
 						</div>
@@ -338,7 +330,7 @@
 												? 'text-emerald-600 dark:text-emerald-400'
 												: ''}"
 										>
-											{t.amount > 0 ? '+' : '-'} ₹{formatInr(t.amount)}
+											{formatInr(t.amount, { signed: true })}
 										</span>
 										<div class="flex items-center gap-1.5 min-w-0 justify-end">
 											{#if t.tag}
@@ -416,7 +408,7 @@
 													? 'text-emerald-600 dark:text-emerald-400'
 													: ''}"
 											>
-												{t.amount > 0 ? '+' : '-'}₹{formatInr(t.amount)}
+												{formatInr(t.amount, { signed: true })}
 											</Table.Cell>
 											<Table.Cell class="max-w-64">
 												<div class="font-medium text-sm truncate">
@@ -483,11 +475,11 @@
 						<div class="flex items-center gap-3 text-sm font-semibold tabular-nums">
 							{#if selectedIn > 0}
 								<span class="text-emerald-600 dark:text-emerald-400">
-									+₹{formatInr(selectedIn)}
+									+{formatInr(selectedIn)}
 								</span>
 							{/if}
 							{#if selectedOut < 0}
-								<span class="text-muted-foreground">-₹{formatInr(selectedOut)}</span>
+								<span class="text-muted-foreground">{formatInr(selectedOut)}</span>
 							{/if}
 							{#if selectedIn === 0 && selectedOut === 0}
 								<span class="text-muted-foreground">₹0</span>
@@ -748,7 +740,7 @@
 								? 'text-emerald-600 dark:text-emerald-400'
 								: ''}"
 						>
-							{t.amount > 0 ? '+' : '-'}₹{formatInr(t.amount)}
+							{formatInr(t.amount, { signed: true })}
 						</div>
 
 						<NativeSelect.Root
@@ -842,7 +834,7 @@
 									{#each data.ccStatements as stmt}
 										<NativeSelect.Option value={stmt.id}>
 											{stmt.productName || stmt.institution} **{stmt.accountNo.slice(-4)} · due {stmt.dueDate ??
-												'—'} · ₹{stmt.totalAmountDue}
+												'—'} · {formatInr(stmt.totalAmountDue)}
 										</NativeSelect.Option>
 									{/each}
 								</NativeSelect.Root>

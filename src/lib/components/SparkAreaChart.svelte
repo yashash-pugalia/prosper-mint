@@ -1,4 +1,5 @@
 <script lang="ts" generics="T extends Record<string, any> & { label: string }">
+	import { formatInr } from '#lib/index.ts';
 	import * as Chart from '#lib/components/ui/chart/index.js';
 	import { Area, AreaChart, LinearGradient } from 'layerchart';
 
@@ -6,14 +7,12 @@
 		data,
 		yKey,
 		seriesLabel,
-		fractionDigits = 0,
 		hovered = $bindable(null),
 		class: className = 'h-36 w-full aspect-auto'
 	}: {
 		data: T[];
 		yKey: keyof T & string;
 		seriesLabel: string;
-		fractionDigits?: number;
 		hovered?: T | null;
 		class?: string;
 	} = $props();
@@ -49,11 +48,6 @@
 			theme: { light: '#16a34a', dark: '#22c55e' }
 		}
 	} satisfies Chart.ChartConfig);
-
-	const formatSignedInr = (val: number) =>
-		`${val < 0 ? '-' : ''}₹${Math.abs(val).toLocaleString('en-IN', {
-			maximumFractionDigits: fractionDigits
-		})}`;
 </script>
 
 <Chart.Container config={chartConfig} class={className}>
@@ -106,7 +100,7 @@
 					<div class="flex flex-1 items-center justify-between gap-4 leading-none">
 						<span class="text-muted-foreground">{name}</span>
 						<span class="font-mono font-medium text-foreground tabular-nums">
-							{formatSignedInr(Number(value ?? 0))}
+							{formatInr(Number(value ?? 0))}
 						</span>
 					</div>
 				{/snippet}

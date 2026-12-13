@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { formatInr } from '#lib/index.ts';
 	import BankLogo from '#lib/components/BankLogo.svelte';
 	import SparkAreaChart from '#lib/components/SparkAreaChart.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -81,7 +82,7 @@
 				label: `${new Date(pointYear, pointMonth - 1).toLocaleString('en-US', { month: 'short' })} ${pointYear}`
 			};
 		});
-		return { points, delta: points.at(-1)!.netWorth - points[0].netWorth };
+		return { points };
 	});
 
 	const currentMonthKey = monthKey(now);
@@ -228,16 +229,6 @@
 			.slice(0, 5);
 	});
 
-	const formatInr = (val: number, maxFrac = 0) =>
-		Math.abs(val).toLocaleString('en-IN', {
-			maximumFractionDigits: maxFrac
-		});
-
-	const formatSmartInr = (val: number) =>
-		Math.abs(val).toLocaleString('en-IN', {
-			maximumFractionDigits: Math.abs(val) % 1 === 0 ? 0 : 2
-		});
-
 	const monthlyPoints = $derived(
 		buildMonthlyCashSeries(includedCashAccounts, data.accountStatements ?? [], now)
 	);
@@ -272,7 +263,7 @@
 		<div class="bg-card border rounded-2xl px-4 py-2 shadow-sm flex items-center justify-between sm:justify-start gap-3 w-full sm:w-auto">
 			<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Net Worth</span>
 			<span class="text-base font-bold tabular-nums">
-				{data.netWorth.netWorth < 0 ? '-' : ''}₹{formatInr(data.netWorth.netWorth)}
+				{formatInr(data.netWorth.netWorth)}
 			</span>
 		</div>
 	</div>
@@ -292,15 +283,8 @@
 		</div>
 		<div class="flex items-baseline justify-between gap-3 mt-1">
 			<div class="text-2xl font-bold tabular-nums">
-				{(hoveredNetWorth?.netWorth ?? data.netWorth.netWorth) < 0 ? '-' : ''}₹{formatInr(
-					hoveredNetWorth?.netWorth ?? data.netWorth.netWorth
-				)}
+				{formatInr(hoveredNetWorth?.netWorth ?? data.netWorth.netWorth)}
 			</div>
-			{#if netWorthHistory.points.length > 1}
-				<div class="text-xs font-semibold tabular-nums {netWorthHistory.delta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'}">
-					{netWorthHistory.delta >= 0 ? '+' : '-'}₹{formatInr(netWorthHistory.delta)}
-				</div>
-			{/if}
 		</div>
 		<div class="mt-2 -mx-4 sm:-mx-5 h-32">
 			<SparkAreaChart
@@ -363,7 +347,7 @@
 								<div class="text-[11px] opacity-60 font-mono">**{account.accountNo.slice(-4)}</div>
 							</div>
 							<span class="text-sm font-semibold tabular-nums shrink-0">
-								₹{formatInr(account.balance)}
+								{formatInr(account.balance)}
 							</span>
 						</button>
 					{/each}
@@ -374,7 +358,7 @@
 				<div class="mt-auto pt-3 border-t flex items-center justify-between text-xs">
 					<span class="uppercase tracking-wider opacity-60 font-semibold">Cards Due</span>
 					<a href="/accounts" class="font-semibold tabular-nums hover:underline">
-						₹{formatInr(totalCardDue)} ({latestCardDues.length})
+						{formatInr(totalCardDue)} ({latestCardDues.length})
 					</a>
 				</div>
 			{/if}
@@ -389,10 +373,7 @@
 						₹ Cumulative Cash
 					</span>
 					<div class="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums mt-2">
-						<span class="text-xl align-top mr-0.5 font-semibold opacity-75">₹</span>{formatInr(
-							hoveredPoint ? hoveredPoint.balance : includedCash,
-							hoveredPoint ? 2 : 0
-						)}
+						<span class="text-xl align-top mr-0.5 font-semibold opacity-75">₹</span>{formatInr(hoveredPoint ? hoveredPoint.balance : includedCash, { symbol: false })}
 					</div>
 				</div>
 				<span class="text-xs opacity-60 tabular-nums mt-0.5">
@@ -411,7 +392,6 @@
 					data={monthlyPoints}
 					yKey="balance"
 					seriesLabel="Closing balance"
-					fractionDigits={2}
 					bind:hovered={hoveredPoint}
 					class="h-full w-full aspect-auto"
 				/>
@@ -444,19 +424,19 @@
 					<span
 						class="text-xl sm:text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400"
 					>
-						<span class="text-sm font-medium mr-1">+</span>₹{formatInr(incoming)}
+						<span class="text-sm font-medium mr-1">+</span>{formatInr(incoming)}
 					</span>
 					<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Incoming</span>
 				</div>
 				<div class="py-3 flex items-center justify-between">
 					<span class="text-xl sm:text-2xl font-bold tabular-nums">
-						<span class="text-sm font-medium mr-1 opacity-60">-</span>₹{formatInr(outgoing)}
+						<span class="text-sm font-medium mr-1 opacity-60">-</span>{formatInr(outgoing)}
 					</span>
 					<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Outgoing</span>
 				</div>
 				<div class="py-3 flex items-center justify-between">
 					<span class="text-xl sm:text-2xl font-bold tabular-nums">
-						{netFlow < 0 ? '-' : '+'}₹{formatInr(netFlow)}
+						{formatInr(netFlow, { signed: true })}
 					</span>
 					<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Net</span>
 				</div>
@@ -464,7 +444,7 @@
 
 			{#if monthlyAvg}
 				<p class="text-[11px] text-muted-foreground border-t pt-2.5 tabular-nums">
-					Monthly avg. +₹{formatInr(monthlyAvg.avgIn)}, -₹{formatInr(monthlyAvg.avgOut)} over last {monthlyAvg.count}
+					Monthly avg. +{formatInr(monthlyAvg.avgIn)}, -{formatInr(monthlyAvg.avgOut)} over last {monthlyAvg.count}
 					months.
 				</p>
 			{/if}
@@ -532,7 +512,7 @@
 														{row?.tag ?? 'Spent'}
 													</span>
 													<span class="font-mono font-medium text-foreground tabular-nums">
-														₹{formatInr(Number(value ?? 0))} ({row?.pct ?? 0}%)
+														{formatInr(Number(value ?? 0))} ({row?.pct ?? 0}%)
 													</span>
 												</div>
 											{/snippet}
@@ -549,7 +529,7 @@
 									{activeCategory?.tag ?? 'Total'}
 								</span>
 								<span class="text-sm font-bold tabular-nums leading-tight mt-0.5">
-									₹{formatInr(activeCategory ? activeCategory.total : outgoing)}
+									{formatInr(activeCategory ? activeCategory.total : outgoing)}
 								</span>
 								{#if activeCategory}
 									<span class="text-[10px] opacity-60 tabular-nums">{activeCategory.pct}%</span>
@@ -572,7 +552,7 @@
 										<span class="font-medium truncate">{item.tag}</span>
 									</span>
 									<span class="tabular-nums shrink-0 font-semibold">
-										₹{formatInr(item.total)}
+										{formatInr(item.total)}
 										<span class="opacity-50 font-normal ml-0.5">{item.pct}%</span>
 									</span>
 								</a>
@@ -593,7 +573,7 @@
 									class="py-1.5 flex items-center justify-between gap-2 text-xs hover:text-primary transition-colors"
 								>
 									<span class="truncate font-medium">{m.merchant}</span>
-									<span class="font-semibold tabular-nums shrink-0">₹{formatInr(m.total)}</span>
+									<span class="font-semibold tabular-nums shrink-0">{formatInr(m.total)}</span>
 								</a>
 							{/each}
 						</div>
@@ -671,7 +651,7 @@
 									? 'text-emerald-600 dark:text-emerald-400'
 									: ''}"
 							>
-								{transaction.amount > 0 ? '+' : '-'}₹{formatSmartInr(transaction.amount)}
+								{formatInr(transaction.amount, { signed: true })}
 							</span>
 						</a>
 					{/each}
@@ -712,7 +692,7 @@
 									</div>
 								</div>
 								<span class="font-semibold tabular-nums shrink-0">
-									₹{formatInr(cycle.totalAmountDue)}
+									{formatInr(cycle.totalAmountDue)}
 								</span>
 							</div>
 						{/if}

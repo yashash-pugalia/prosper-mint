@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatInr } from '#lib/index.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -33,7 +34,8 @@
 			id: 'HDFC BANK',
 			label: 'HDFC Bank',
 			supports: ['credit', 'savings'],
-			query: 'from:Emailstatements.cards@hdfcbank.bank.in has:attachment filename:pdf newer_than:90d'
+			query:
+				'from:Emailstatements.cards@hdfcbank.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'ICICI BANK',
@@ -384,38 +386,38 @@
 								Reconnect
 							</Button>
 						{:else}
-						<form
-							action="?/sync"
-							method="post"
-							use:enhance={() => {
-								syncingId = conn.id;
-								return async ({ result, update }) => {
-									await update();
-									// update() only reloads data on success; a failed sync can still flip the connection to 'error'.
-									if (result.type === 'failure') await invalidateAll();
-									syncingId = 0;
-								};
-							}}
-						>
-							<input type="hidden" name="connectionId" value={conn.id} />
-				<span title={data.hasAccounts ? '' : 'Add an account first'} class="inline-flex">
-					<Button
-						variant="secondary"
-						size="xs"
-						class="sm:h-8 sm:px-2.5 rounded-xl"
-						type="submit"
-						disabled={!data.hasAccounts || syncingId === conn.id}
-					>
-						{#if syncingId === conn.id}
-							<iconify-icon icon="lucide:loader-circle" class="animate-spin"></iconify-icon>
-							Syncing...
-						{:else}
-							<iconify-icon icon="lucide:refresh-cw"></iconify-icon>
-							Sync
-						{/if}
-					</Button>
-				</span>
-						</form>
+							<form
+								action="?/sync"
+								method="post"
+								use:enhance={() => {
+									syncingId = conn.id;
+									return async ({ result, update }) => {
+										await update();
+										// update() only reloads data on success; a failed sync can still flip the connection to 'error'.
+										if (result.type === 'failure') await invalidateAll();
+										syncingId = 0;
+									};
+								}}
+							>
+								<input type="hidden" name="connectionId" value={conn.id} />
+								<span title={data.hasAccounts ? '' : 'Add an account first'} class="inline-flex">
+									<Button
+										variant="secondary"
+										size="xs"
+										class="sm:h-8 sm:px-2.5 rounded-xl"
+										type="submit"
+										disabled={!data.hasAccounts || syncingId === conn.id}
+									>
+										{#if syncingId === conn.id}
+											<iconify-icon icon="lucide:loader-circle" class="animate-spin"></iconify-icon>
+											Syncing...
+										{:else}
+											<iconify-icon icon="lucide:refresh-cw"></iconify-icon>
+											Sync
+										{/if}
+									</Button>
+								</span>
+							</form>
 						{/if}
 						<form action="?/disconnectGmail" method="post" use:enhance>
 							<input type="hidden" name="connectionId" value={conn.id} />
@@ -512,9 +514,9 @@
 							</div>
 							<div class="flex items-center justify-between gap-2 mt-0.5">
 								<span class="text-xs opacity-75 tabular-nums truncate">
-									{typeLabel[acc.type] ?? acc.type} · {acc.type === 'credit' ? 'Due ' : ''}₹{(
+									{typeLabel[acc.type] ?? acc.type} · {acc.type === 'credit' ? 'Due ' : ''}{formatInr(
 										acc.balance ?? 0
-									).toLocaleString('en-IN')}
+									)}
 								</span>
 								{#if acc.type === 'credit' && (acc.balance ?? 0) > 0 && latestCycleByAccount.get(acc.id)?.dueDate}
 									<span
@@ -590,9 +592,7 @@
 							</div>
 							<div class="px-5 pt-5 pb-3">
 								<div class="text-3xl font-bold tabular-nums">
-									<span class="text-lg align-top opacity-70 mr-0.5">
-										₹
-									</span>{activeAccount.balance.toLocaleString('en-IN')}
+									<span class="text-lg align-top opacity-70 mr-0.5"> ₹ </span>{formatInr(activeAccount.balance, { symbol: false })}
 								</div>
 								{#if activeAccount.lastSyncedAt}
 									<div class="text-[11px] opacity-55 mt-1">
@@ -622,9 +622,7 @@
 									}}
 								>
 									<span class="truncate">{value || '—'}</span>
-									<iconify-icon
-										icon="lucide:copy"
-										class="opacity-60 shrink-0"></iconify-icon>
+									<iconify-icon icon="lucide:copy" class="opacity-60 shrink-0"></iconify-icon>
 								</Button>
 							</div>
 						{/each}
@@ -672,7 +670,7 @@
 									<div class="flex items-center gap-3 ml-auto">
 										{#if stmt.closingBalance !== null}
 											<span class="font-semibold tabular-nums">
-												₹{stmt.closingBalance.toLocaleString('en-IN')}
+												{formatInr(stmt.closingBalance)}
 											</span>
 										{/if}
 										{#if stmt.storageKey || (stmt.gmailMessageId && stmt.gmailConnectionId)}
@@ -686,7 +684,8 @@
 												title={stmt.storageKey ? 'Open saved PDF (R2)' : 'Fetch PDF from Gmail'}
 											>
 												{#if openingPdfId === stmt.id}
-													<iconify-icon icon="lucide:loader-circle" class="animate-spin"></iconify-icon>
+													<iconify-icon icon="lucide:loader-circle" class="animate-spin"
+													></iconify-icon>
 												{:else}
 													<iconify-icon icon="lucide:file-text" class="text-base"></iconify-icon>
 												{/if}
@@ -712,9 +711,7 @@
 						<div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
 							<div class="text-xs font-medium opacity-60">Limit</div>
 							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
-								{activeAccount.creditLimit !== null
-									? `₹${activeAccount.creditLimit.toLocaleString('en-IN')}`
-									: '—'}
+								{activeAccount.creditLimit !== null ? `${formatInr(activeAccount.creditLimit)}` : '—'}
 							</div>
 							<div class="text-xs opacity-50 mt-1">Total credit limit</div>
 						</div>
@@ -725,11 +722,11 @@
 						>
 							<div class="text-xs font-medium opacity-60">Amount Due</div>
 							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
-								₹{(activeAccount.balance ?? 0).toLocaleString('en-IN')}
+								{formatInr(activeAccount.balance ?? 0)}
 							</div>
 							<div class="text-xs opacity-50 mt-1">
 								{#if activeLatestCycle?.minimumAmountDue != null}
-									Min due ₹{activeLatestCycle.minimumAmountDue.toLocaleString('en-IN')}
+									Min due {formatInr(activeLatestCycle.minimumAmountDue)}
 								{:else}
 									Statement due
 								{/if}
@@ -739,7 +736,7 @@
 							<div class="text-xs font-medium opacity-60">Available</div>
 							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
 								{activeAccount.availableLimit !== null
-									? `₹${activeAccount.availableLimit.toLocaleString('en-IN')}`
+									? `${formatInr(activeAccount.availableLimit)}`
 									: '—'}
 							</div>
 							<div class="text-xs opacity-50 mt-1">Available to spend</div>
@@ -748,7 +745,9 @@
 							<div class="text-xs font-medium opacity-60">Utilization</div>
 							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">{utilPct}%</div>
 							<div class="text-xs opacity-50 mt-1">
-								{activeLatestCycle?.dueDate ? `Due ${formatDate(activeLatestCycle.dueDate)}` : 'Credit used'}
+								{activeLatestCycle?.dueDate
+									? `Due ${formatDate(activeLatestCycle.dueDate)}`
+									: 'Credit used'}
 							</div>
 						</div>
 						<div class="p-4 sm:p-5 flex flex-col justify-between col-span-2 sm:col-span-1">
@@ -802,8 +801,10 @@
 								class="inline-flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-3.5 py-1.5 text-xs font-semibold shadow-sm"
 							>
 								<iconify-icon icon="lucide:circle-check" class="text-sm"></iconify-icon>
-								Statement arrived · ₹{(activeAccount.balance ?? 0).toLocaleString('en-IN')}
-								{activeLatestCycle?.dueDate ? ` due on ${formatDate(activeLatestCycle.dueDate)}` : ' due'}
+								Statement arrived · {formatInr(activeAccount.balance ?? 0)}
+								{activeLatestCycle?.dueDate
+									? ` due on ${formatDate(activeLatestCycle.dueDate)}`
+									: ' due'}
 							</span>
 						{:else}
 							<span
@@ -849,13 +850,13 @@
 										<div class="text-xs opacity-60">
 											Due {formatDate(cycle.dueDate)}
 											{#if cycle.minimumAmountDue !== null}
-												· Min ₹{cycle.minimumAmountDue.toLocaleString('en-IN')}
+												· Min {formatInr(cycle.minimumAmountDue)}
 											{/if}
 										</div>
 									</div>
 									<div class="flex items-center gap-3 ml-auto">
 										<span class="font-semibold tabular-nums">
-											₹{cycle.totalAmountDue.toLocaleString('en-IN')}
+											{formatInr(cycle.totalAmountDue)}
 										</span>
 										<Button
 											type="button"
@@ -871,7 +872,7 @@
 													? ` · ${linkedCount} payment${linkedCount > 1 ? 's' : ''}`
 													: ''}
 											{:else if linkedCount > 0}
-												₹{cycle.amountPaid.toLocaleString('en-IN')} paid · Add payment
+												{formatInr(cycle.amountPaid)} paid · Add payment
 											{:else}
 												Mark Paid
 											{/if}
@@ -887,7 +888,8 @@
 												title={cycle.storageKey ? 'Open saved PDF (R2)' : 'Fetch PDF from Gmail'}
 											>
 												{#if openingPdfId === cycle.id}
-													<iconify-icon icon="lucide:loader-circle" class="animate-spin"></iconify-icon>
+													<iconify-icon icon="lucide:loader-circle" class="animate-spin"
+													></iconify-icon>
 												{:else}
 													<iconify-icon icon="lucide:file-text" class="text-base"></iconify-icon>
 												{/if}
@@ -929,7 +931,7 @@
 					</div>
 					<div class="flex items-center gap-4 ml-auto">
 						<div class="text-2xl font-bold tabular-nums">
-							₹{activeAccount.balance.toLocaleString('en-IN')}
+							{formatInr(activeAccount.balance)}
 						</div>
 						<div class="flex items-center gap-1">
 							<Button
@@ -975,12 +977,7 @@
 									? 'text-emerald-600 dark:text-emerald-400'
 									: ''}"
 							>
-								{activeAccountNet > 0 ? '+' : '-'}₹{Math.abs(activeAccountNet).toLocaleString(
-									'en-IN',
-									{
-										maximumFractionDigits: 2
-									}
-								)}
+								{formatInr(activeAccountNet, { signed: true })}
 							</span>
 						{/if}
 						<a
@@ -1030,9 +1027,7 @@
 										? 'text-emerald-600 dark:text-emerald-400'
 										: ''}"
 								>
-									{t.amount > 0 ? '+' : '-'}₹{Math.abs(t.amount).toLocaleString('en-IN', {
-										maximumFractionDigits: Math.abs(t.amount) % 1 === 0 ? 0 : 2
-									})}
+									{formatInr(t.amount, { signed: true })}
 								</span>
 							</a>
 						{/each}
@@ -1073,9 +1068,7 @@
 												? 'text-emerald-600 dark:text-emerald-400'
 												: ''}"
 										>
-											{t.amount > 0 ? '+' : '-'}₹{Math.abs(t.amount).toLocaleString('en-IN', {
-												maximumFractionDigits: Math.abs(t.amount) % 1 === 0 ? 0 : 2
-											})}
+											{formatInr(t.amount, { signed: true })}
 										</Table.Cell>
 										<Table.Cell class="max-w-0">
 											<a href="/transactions?tx={t.id}" class="block hover:underline">
@@ -1151,9 +1144,7 @@
 			<Dialog.Header>
 				<Dialog.Title>{linkCycle.paid ? 'Payments' : 'Mark as paid'}</Dialog.Title>
 				<Dialog.Description>
-					Due ₹{linkCycle.totalAmountDue.toLocaleString('en-IN')} · Paid ₹{linkCycle.amountPaid.toLocaleString(
-						'en-IN'
-					)}
+					Due {formatInr(linkCycle.totalAmountDue)} · Paid {formatInr(linkCycle.amountPaid)}
 				</Dialog.Description>
 			</Dialog.Header>
 			<div class="flex min-w-0 flex-col gap-2">
@@ -1186,7 +1177,7 @@
 							</div>
 							<div class="flex shrink-0 items-center gap-2">
 								<span class="font-semibold tabular-nums">
-									₹{Math.abs(t.amount).toLocaleString('en-IN')}
+									{formatInr(t.amount)}
 								</span>
 								<Button
 									type="submit"
@@ -1210,10 +1201,11 @@
 					action="?/toggleCyclePaid"
 					method="post"
 					class="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t pt-4"
-					use:enhance={() => async ({ update }) => {
-						await update();
-						linkCycleId = null;
-					}}
+					use:enhance={() =>
+						async ({ update }) => {
+							await update();
+							linkCycleId = null;
+						}}
 				>
 					<input type="hidden" name="cycleId" value={linkCycle.id} />
 					<input type="hidden" name="paid" value={linkCycle.paid ? 'false' : 'true'} />
@@ -1248,13 +1240,7 @@
 		>
 			<div class="flex flex-col gap-1">
 				<Label for="cash-name" class="text-xs">Name</Label>
-				<Input
-					id="cash-name"
-					type="text"
-					name="name"
-					placeholder="e.g. Cash on Hand"
-					required
-				/>
+				<Input id="cash-name" type="text" name="name" placeholder="e.g. Cash on Hand" required />
 			</div>
 			<div class="flex flex-col gap-1">
 				<Label for="cash-balance" class="text-xs">Current Balance (₹)</Label>
@@ -1518,26 +1504,26 @@
 				{/each}
 			</div>
 
-				<div class="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-2.5">
-					<p class="text-xs text-muted-foreground">
-						Don't see your bank? Forward us a statement and one transaction alert, and we'll add
-						support for it.
-					</p>
-					<Button
-						href="mailto:{SUPPORT_EMAIL}?subject={encodeURIComponent(
-							'Bank support request'
-						)}&body={encodeURIComponent(
-							'Bank and account type (savings / credit card):\n\nPlease attach the statement PDF and forward one transaction alert email.'
-						)}"
-						target="_blank"
-						rel="noopener noreferrer"
-						variant="secondary"
-						size="xs"
-						class="rounded-full shrink-0"
-					>
-						Request support
-					</Button>
-				</div>
+			<div class="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-2.5">
+				<p class="text-xs text-muted-foreground">
+					Don't see your bank? Forward us a statement and one transaction alert, and we'll add
+					support for it.
+				</p>
+				<Button
+					href="mailto:{SUPPORT_EMAIL}?subject={encodeURIComponent(
+						'Bank support request'
+					)}&body={encodeURIComponent(
+						'Bank and account type (savings / credit card):\n\nPlease attach the statement PDF and forward one transaction alert email.'
+					)}"
+					target="_blank"
+					rel="noopener noreferrer"
+					variant="secondary"
+					size="xs"
+					class="rounded-full shrink-0"
+				>
+					Request support
+				</Button>
+			</div>
 
 			<div class="flex flex-col gap-2 pt-1">
 				<Button class="w-full h-11 rounded-xl font-semibold" onclick={() => (addStep = 'email')}>
@@ -1623,7 +1609,8 @@
 								</Badge>
 							</div>
 							{#if isChosen}
-								<iconify-icon icon="lucide:check" class="text-xl text-primary shrink-0"></iconify-icon>
+								<iconify-icon icon="lucide:check" class="text-xl text-primary shrink-0"
+								></iconify-icon>
 							{/if}
 						</button>
 					{/each}
@@ -1735,7 +1722,8 @@
 						>
 							<iconify-icon
 								icon="lucide:circle-check"
-								class="text-base text-emerald-600 dark:text-emerald-400"></iconify-icon>
+								class="text-base text-emerald-600 dark:text-emerald-400"
+							></iconify-icon>
 							<BankLogo institution={acc.institution} sizeClass="w-4 h-4" />
 							<span class="font-mono">**{acc.accountNo.slice(-4)}</span>
 						</span>
@@ -1789,7 +1777,8 @@
 					<p class="w-full text-[11px] text-muted-foreground">
 						Tip: Adding your DOB and phone number on your
 						<a href="/profile" class="underline hover:text-foreground">Profile page</a>
-						helps auto-unlock statements for supported banks (e.g. HDFC, SBI) — more banks are being added case by case.
+						helps auto-unlock statements for supported banks (e.g. HDFC, SBI) — more banks are being added
+						case by case.
 					</p>
 				</form>
 			{/if}
@@ -1822,7 +1811,7 @@
 								<div class="flex flex-wrap gap-3 text-xs mt-2 tabular-nums">
 									<span>
 										{acc.type === 'credit' ? 'Due' : 'Balance'}:
-										<strong>₹{acc.balance.toLocaleString('en-IN')}</strong>
+										<strong>{formatInr(acc.balance)}</strong>
 									</span>
 									{#if acc.dueDate}
 										<span>Due Date: <strong>{formatDate(acc.dueDate)}</strong></span>

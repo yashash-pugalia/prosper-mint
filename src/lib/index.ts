@@ -1,10 +1,10 @@
 // place files you want to import through the `#lib` alias in this folder.
 
-export const amountToINR = (amount: number) => {
-	return amount.toLocaleString('en-IN', {
-		style: 'currency',
+/** The one money formatter: whole rupees (sub-rupee precision is intentionally dropped), en-IN grouping, keeps the sign. `signed` adds an explicit '+'; `symbol: false` gives the bare number. */
+export const formatInr = (n: number, { signed = false, symbol = true } = {}) =>
+	(Math.round(n) || 0).toLocaleString('en-IN', {
+		style: symbol ? 'currency' : 'decimal',
 		currency: 'INR',
-		signDisplay: 'never'
-		// maximumFractionDigits: 2
+		maximumFractionDigits: 0,
+		signDisplay: signed ? 'exceptZero' : 'negative'
 	});
-};
