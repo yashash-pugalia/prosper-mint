@@ -58,11 +58,7 @@
 				class="flex items-center gap-2 bg-card/95 backdrop-blur border rounded-2xl px-3.5 py-2 shadow-sm font-semibold tracking-tight shrink-0"
 				href={data.user ? '/home' : '/'}
 			>
-				<span
-					class="w-6 h-6 rounded-full bg-primary text-primary-foreground grid place-items-center text-xs font-bold"
-				>
-					P
-				</span>
+				<img src="/logo.png" alt="" class="w-6 h-6 rounded-full" />
 				<span class="text-sm sm:text-base">Prosper Mint</span>
 			</a>
 

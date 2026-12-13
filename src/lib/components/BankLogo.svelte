@@ -2,14 +2,18 @@
 	let { institution, sizeClass = 'w-6 h-6' }: { institution: string; sizeClass?: string } =
 		$props();
 
-	const pngLogos = new Set(['HDFC BANK', 'ICICI BANK', 'STATE BANK OF INDIA']);
+	const pngLogos = new Set([
+		'HDFC BANK',
+		'ICICI BANK',
+		'STATE BANK OF INDIA',
+		'AXIS BANK',
+		'KOTAK MAHINDRA BANK',
+		'IDFC FIRST BANK',
+		'YES BANK',
+		'INDUSIND BANK'
+	]);
 
 	const colors: Record<string, string> = {
-		'AXIS BANK': 'bg-rose-700 text-white',
-		'KOTAK MAHINDRA BANK': 'bg-red-600 text-white',
-		'IDFC FIRST BANK': 'bg-red-800 text-white',
-		'YES BANK': 'bg-blue-700 text-white',
-		'INDUSIND BANK': 'bg-amber-800 text-white',
 		CASH: 'bg-emerald-700 text-white'
 	};
 
