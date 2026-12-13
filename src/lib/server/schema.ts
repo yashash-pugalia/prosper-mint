@@ -3,13 +3,16 @@ import {
 	date,
 	integer,
 	pgTable,
+	numeric,
 	primaryKey,
-	real,
 	serial,
 	text,
 	timestamp,
 	uniqueIndex
 } from 'drizzle-orm/pg-core';
+
+// numeric = exact; mode 'number' keeps JS callers unchanged (aggregate in SQL, don't accumulate floats in code)
+const money = (name: string) => numeric(name, { precision: 18, scale: 2, mode: 'number' });
 
 export const userTable = pgTable('userTable', {
 	id: serial('id').primaryKey(),
@@ -42,15 +45,15 @@ export const accountTable = pgTable('accountTable', {
 	id: serial('id').primaryKey(),
 	type: text('type').$type<'savings' | 'credit' | 'cash'>().default('savings').notNull(),
 	accountNo: text('accountNo').notNull(),
-	balance: real('balance').default(0).notNull(),
+	balance: money('balance').default(0).notNull(),
 	ifsc: text('ifsc'),
 	institution: text('institution').notNull(),
 	swift: text('swift'),
 	userId: integer('userId')
 		.notNull()
 		.references(() => userTable.id, { onDelete: 'cascade' }),
-	creditLimit: real('creditLimit'),
-	availableLimit: real('availableLimit'),
+	creditLimit: money('creditLimit'),
+	availableLimit: money('availableLimit'),
 	productName: text('productName'),
 	includeInNetWorth: boolean('includeInNetWorth').default(true).notNull(),
 	status: text('status').$type<'active' | 'closed'>().default('active').notNull(),
@@ -60,7 +63,7 @@ export const accountTable = pgTable('accountTable', {
 
 export const transactionTable = pgTable('transactionTable', {
 	id: serial('id').primaryKey(),
-	amount: real('amount').notNull(),
+	amount: money('amount').notNull(),
 	accountId: integer('accountId')
 		.references(() => accountTable.id, { onDelete: 'cascade' })
 		.notNull(),
@@ -95,10 +98,10 @@ export const accountStatementTable = pgTable(
 		periodStart: date('periodStart', { mode: 'string' }),
 		periodEnd: date('periodEnd', { mode: 'string' }),
 		dueDate: date('dueDate', { mode: 'string' }),
-		totalAmountDue: real('totalAmountDue').default(0).notNull(),
-		minimumAmountDue: real('minimumAmountDue'),
-		closingBalance: real('closingBalance'),
-		amountPaid: real('amountPaid').default(0).notNull(),
+		totalAmountDue: money('totalAmountDue').default(0).notNull(),
+		minimumAmountDue: money('minimumAmountDue'),
+		closingBalance: money('closingBalance'),
+		amountPaid: money('amountPaid').default(0).notNull(),
 		paid: boolean('paid').default(false).notNull(),
 		source: text('source').$type<'email' | 'upload'>().default('email').notNull(),
 		gmailConnectionId: integer('gmailConnectionId').references(() => gmailConnectionTable.id, {
