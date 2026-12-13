@@ -40,3 +40,15 @@ You can preview the production build with `npm run preview`.
 ## Setup
 
 `.env.example` to `.env` and fill all details
+
+## Releasing
+
+Version lives in `package.json` (SemVer, 0.x until 1.0). To release:
+
+```sh
+npm version minor   # or patch / major; commits and tags vX.Y.Z
+git push --follow-tags
+gh release create vX.Y.Z --generate-notes
+```
+
+Note in the release if it includes a Drizzle migration (applied automatically on production deploys).

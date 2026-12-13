@@ -12,6 +12,8 @@ declare global {
 		// interface Platform {}
 	}
 
+	const __APP_VERSION__: string;
+
 	interface ViewTransition {
 		updateCallbackDone: Promise<void>;
 		ready: Promise<void>;
