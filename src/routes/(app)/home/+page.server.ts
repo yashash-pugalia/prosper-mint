@@ -1,5 +1,4 @@
 import { db } from '#lib/server/db.ts';
-import { getNetWorth } from '#lib/server/netWorth.ts';
 import { accountStatementTable, accountTable, transactionTable } from '#lib/server/schema.ts';
 import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
 
@@ -8,24 +7,17 @@ export const load = async ({ locals }) => {
 	if (!userId) {
 		return {
 			allTransactions: [],
-			netWorth: {
-				liquid: 0,
-				debt: 0,
-				totalAssets: 0,
-				netWorth: 0
-			},
 			latestCardStatements: [],
 			accountStatements: []
 		};
 	}
 
-	const [allTransactions, netWorth, accountStatements] = await Promise.all([
+	const [allTransactions, accountStatements] = await Promise.all([
 		db
 			.select()
 			.from(transactionTable)
 			.where(eq(transactionTable.userId, userId))
 			.orderBy(desc(transactionTable.createdAt)),
-		getNetWorth(userId),
 		db
 			.select({
 				id: accountStatementTable.id,
@@ -59,7 +51,6 @@ export const load = async ({ locals }) => {
 
 	return {
 		allTransactions,
-		netWorth,
 		latestCardStatements,
 		accountStatements
 	};
