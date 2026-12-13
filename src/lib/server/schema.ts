@@ -81,7 +81,7 @@ export const transactionTable = pgTable('transactionTable', {
 		onDelete: 'set null'
 	}),
 	excludeFromCashflow: boolean('excludeFromCashflow').default(false).notNull(),
-	linkedCcBillAccountId: integer('linkedCcBillAccountId').references(() => accountTable.id, {
+	linkedStatementId: integer('linkedStatementId').references(() => accountStatementTable.id, {
 		onDelete: 'set null'
 	})
 });

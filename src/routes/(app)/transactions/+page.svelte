@@ -121,7 +121,9 @@
 			const q = search.trim().toLowerCase();
 			if (!q) return true;
 			const acc = data.accounts.find((a) => a.id === t.accountId);
+			const amountQ = q.replace(/[₹,\s]/g, '');
 			return (
+				(amountQ !== '' && Math.abs(t.amount).toString().includes(amountQ)) ||
 				t.merchant?.toLowerCase().includes(q) ||
 				t.tag?.toLowerCase().includes(q) ||
 				t.notes?.toLowerCase().includes(q) ||
@@ -220,7 +222,7 @@
 						<Input
 							class="rounded-xl w-full pl-9"
 							type="text"
-							placeholder="Search merchant, tag, notes, or account..."
+							placeholder="Search merchant, tag, notes, account, or amount..."
 							bind:value={search}
 						/>
 					</div>
@@ -833,7 +835,7 @@
 							</NativeSelect.Root>
 						</div>
 
-						{#if data.creditAccounts.length > 0}
+						{#if data.ccStatements.length > 0}
 							<div class="flex flex-col gap-1">
 								<Label for="txn-cc" class="text-xs opacity-70">
 									Credit card bill paid (optional)
@@ -842,14 +844,15 @@
 									id="txn-cc"
 									size="sm"
 									class="w-full rounded-xl"
-									name="linkedCcBillAccountId"
-									value={t.linkedCcBillAccountId ?? ''}
+									name="linkedStatementId"
+									value={t.linkedStatementId ?? ''}
 									onchange={(e) => e.currentTarget.form?.requestSubmit()}
 								>
 									<NativeSelect.Option value="">None</NativeSelect.Option>
-									{#each data.creditAccounts as card}
-										<NativeSelect.Option value={card.id}>
-											{card.productName || card.institution} **{card.accountNo.slice(-4)}
+									{#each data.ccStatements as stmt}
+										<NativeSelect.Option value={stmt.id}>
+											{stmt.productName || stmt.institution} **{stmt.accountNo.slice(-4)} · due {stmt.dueDate ??
+												'—'} · ₹{stmt.totalAmountDue}
 										</NativeSelect.Option>
 									{/each}
 								</NativeSelect.Root>

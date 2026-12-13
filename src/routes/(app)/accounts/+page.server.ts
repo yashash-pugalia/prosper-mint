@@ -1,5 +1,6 @@
 import { decryptSecret, encryptSecret } from '#lib/server/crypto.ts';
 import { db } from '#lib/server/db.ts';
+import { syncStatementPaid } from '#lib/server/statementPaid.ts';
 import {
 	extractPdfText,
 	fetchBankAlertEmails,
@@ -37,7 +38,7 @@ import {
 	userTable
 } from '#lib/server/schema.ts';
 import { fail } from '@sveltejs/kit';
-import { and, desc, eq, gte, inArray, like, lte } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, like, lte, or } from 'drizzle-orm';
 
 type DiscoveredStatementFields = {
 	gmailMessageId?: string;
@@ -401,6 +402,53 @@ export const actions = {
 			.where(and(eq(accountStatementTable.id, cycleId), eq(accountStatementTable.userId, userId)));
 
 		return { message: paid ? 'Marked cycle as paid.' : 'Marked cycle as unpaid.' };
+	},
+
+	linkStatementPayment: async ({ request, locals }) => {
+		const userId = locals.user?.id;
+		if (!userId) return fail(401, { message: 'Unauthorized' });
+
+		const formData = await request.formData();
+		const cycleId = Number(formData.get('cycleId'));
+		const transactionId = Number(formData.get('transactionId'));
+		const link = formData.get('link') === 'true';
+		if (!cycleId || !transactionId) return fail(400, { message: 'Cycle and transaction required.' });
+
+		const [cycle] = await db
+			.select({ id: accountStatementTable.id })
+			.from(accountStatementTable)
+			.where(and(eq(accountStatementTable.id, cycleId), eq(accountStatementTable.userId, userId)));
+		if (!cycle) return fail(404, { message: 'Cycle not found.' });
+
+		const [txn] = await db
+			.update(transactionTable)
+			.set(
+				link
+					? { linkedStatementId: cycleId, excludeFromCashflow: true }
+					: { linkedStatementId: null }
+			)
+			.where(
+				and(
+					eq(transactionTable.id, transactionId),
+					eq(transactionTable.userId, userId),
+					// Never steal a payment linked to another statement or unlink one from it.
+					link
+						? or(
+								isNull(transactionTable.linkedStatementId),
+								eq(transactionTable.linkedStatementId, cycleId)
+							)
+						: eq(transactionTable.linkedStatementId, cycleId)
+				)
+			)
+			.returning({ id: transactionTable.id });
+		if (!txn) {
+			return fail(409, {
+				message: 'Transaction not found or already linked to another statement.'
+			});
+		}
+
+		await syncStatementPaid([cycleId]);
+		return { message: link ? 'Payment linked.' : 'Payment unlinked.' };
 	},
 
 	disconnectGmail: async ({ request, locals }) => {

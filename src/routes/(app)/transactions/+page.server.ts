@@ -1,6 +1,7 @@
 import { inferTransactionMeta } from '#lib/categories.ts';
 import { db } from '#lib/server/db.ts';
-import { accountTable, transactionTable } from '#lib/server/schema.ts';
+import { syncStatementPaid } from '#lib/server/statementPaid.ts';
+import { accountStatementTable, accountTable, transactionTable } from '#lib/server/schema.ts';
 import { fail } from '@sveltejs/kit';
 import { and, asc, desc, eq, gte, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 
@@ -41,7 +42,7 @@ export const load = async ({ locals, url }) => {
 					? asc(sql`ABS(${transactionTable.amount})`)
 					: desc(transactionTable.createdAt);
 
-	const [transactions, allCounts, creditAccounts] = await Promise.all([
+	const [transactions, allCounts, ccStatements] = await Promise.all([
 		db.query.transactionTable.findMany({
 			where: and(
 				eq(transactionTable.userId, userId),
@@ -69,18 +70,22 @@ export const load = async ({ locals, url }) => {
 			.where(eq(transactionTable.userId, userId)),
 		db
 			.select({
-				id: accountTable.id,
+				id: accountStatementTable.id,
+				dueDate: accountStatementTable.dueDate,
+				totalAmountDue: accountStatementTable.totalAmountDue,
 				institution: accountTable.institution,
 				accountNo: accountTable.accountNo,
 				productName: accountTable.productName
 			})
-			.from(accountTable)
-			.where(and(eq(accountTable.userId, userId), eq(accountTable.type, 'credit')))
+			.from(accountStatementTable)
+			.innerJoin(accountTable, eq(accountStatementTable.accountId, accountTable.id))
+			.where(eq(accountStatementTable.userId, userId))
+			.orderBy(desc(accountStatementTable.dueDate))
 	]);
 
 	return {
 		transactions,
-		creditAccounts,
+		ccStatements,
 		untaggedCount: allCounts[0]?.untaggedCount ?? 0,
 		noMerchantCount: allCounts[0]?.noMerchantCount ?? 0
 	};
@@ -144,10 +149,10 @@ export const actions = {
 		const merchant = formData.get('merchant')?.toString();
 		const notes = formData.get('notes')?.toString();
 		const tag = formData.get('tag')?.toString() || null;
-		const linkedRaw = formData.get('linkedCcBillAccountId')?.toString() || '';
-		const linkedCcBillAccountId = linkedRaw ? Number(linkedRaw) : null;
+		const linkedRaw = formData.get('linkedStatementId')?.toString() || '';
+		const linkedStatementId = linkedRaw ? Number(linkedRaw) : null;
 		const excludeFromCashflow =
-			formData.get('excludeFromCashflow') === 'on' || linkedCcBillAccountId !== null;
+			formData.get('excludeFromCashflow') === 'on' || linkedStatementId !== null;
 
 		if (!id) return fail(400, { message: 'Transaction ID is required.' });
 		if (!Number.isInteger(accountId) || accountId <= 0) {
@@ -159,28 +164,32 @@ export const actions = {
 			.from(accountTable)
 			.where(and(eq(accountTable.id, accountId), eq(accountTable.userId, userId)));
 		if (!ownedAccount) return fail(400, { message: 'Account not found.' });
-		if (linkedRaw && (!Number.isInteger(linkedCcBillAccountId) || linkedCcBillAccountId! <= 0)) {
-			return fail(400, { message: 'Invalid linked credit card.' });
+		if (linkedRaw && (!Number.isInteger(linkedStatementId) || linkedStatementId! <= 0)) {
+			return fail(400, { message: 'Invalid linked statement.' });
 		}
-		if (linkedCcBillAccountId) {
-			const [linkedAccount] = await db
-				.select({ id: accountTable.id })
-				.from(accountTable)
+		if (linkedStatementId) {
+			const [stmt] = await db
+				.select({ id: accountStatementTable.id })
+				.from(accountStatementTable)
 				.where(
 					and(
-						eq(accountTable.id, linkedCcBillAccountId),
-						eq(accountTable.userId, userId),
-						eq(accountTable.type, 'credit')
+						eq(accountStatementTable.id, linkedStatementId),
+						eq(accountStatementTable.userId, userId)
 					)
 				);
-			if (!linkedAccount) return fail(400, { message: 'Linked credit card not found.' });
+			if (!stmt) return fail(400, { message: 'Linked statement not found.' });
 		}
 
 		try {
+			const [prev] = await db
+				.select({ linkedStatementId: transactionTable.linkedStatementId })
+				.from(transactionTable)
+				.where(and(eq(transactionTable.id, id), eq(transactionTable.userId, userId)));
 			await db
 				.update(transactionTable)
-				.set({ accountId, merchant, notes, tag, linkedCcBillAccountId, excludeFromCashflow })
+				.set({ accountId, merchant, notes, tag, linkedStatementId, excludeFromCashflow })
 				.where(and(eq(transactionTable.id, id), eq(transactionTable.userId, userId)));
+			await syncStatementPaid([prev?.linkedStatementId, linkedStatementId]);
 			return { message: 'Transaction details updated successfully' };
 		} catch (e) {
 			console.error('Error updating transaction:', e);
@@ -194,9 +203,11 @@ export const actions = {
 		if (!id) return fail(400, { message: 'Transaction ID is required.' });
 
 		try {
-			await db
+			const [deleted] = await db
 				.delete(transactionTable)
-				.where(and(eq(transactionTable.id, id), eq(transactionTable.userId, locals.user?.id!)));
+				.where(and(eq(transactionTable.id, id), eq(transactionTable.userId, locals.user?.id!)))
+				.returning({ linkedStatementId: transactionTable.linkedStatementId });
+			await syncStatementPaid([deleted?.linkedStatementId]);
 			return { message: 'Transaction deleted successfully' };
 		} catch (e) {
 			return fail(500, { message: `Error deleting Transaction: ${e}` });
@@ -249,9 +260,11 @@ export const actions = {
 		}
 		if (!ids.length) return fail(400, { message: 'Select at least one transaction.' });
 
-		await db
+		const deleted = await db
 			.delete(transactionTable)
-			.where(and(eq(transactionTable.userId, userId), inArray(transactionTable.id, ids)));
+			.where(and(eq(transactionTable.userId, userId), inArray(transactionTable.id, ids)))
+			.returning({ linkedStatementId: transactionTable.linkedStatementId });
+		await syncStatementPaid(deleted.map((d) => d.linkedStatementId));
 		return { message: `Deleted ${ids.length} transaction(s).` };
 	}
 };

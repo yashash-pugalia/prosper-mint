@@ -218,6 +218,32 @@
 			? data.cardCycles.filter((c) => c.accountId === activeAccount.id)
 			: []
 	);
+	let linkCycleId = $state<number | null>(null);
+	const linkCycle = $derived(data.cardCycles.find((c) => c.id === linkCycleId) ?? null);
+	// Unlinked 'Credit Bill' debits from other accounts since the cycle started, plus any already linked here (so they can be unlinked), closest to the amount due first.
+	const linkCandidates = $derived(
+		linkCycle
+			? data.accountTransactions
+					.filter(
+						(t) =>
+							t.linkedStatementId === linkCycle.id ||
+							(t.tag === 'Credit Bill' &&
+								t.amount < 0 &&
+								t.accountId !== linkCycle.accountId &&
+								t.linkedStatementId === null &&
+								(!linkCycle.periodStart ||
+									new Date(t.createdAt) >= new Date(`${linkCycle.periodStart}T00:00:00`)))
+					)
+					.sort(
+						(a, b) =>
+							Number(b.linkedStatementId === linkCycle.id) -
+								Number(a.linkedStatementId === linkCycle.id) ||
+							Math.abs(Math.abs(a.amount) - linkCycle.totalAmountDue) -
+								Math.abs(Math.abs(b.amount) - linkCycle.totalAmountDue)
+					)
+					.slice(0, 30)
+			: []
+	);
 	const activeSavingsStatements = $derived(
 		activeAccount?.type === 'savings'
 			? data.cardCycles.filter((c) => c.accountId === activeAccount.id)
@@ -785,6 +811,9 @@
 						</div>
 						<div class="divide-y">
 							{#each activeCardCycles as cycle}
+								{@const linkedCount = data.accountTransactions.filter(
+									(t) => t.linkedStatementId === cycle.id
+								).length}
 								<div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
 									<div>
 										<div class="font-medium">
@@ -807,20 +836,25 @@
 										<span class="font-semibold tabular-nums">
 											₹{cycle.totalAmountDue.toLocaleString('en-IN')}
 										</span>
-										<form action="?/toggleCyclePaid" method="post" use:enhance>
-											<input type="hidden" name="cycleId" value={cycle.id} />
-											<input type="hidden" name="paid" value={cycle.paid ? 'false' : 'true'} />
-											<Button
-												type="submit"
-												variant={cycle.paid ? 'secondary' : 'outline'}
-												size="xs"
-												class="rounded-full px-2.5 {cycle.paid
-													? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-													: ''}"
-											>
-												{cycle.paid ? 'Paid ✓' : 'Mark Paid'}
-											</Button>
-										</form>
+										<Button
+											type="button"
+											variant={cycle.paid ? 'secondary' : 'outline'}
+											size="xs"
+											class="rounded-full px-2.5 {cycle.paid
+												? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+												: ''}"
+											onclick={() => (linkCycleId = cycle.id)}
+										>
+											{#if cycle.paid}
+												Paid ✓{linkedCount > 0
+													? ` · ${linkedCount} payment${linkedCount > 1 ? 's' : ''}`
+													: ''}
+											{:else if linkedCount > 0}
+												₹{cycle.amountPaid.toLocaleString('en-IN')} paid · Add payment
+											{:else}
+												Mark Paid
+											{/if}
+										</Button>
 										{#if cycle.storageKey || (cycle.gmailMessageId && cycle.gmailConnectionId)}
 											<Button
 												type="button"
@@ -1088,6 +1122,91 @@
 		{/if}
 	{/if}
 </div>
+
+<Dialog.Root open={linkCycle !== null} onOpenChange={(o) => !o && (linkCycleId = null)}>
+	<Dialog.Content class="sm:max-w-md">
+		{#if linkCycle}
+			{@const hasLinked = linkCandidates.some((t) => t.linkedStatementId === linkCycle.id)}
+			<Dialog.Header>
+				<Dialog.Title>{linkCycle.paid ? 'Payments' : 'Mark as paid'}</Dialog.Title>
+				<Dialog.Description>
+					Due ₹{linkCycle.totalAmountDue.toLocaleString('en-IN')} · Paid ₹{linkCycle.amountPaid.toLocaleString(
+						'en-IN'
+					)}
+				</Dialog.Description>
+			</Dialog.Header>
+			<div class="flex min-w-0 flex-col gap-2">
+				<p class="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+					Link the bank payment
+				</p>
+				<div class="max-h-72 overflow-y-auto rounded-xl border divide-y">
+					{#each linkCandidates as t (t.id)}
+						{@const linked = t.linkedStatementId === linkCycle.id}
+						{@const acct = data.accounts.find((a) => a.id === t.accountId)}
+						<form
+							action="?/linkStatementPayment"
+							method="post"
+							use:enhance
+							class="flex items-center justify-between gap-3 px-3 py-2.5 text-sm {linked
+								? 'bg-emerald-500/10'
+								: ''}"
+						>
+							<input type="hidden" name="cycleId" value={linkCycle.id} />
+							<input type="hidden" name="transactionId" value={t.id} />
+							<input type="hidden" name="link" value={linked ? 'false' : 'true'} />
+							<div class="min-w-0">
+								<div class="truncate font-medium">{t.merchant || t.notes || 'Transaction'}</div>
+								<div class="truncate text-xs text-muted-foreground">
+									{formatDate(t.createdAt)} · {acct?.productName || acct?.institution}
+								</div>
+								{#if t.merchant && t.notes && t.notes !== t.merchant}
+									<div class="truncate text-xs text-muted-foreground/70">{t.notes}</div>
+								{/if}
+							</div>
+							<div class="flex shrink-0 items-center gap-2">
+								<span class="font-semibold tabular-nums">
+									₹{Math.abs(t.amount).toLocaleString('en-IN')}
+								</span>
+								<Button
+									type="submit"
+									size="xs"
+									variant={linked ? 'secondary' : 'outline'}
+									class="rounded-full px-2.5"
+								>
+									{linked ? 'Unlink' : 'Link'}
+								</Button>
+							</div>
+						</form>
+					{:else}
+						<p class="px-3 py-6 text-center text-sm text-muted-foreground">
+							No transactions tagged Credit Bill.
+						</p>
+					{/each}
+				</div>
+			</div>
+			{#if !linkCycle.paid || !hasLinked}
+				<form
+					action="?/toggleCyclePaid"
+					method="post"
+					class="flex min-w-0 flex-wrap items-center justify-between gap-3 border-t pt-4"
+					use:enhance={() => async ({ update }) => {
+						await update();
+						linkCycleId = null;
+					}}
+				>
+					<input type="hidden" name="cycleId" value={linkCycle.id} />
+					<input type="hidden" name="paid" value={linkCycle.paid ? 'false' : 'true'} />
+					<span class="text-xs text-muted-foreground">
+						{linkCycle.paid ? 'Marked paid manually.' : 'Paid some other way?'}
+					</span>
+					<Button type="submit" variant="outline" size="sm" class="rounded-full">
+						{linkCycle.paid ? 'Mark as unpaid' : 'Mark as paid without a transaction'}
+					</Button>
+				</form>
+			{/if}
+		{/if}
+	</Dialog.Content>
+</Dialog.Root>
 
 <!-- Add Cash Modal -->
 <Dialog.Root bind:open={cashModalOpen}>
