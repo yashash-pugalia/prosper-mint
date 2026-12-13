@@ -78,12 +78,36 @@ export function parseBankAlertEmail(input: {
 	const availVal = availMatch ? Number(availMatch[1].replace(/,/g, '')) : null;
 
 	const meta = inferTransactionMeta(`${merchant} ${input.subject}`, amount);
-	const amexDate = combined.match(/\bDate:\s*(\d{2})-(\d{2})-(\d{4})\b/i);
-	const parsedDate = amexDate
-		? new Date(Date.UTC(Number(amexDate[3]), Number(amexDate[2]) - 1, Number(amexDate[1])))
-		: input.dateHeader
-			? new Date(input.dateHeader)
-			: new Date();
+	const transactionDate = combined.match(
+		/\b(?:Date\s*:\s*|on\s+)(\d{1,2})[-/\s]+([A-Za-z]{3,9}|\d{1,2})[-/\s]+(\d{2,4})\b/i
+	);
+	let parsedDate: Date;
+	if (transactionDate) {
+		const [, rawDay, rawMonth, rawYear] = transactionDate;
+		const day = Number(rawDay);
+		const month =
+			Number(rawMonth) ||
+			(['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'].indexOf(
+				rawMonth.slice(0, 3).toUpperCase()
+			) +
+				1);
+		const year = Number(
+			rawYear.length === 2 ? `${Number(rawYear) >= 70 ? '19' : '20'}${rawYear}` : rawYear
+		);
+		const check = new Date(Date.UTC(year, month - 1, day));
+		parsedDate =
+			check.getUTCFullYear() === year &&
+			check.getUTCMonth() === month - 1 &&
+			check.getUTCDate() === day
+				? new Date(
+						`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T12:00:00+05:30`
+					)
+				: input.dateHeader
+					? new Date(input.dateHeader)
+					: new Date();
+	} else {
+		parsedDate = input.dateHeader ? new Date(input.dateHeader) : new Date();
+	}
 	const date = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
 
 	return {

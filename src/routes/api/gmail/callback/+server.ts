@@ -41,15 +41,6 @@ export async function GET(event: RequestEvent): Promise<Response> {
 			return new Response('No email returned from Google', { status: 400 });
 		}
 
-		let historyId: string | null = null;
-		const profileRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
-			headers: { Authorization: `Bearer ${accessToken}` }
-		});
-		if (profileRes.ok) {
-			const profile: { historyId?: string } = await profileRes.json();
-			historyId = profile.historyId ?? null;
-		}
-
 		const [existing] = await db
 			.select()
 			.from(gmailConnectionTable)
@@ -67,7 +58,6 @@ export async function GET(event: RequestEvent): Promise<Response> {
 					accessToken,
 					refreshToken: refreshToken ?? existing.refreshToken,
 					tokenExpiresAt,
-					historyId: historyId ?? existing.historyId,
 					status: 'active'
 				})
 				.where(eq(gmailConnectionTable.id, existing.id));
@@ -78,7 +68,6 @@ export async function GET(event: RequestEvent): Promise<Response> {
 				accessToken,
 				refreshToken,
 				tokenExpiresAt,
-				historyId,
 				status: 'active'
 			});
 		}

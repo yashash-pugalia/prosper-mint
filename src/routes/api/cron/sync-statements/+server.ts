@@ -30,8 +30,7 @@ export const GET: RequestHandler = async ({ request, url }) => {
 				connection: row.connection,
 				user: row.user,
 				origin: url.origin,
-				maxEmails: 10,
-				maxToProcess: 5
+				maxEmails: 10
 			});
 			results.push({ connectionId: row.connection.id, ...summary });
 		} catch (err) {

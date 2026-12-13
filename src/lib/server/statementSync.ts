@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, gte, inArray, like, lte } from 'drizzle-orm';
 import { encryptSecret } from './crypto';
 import { db } from './db';
 import {
@@ -25,9 +25,66 @@ import {
 import { parseStatementPdf, type ParsedAccountCandidate } from './statementParser';
 
 export const DEFAULT_STATEMENT_QUERY =
-	'from:(bank.in OR bankstatement@dcb.bank.in OR yonobysbi@alerts.sbi.bank.in OR Emailstatements.cards@hdfcbank.bank.in OR credit_cards@icici.bank.in OR cc.statements@axis.bank.in OR cardstatement@kotak.bank.in OR statement@idfcfirst.bank.in OR creditcard.estatements@indusind.com) has:attachment filename:pdf newer_than:90d';
+	'from:(bank.in OR bankstatement@dcb.bank.in OR cbssbi.cas@alerts.sbi.bank.in OR Emailstatements.cards@hdfcbank.bank.in OR credit_cards@icici.bank.in OR cc.statements@axis.bank.in OR cardstatement@kotak.bank.in OR statement@idfcfirst.bank.in OR creditcard.estatements@indusind.com) has:attachment filename:pdf newer_than:90d';
+
+const STATEMENT_SENDERS: Record<string, string> = {
+	'DCB BANK': 'bankstatement@dcb.bank.in',
+	'STATE BANK OF INDIA': 'cbssbi.cas@alerts.sbi.bank.in',
+	'HDFC BANK': 'Emailstatements.cards@hdfcbank.bank.in',
+	'ICICI BANK': 'credit_cards@icici.bank.in',
+	'AXIS BANK': 'cc.statements@axis.bank.in',
+	'KOTAK MAHINDRA BANK': 'cardstatement@kotak.bank.in',
+	'IDFC FIRST BANK': 'statement@idfcfirst.bank.in',
+	'INDUSIND BANK': 'creditcard.estatements@indusind.com'
+};
+
+function statementQuery(accounts: AccountRow[], fallback: string): string {
+	const senders = [
+		...new Set(
+			accounts
+				.map((account) => STATEMENT_SENDERS[account.institution.toUpperCase()])
+				.filter(Boolean)
+		)
+	];
+	if (!senders.length) return '';
+	const suffix = fallback.replace(/^from:\([^)]+\)\s*/, '');
+	return `from:(${senders.join(' OR ')}) ${suffix}`;
+}
 
 type AccountRow = typeof accountTable.$inferSelect;
+
+function indiaDate(date: Date): string {
+	const parts = new Intl.DateTimeFormat('en', {
+		timeZone: 'Asia/Kolkata',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit'
+	}).formatToParts(date);
+	const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+	return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+function indiaDayStart(ymd: string): Date {
+	return new Date(`${ymd}T00:00:00+05:30`);
+}
+
+function sameMerchant(a: string | null, b: string): boolean {
+	const left = a?.toLowerCase().replace(/[^a-z0-9]/g, '') ?? '';
+	const right = b.toLowerCase().replace(/[^a-z0-9]/g, '');
+	return left.length >= 4 && right.length >= 4 && (left.includes(right) || right.includes(left));
+}
+
+function findMatchingStatementAccount(
+	item: ParsedAccountCandidate,
+	accounts: AccountRow[]
+): AccountRow | undefined {
+	return accounts.find(
+		(account) =>
+			account.type === item.type &&
+			account.institution === item.institution.toUpperCase() &&
+			account.accountNo.slice(-4) === item.accountNo.slice(-4)
+	);
+}
 
 function isNewerStatement(
 	incomingDate: string | null | undefined,
@@ -48,12 +105,7 @@ export async function findOrCreateStatementAccount(opts: {
 	const trimmedPdfPassword = opts.pdfPassword?.trim() || null;
 	const encryptedPdfPassword = trimmedPdfPassword ? encryptSecret(trimmedPdfPassword) : null;
 	const institution = opts.item.institution.toUpperCase();
-	const match = opts.existingAccounts.find(
-		(a) =>
-			a.type === opts.item.type &&
-			a.institution === institution &&
-			a.accountNo.slice(-4) === opts.item.accountNo.slice(-4)
-	);
+	const match = findMatchingStatementAccount(opts.item, opts.existingAccounts);
 
 	if (match) {
 		const shouldUpdateBalance = isNewerStatement(opts.item.statementDate, match.statementDate);
@@ -200,25 +252,73 @@ export async function persistStatementRecordAndPdf(opts: {
 	let importedTxns = 0;
 	const txnPrefix = opts.gmailMessageId ?? (sha256 ? `upload:${sha256}` : null);
 	if (opts.parsed.transactions?.length && txnPrefix) {
-		const rows = opts.parsed.transactions.map((t, idx) => ({
-			amount: t.amount,
-			accountId: opts.accountId,
-			userId: opts.userId,
-			createdAt: new Date(t.date),
-			merchant: t.merchant,
-			notes: t.description,
-			tag: t.tag ?? null,
-			excludeFromCashflow: Boolean(t.excludeFromCashflow),
-			source: 'email' as const,
-			gmailConnectionId: opts.gmailConnectionId ?? null,
-			gmailMessageId: `${txnPrefix}:${idx}`
-		}));
-		const inserted = await db
-			.insert(transactionTable)
-			.values(rows)
-			.onConflictDoNothing({ target: transactionTable.gmailMessageId })
-			.returning({ id: transactionTable.id });
-		importedTxns = inserted.length;
+		const transactionDates = opts.parsed.transactions
+			.map((txn) => indiaDate(new Date(txn.date)))
+			.sort();
+		const minDate = transactionDates[0];
+		const maxDate = transactionDates[transactionDates.length - 1];
+		const alerts = await db
+			.select({
+				id: transactionTable.id,
+				amount: transactionTable.amount,
+				createdAt: transactionTable.createdAt,
+				merchant: transactionTable.merchant
+			})
+			.from(transactionTable)
+			.where(
+				and(
+					eq(transactionTable.accountId, opts.accountId),
+					like(transactionTable.gmailMessageId, 'alert:%'),
+					gte(transactionTable.createdAt, indiaDayStart(minDate)),
+					lte(
+						transactionTable.createdAt,
+						new Date(indiaDayStart(maxDate).getTime() + 86_400_000 - 1)
+					)
+				)
+			);
+		const rows: (typeof transactionTable.$inferInsert)[] = [];
+		for (const [idx, t] of opts.parsed.transactions.entries()) {
+			const alertIndex = alerts.findIndex(
+				(alert) =>
+					indiaDate(alert.createdAt) === indiaDate(new Date(t.date)) &&
+					Math.round(alert.amount * 100) === Math.round(t.amount * 100) &&
+					sameMerchant(alert.merchant, t.merchant)
+			);
+			if (alertIndex >= 0) {
+				const [alert] = alerts.splice(alertIndex, 1);
+				await db
+					.update(transactionTable)
+					.set({
+						amount: t.amount,
+						createdAt: new Date(t.date),
+						merchant: t.merchant,
+						notes: t.description
+					})
+					.where(eq(transactionTable.id, alert.id));
+				continue;
+			}
+			rows.push({
+				amount: t.amount,
+				accountId: opts.accountId,
+				userId: opts.userId,
+				createdAt: new Date(t.date),
+				merchant: t.merchant,
+				notes: t.description,
+				tag: t.tag ?? null,
+				excludeFromCashflow: Boolean(t.excludeFromCashflow),
+				source: 'email',
+				gmailConnectionId: opts.gmailConnectionId ?? null,
+				gmailMessageId: `${txnPrefix}:${idx}`
+			});
+		}
+		if (rows.length) {
+			const inserted = await db
+				.insert(transactionTable)
+				.values(rows)
+				.onConflictDoNothing({ target: transactionTable.gmailMessageId })
+				.returning({ id: transactionTable.id });
+			importedTxns = inserted.length;
+		}
 	}
 
 	return { savedPdf, importedTxns, backfilled };
@@ -231,20 +331,38 @@ export async function syncStatementsForConnection(opts: {
 	origin: string;
 	query?: string;
 	maxEmails?: number;
-	maxToProcess?: number;
 }): Promise<{
 	scanned: number;
 	saved: number;
 	backfilled: number;
 	importedTxns: number;
 	locked: number;
+	unmatched: number;
 	errors: string[];
 }> {
+	const existingAccounts = await db
+		.select()
+		.from(accountTable)
+		.where(and(eq(accountTable.userId, opts.user.id), inArray(accountTable.type, ['savings', 'credit'])));
+	if (!existingAccounts.length) {
+		return { scanned: 0, saved: 0, backfilled: 0, importedTxns: 0, locked: 0, unmatched: 0, errors: [] };
+	}
+	const query = statementQuery(existingAccounts, opts.query ?? DEFAULT_STATEMENT_QUERY);
+	if (!query) {
+		return { scanned: 0, saved: 0, backfilled: 0, importedTxns: 0, locked: 0, unmatched: 0, errors: [] };
+	}
 	const accessToken = await getValidAccessToken(opts.connection, opts.origin);
-	const query = opts.query ?? DEFAULT_STATEMENT_QUERY;
 	const emails = await searchGmailMessages(accessToken, query, opts.maxEmails ?? 15);
 	if (emails.length === 0) {
-		return { scanned: 0, saved: 0, backfilled: 0, importedTxns: 0, locked: 0, errors: [] };
+		return {
+			scanned: 0,
+			saved: 0,
+			backfilled: 0,
+			importedTxns: 0,
+			locked: 0,
+			unmatched: 0,
+			errors: []
+		};
 	}
 
 	const existingCycles = await db
@@ -270,18 +388,14 @@ export async function syncStatementsForConnection(opts: {
 			.map((c) => c.gmailMessageId as string)
 	);
 
-	const existingAccounts = await db
-		.select()
-		.from(accountTable)
-		.where(eq(accountTable.userId, opts.user.id));
-
 	let saved = 0;
 	let backfilled = 0;
 	let importedTxns = 0;
 	let locked = 0;
+	let unmatched = 0;
 	const errors: string[] = [];
 
-	const pending = emails.filter((e) => !doneIds.has(e.id)).slice(0, opts.maxToProcess ?? 6);
+	const pending = emails.filter((e) => !doneIds.has(e.id));
 	for (const email of pending) {
 		try {
 			const { filename, bytes } = await fetchPdfAttachment(accessToken, email.id);
@@ -298,6 +412,10 @@ export async function syncStatementsForConnection(opts: {
 			const { text, matchedPassword } = await extractPdfText(bytes, passwords);
 			const parsed = parseStatementPdf({ text, from: email.from, subject: email.subject, filename });
 			if (!parsed || parsed.unsupported) continue;
+			if (!findMatchingStatementAccount(parsed, existingAccounts)) {
+				unmatched++;
+				continue;
+			}
 
 			const { account } = await findOrCreateStatementAccount({
 				userId: opts.user.id,
@@ -330,5 +448,5 @@ export async function syncStatementsForConnection(opts: {
 		}
 	}
 
-	return { scanned: emails.length, saved, backfilled, importedTxns, locked, errors };
+	return { scanned: emails.length, saved, backfilled, importedTxns, locked, unmatched, errors };
 }

@@ -627,13 +627,33 @@ function parseSbiSavingsTransactions(text: string): {
 	lastBalance: number | null;
 } {
 	const results: ParsedTransaction[] = [];
+	// SBI CBS account statements use DD-MM-YY dates and separate credit/debit columns.
+	const cbsRowRegex =
+		/^\s*(\d{2}[/-]\d{2}[/-]\d{2,4})\s+(.+?)\s+-\s+([\d,]+(?:\.\d{2})?)\s+([\d,]+(?:\.\d{2})?)\s+([\d,]+\.\d{2})\s*$/gm;
+	let lastBalance: number | null = null;
+	for (const match of text.matchAll(cbsRowRegex)) {
+		const [, rawDate, rawDesc, creditRaw, debitRaw, balanceRaw] = match;
+		const isoDate = parseStatementDate(rawDate);
+		if (!isoDate) continue;
+		const credit = parseIndianNumber(creditRaw);
+		const debit = parseIndianNumber(debitRaw);
+		if (!credit && !debit) continue;
+		const date = new Date(`${isoDate}T12:00:00+05:30`).toISOString();
+		const txn = buildTxn(date, rawDesc, credit ? credit : -debit);
+		const upiMatch = txn.description.match(/UPI\/(?:DR|CR)\/\d+\/([^/]+)/i);
+		if (upiMatch?.[1]) txn.merchant = upiMatch[1].trim();
+		results.push(txn);
+		lastBalance = parseIndianNumber(balanceRaw);
+	}
+	if (results.length > 0) return { transactions: results, lastBalance };
+
 	// Matches SBI YONO rows:
 	// 02/11/2026   02/11/2026   WDL TFR\n...\n-   720.00   -   78,934.45
 	// 02/11/2026   02/11/2026   DEP TFR\n...\n-   -   2,852.51   81,786.96
 	const sbiRowRegex =
 		/(\d{2}\/\d{2}\/\d{4})\s+\d{2}\/\d{2}\/\d{4}\s+([\s\S]{3,350}?)\s+(?:-\s+([\d,]+\.\d{2})\s+-\s+|-\s+-\s+([\d,]+\.\d{2})\s+)([\d,]+\.\d{2})\b/g;
 
-	let lastBalance: number | null = null;
+	lastBalance = null;
 	for (const match of text.matchAll(sbiRowRegex)) {
 		const [, rawDate, rawDesc, debitRaw, creditRaw, balRaw] = match;
 		const isoDate = parseStatementDate(rawDate);
@@ -828,6 +848,7 @@ export function parseBankAccountStatement(
 	sourceSubject = ''
 ): ParsedAccountCandidate | null {
 	const acctMatch =
+		text.match(/\bP\s+SINGLE\s+([X*\d]{4,22})\s+OPEN\b/i) ??
 		text.match(/(?:Account|A\/C|Acct)\s*(?:No\.?|Number)?\s*[:\-]?\s*([X*\d]{4,22})\b/i) ??
 		text.match(
 			/:\s*CIF\s*Number[\s\S]{0,180}?:\s*Account\s*Number[\s\S]{0,200}?\b\d{8,14}\s+(\d{9,18})\b/i
@@ -852,12 +873,16 @@ export function parseBankAccountStatement(
 			'i'
 		)
 	);
-	const periodStart = periodMatch ? parseStatementDate(periodMatch[1]) : null;
+	const periodStart = periodMatch
+		? parseStatementDate(periodMatch[1])
+		: extractDateAfterLabel(text, /Your\s+Opening\s+Balance\s+on\s+([\d/-]+)/i);
 	const statementDate =
 		extractDateAfterLabel(
 			text,
 			/(?:Date\s*of\s*Statement|Statement\s*Date)\s*[:\-]?\s*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{2,4}|[0-9]{1,2}[\s\-]+[A-Za-z]{3}[\s,\-]+[0-9]{4})/i
-		) ?? (periodMatch ? parseStatementDate(periodMatch[2]) : null);
+		) ??
+		extractDateAfterLabel(text, /As\s+on\s+([\d/-]+)/i) ??
+		(periodMatch ? parseStatementDate(periodMatch[2]) : null);
 
 	const hdfcSummaryMatch = text.match(
 		/Opening\s*Balance\s+Dr\s*Count\s+Cr\s*Count\s+Debits\s+Credits\s+Closing\s*Bal(?:ance)?\s+([\d,]+\.\d{2})\s+\d+\s+\d+\s+[\d,]+\.\d{2}\s+[\d,]+\.\d{2}\s+([\d,]+\.\d{2})/i
@@ -929,7 +954,7 @@ export function parseStatementPdf(input: {
 
 	const headerWindow = `${input.subject ?? ''}\n${input.text.slice(0, 3000)}`;
 	const isBankTable =
-		/Withdrawal\s*Amt\.?\s+Deposit\s*Amt\.?\s+Closing\s*Balance|Account\s*Type\s*:\s*(?:SAVINGS|CURRENT)|Statement\s+of\s+account\s+From\s*:/i.test(
+		/Withdrawal\s*Amt\.?\s+Deposit\s*Amt\.?\s+Closing\s*Balance|Account\s*Type\s*:\s*(?:SAVINGS|CURRENT)|Statement\s+of\s+account\s+From\s*:|\bSAVING\s+ACCOUNTS?\b|\bP\s+SINGLE\s+[X*\d]{4,22}\s+OPEN\b|Your\s+Opening\s+Balance\s+on\b/i.test(
 			input.text.slice(0, 5000)
 		);
 	const isCreditCard =
@@ -961,7 +986,7 @@ export function parseStatementPdf(input: {
 	}
 
 	const isBankStatement =
-		/savings\s*(?:account|a\/c)|current\s*(?:account|a\/c)|statement\s*of\s*account|account\s*statement|account\s*summary|opening\s*balance|closing\s*balance|cleared\s*balance|available\s*balance|balance\s*as\s*on|txn\s*date[\s\S]{0,60}value\s*date/i.test(
+		/savings?\s*(?:accounts?|a\/c)|current\s*(?:account|a\/c)|statement\s*of\s*account|account\s*statement|account\s*summary|opening\s*balance|closing\s*balance|cleared\s*balance|available\s*balance|balance\s*as\s*on|txn\s*date[\s\S]{0,60}value\s*date/i.test(
 			headerWindow
 		);
 	if (isBankStatement) {

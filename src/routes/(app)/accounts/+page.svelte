@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { enhance, type SubmitFunction } from '$app/forms';
 	import { page } from '$app/state';
 	import BankLogo from '#lib/components/BankLogo.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -41,7 +41,7 @@
 		{
 			id: 'STATE BANK OF INDIA',
 			label: 'State Bank of India',
-			query: 'from:yonobysbi@alerts.sbi.bank.in has:attachment filename:pdf newer_than:90d'
+			query: 'from:cbssbi.cas@alerts.sbi.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'AXIS BANK',
@@ -89,6 +89,7 @@
 	let customPassword = $state('');
 	let clearPdfPassword = $state(false);
 	let selectedAccountId = $state(0);
+	let deletingAccountIds = $state<number[]>([]);
 	let txnPage = $state(0);
 	const TXN_PAGE_SIZE = 5;
 
@@ -146,7 +147,7 @@
 		errors: string[];
 	} | null>(null);
 	let lastConfirmedKey = $state('');
-	let confirmingKey = $state('');
+	let confirmingKeys = $state<string[]>([]);
 	let discovering = $state(false);
 	let syncingId = $state(0);
 	let openingPdfId = $state(0);
@@ -187,9 +188,10 @@
 		cash: 'Cash'
 	};
 
-	const bankAccounts = $derived(data.accounts.filter((a) => a.type === 'savings'));
-	const creditCards = $derived(data.accounts.filter((a) => a.type === 'credit'));
-	const cashAccounts = $derived(data.accounts.filter((a) => a.type === 'cash'));
+	const accounts = $derived(data.accounts.filter((a) => !deletingAccountIds.includes(a.id)));
+	const bankAccounts = $derived(accounts.filter((a) => a.type === 'savings'));
+	const creditCards = $derived(accounts.filter((a) => a.type === 'credit'));
+	const cashAccounts = $derived(accounts.filter((a) => a.type === 'cash'));
 	const allSelectableAccounts = $derived([...bankAccounts, ...creditCards, ...cashAccounts]);
 	const visibleAccounts = $derived(
 		accountTypeFilter === 'all'
@@ -225,6 +227,20 @@
 		selectedAccountId = id;
 		txnPage = 0;
 	}
+
+	const deleteAccount: SubmitFunction = ({ formData, formElement, submitter }) => {
+		const action = submitter?.getAttribute('formaction') ?? formElement.getAttribute('action');
+		if (!action?.endsWith('/delete')) return;
+		const id = Number(formData.get('id'));
+		if (id) deletingAccountIds = [...deletingAccountIds, id];
+		return async ({ update }) => {
+			try {
+				await update();
+			} finally {
+				if (id) deletingAccountIds = deletingAccountIds.filter((deletingId) => deletingId !== id);
+			}
+		};
+	};
 
 	$effect(() => {
 		if (form?.message) toast(form.message);
@@ -333,21 +349,23 @@
 							}}
 						>
 							<input type="hidden" name="connectionId" value={conn.id} />
-							<Button
-								variant="secondary"
-								size="xs"
-								class="sm:h-8 sm:px-2.5 rounded-xl"
-								type="submit"
-								disabled={syncingId === conn.id}
-							>
-								{#if syncingId === conn.id}
-									<Icon icon="mdi:loading" class="animate-spin" />
-									Syncing...
-								{:else}
-									<Icon icon="material-symbols:sync-rounded" />
-									Sync
-								{/if}
-							</Button>
+				<span title={data.hasAccounts ? '' : 'Add an account first'} class="inline-flex">
+					<Button
+						variant="secondary"
+						size="xs"
+						class="sm:h-8 sm:px-2.5 rounded-xl"
+						type="submit"
+						disabled={!data.hasAccounts || syncingId === conn.id}
+					>
+						{#if syncingId === conn.id}
+							<Icon icon="mdi:loading" class="animate-spin" />
+							Syncing...
+						{:else}
+							<Icon icon="material-symbols:sync-rounded" />
+							Sync
+						{/if}
+					</Button>
+				</span>
 						</form>
 						<form action="?/disconnectGmail" method="post" use:enhance>
 							<input type="hidden" name="connectionId" value={conn.id} />
@@ -506,7 +524,7 @@
 									>
 										<Icon icon="material-symbols:edit-outline-rounded" class="text-base" />
 									</Button>
-									<form action="?/delete" method="post" use:enhance>
+									<form action="?/delete" method="post" use:enhance={deleteAccount}>
 										<input type="hidden" value={activeAccount.id} name="id" />
 										<Button
 											variant="ghost"
@@ -713,7 +731,7 @@
 									>
 										<Icon icon="material-symbols:edit-outline-rounded" class="text-base" />
 									</Button>
-									<form action="?/delete" method="post" use:enhance>
+									<form action="?/delete" method="post" use:enhance={deleteAccount}>
 										<input type="hidden" value={activeAccount.id} name="id" />
 										<Button
 											variant="ghost"
@@ -865,7 +883,7 @@
 							>
 								<Icon icon="material-symbols:edit-outline-rounded" class="text-lg" />
 							</Button>
-							<form action="?/delete" method="post" use:enhance>
+							<form action="?/delete" method="post" use:enhance={deleteAccount}>
 								<input type="hidden" value={activeAccount.id} name="id" />
 								<Button
 									variant="ghost"
@@ -1116,6 +1134,7 @@
 				class="flex flex-col gap-3"
 				action="?/updateAccountMeta"
 				method="post"
+				use:enhance={deleteAccount}
 				onchange={(e) => {
 					if (e.currentTarget.dataset.skipAutoSave) return;
 					e.currentTarget.requestSubmit();
@@ -1657,10 +1676,13 @@
 									action="?/confirmAccounts"
 									method="post"
 									use:enhance={() => {
-										confirmingKey = accKey;
+										confirmingKeys = [...confirmingKeys, accKey];
 										return async ({ update }) => {
-											await update();
-											confirmingKey = '';
+											try {
+												await update();
+											} finally {
+												confirmingKeys = confirmingKeys.filter((key) => key !== accKey);
+											}
 										};
 									}}
 								>
@@ -1670,9 +1692,9 @@
 										size="sm"
 										class="rounded-xl w-full sm:w-auto"
 										type="submit"
-										disabled={confirmingKey === accKey}
+										disabled={confirmingKeys.includes(accKey)}
 									>
-										{#if confirmingKey === accKey}
+										{#if confirmingKeys.includes(accKey)}
 											<Icon icon="mdi:loading" class="animate-spin" />
 											{acc.alreadyAdded ? 'Importing...' : 'Adding...'}
 										{:else}

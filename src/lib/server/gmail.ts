@@ -69,60 +69,72 @@ export async function searchGmailMessages(
 	query: string,
 	maxResults = 25
 ): Promise<GmailEmailSummary[]> {
-	const listUrl = new URL('https://gmail.googleapis.com/gmail/v1/users/me/messages');
-	listUrl.searchParams.set('q', query);
-	listUrl.searchParams.set('maxResults', String(maxResults));
+	const messageIds: string[] = [];
+	let pageToken: string | undefined;
+	while (messageIds.length < maxResults) {
+		const listUrl = new URL('https://gmail.googleapis.com/gmail/v1/users/me/messages');
+		listUrl.searchParams.set('q', query);
+		listUrl.searchParams.set('maxResults', String(Math.min(500, maxResults - messageIds.length)));
+		if (pageToken) listUrl.searchParams.set('pageToken', pageToken);
 
-	const listRes = await fetch(listUrl, {
-		headers: { Authorization: `Bearer ${accessToken}` }
-	});
-	if (!listRes.ok) {
-		throw new Error(`Gmail list failed (${listRes.status}): ${await listRes.text()}`);
+		const listRes = await fetch(listUrl, {
+			headers: { Authorization: `Bearer ${accessToken}` }
+		});
+		if (!listRes.ok) {
+			throw new Error(`Gmail list failed (${listRes.status}): ${await listRes.text()}`);
+		}
+
+		const listData: { messages?: { id: string }[]; nextPageToken?: string } = await listRes.json();
+		messageIds.push(...(listData.messages ?? []).map(({ id }) => id));
+		pageToken = listData.nextPageToken;
+		if (!pageToken) break;
 	}
-
-	const listData: { messages?: { id: string }[] } = await listRes.json();
-	const messageIds = listData.messages ?? [];
 	if (messageIds.length === 0) return [];
 
-	const details = await Promise.all(
-		messageIds.map(async ({ id }) => {
-			const msgUrl = new URL(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}`);
-			msgUrl.searchParams.set('format', 'metadata');
-			msgUrl.searchParams.append('metadataHeaders', 'Subject');
-			msgUrl.searchParams.append('metadataHeaders', 'From');
-			msgUrl.searchParams.append('metadataHeaders', 'Date');
+	const details: GmailEmailSummary[] = [];
+	for (let i = 0; i < messageIds.length; i += 20) {
+		details.push(
+			...(await Promise.all(
+				messageIds.slice(i, i + 20).map(async (id) => {
+					const msgUrl = new URL(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}`);
+					msgUrl.searchParams.set('format', 'metadata');
+					msgUrl.searchParams.append('metadataHeaders', 'Subject');
+					msgUrl.searchParams.append('metadataHeaders', 'From');
+					msgUrl.searchParams.append('metadataHeaders', 'Date');
 
-			const msgRes = await fetch(msgUrl, {
-				headers: { Authorization: `Bearer ${accessToken}` }
-			});
-			if (!msgRes.ok) {
-				return {
-					id,
-					subject: `(failed to load: ${msgRes.status})`,
-					from: '',
-					date: '',
-					snippet: ''
-				};
-			}
-			const msg: {
-				id: string;
-				snippet?: string;
-				payload?: { headers?: { name: string; value: string }[] };
-			} = await msgRes.json();
+					const msgRes = await fetch(msgUrl, {
+						headers: { Authorization: `Bearer ${accessToken}` }
+					});
+					if (!msgRes.ok) {
+						return {
+							id,
+							subject: `(failed to load: ${msgRes.status})`,
+							from: '',
+							date: '',
+							snippet: ''
+						};
+					}
+					const msg: {
+						id: string;
+						snippet?: string;
+						payload?: { headers?: { name: string; value: string }[] };
+					} = await msgRes.json();
 
-			const headers = msg.payload?.headers ?? [];
-			const getHeader = (name: string) =>
-				headers.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value ?? '';
+					const headers = msg.payload?.headers ?? [];
+					const getHeader = (name: string) =>
+						headers.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value ?? '';
 
-			return {
-				id: msg.id,
-				subject: getHeader('Subject') || '(No subject)',
-				from: getHeader('From'),
-				date: getHeader('Date'),
-				snippet: msg.snippet ?? ''
-			};
-		})
-	);
+					return {
+						id: msg.id,
+						subject: getHeader('Subject') || '(No subject)',
+						from: getHeader('From'),
+						date: getHeader('Date'),
+						snippet: msg.snippet ?? ''
+					};
+				})
+			))
+		);
+	}
 
 	return details;
 }
@@ -211,82 +223,51 @@ function extractBodyText(part?: FullGmailPart): string {
 
 export interface SyncedGmailAlert {
 	messageId: string;
+	receivedAt: Date;
 	alert: ParsedEmailAlert;
 }
 
-/** Incrementally fetches bank alert emails using Gmail `historyId` (with recent search fallback). */
+/** Searches and parses bank alert emails in the requested date window. */
+// shortcut: 500 candidate alerts per sync, raise the cap if an active cycle exceeds this volume.
 export async function fetchBankAlertEmails(
 	accessToken: string,
-	historyId: string | null
-): Promise<{ alerts: SyncedGmailAlert[]; newHistoryId: string | null }> {
-	let messageIds: string[] = [];
-	let newHistoryId: string | null = null;
-
-	if (historyId) {
-		const histUrl = new URL('https://gmail.googleapis.com/gmail/v1/users/me/history');
-		histUrl.searchParams.set('startHistoryId', historyId);
-		histUrl.searchParams.set('historyTypes', 'messageAdded');
-		histUrl.searchParams.set('maxResults', '50');
-		const histRes = await fetch(histUrl, {
-			headers: { Authorization: `Bearer ${accessToken}` }
-		});
-		if (histRes.ok) {
-			const data: {
-				historyId?: string;
-				history?: { messagesAdded?: { message: { id: string } }[] }[];
-			} = await histRes.json();
-			newHistoryId = data.historyId ?? historyId;
-			const idSet = new Set<string>();
-			for (const entry of data.history ?? []) {
-				for (const item of entry.messagesAdded ?? []) {
-					if (item.message?.id) idSet.add(item.message.id);
-				}
-			}
-			messageIds = [...idSet].slice(0, 30);
-		}
-	}
-
-	if (!historyId || (!newHistoryId && messageIds.length === 0)) {
-		const profileRes = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
-			headers: { Authorization: `Bearer ${accessToken}` }
-		});
-
-		if (profileRes.ok) {
-			const profile: { historyId?: string } = await profileRes.json();
-			newHistoryId = profile.historyId ?? newHistoryId;
-		}
-		const recent = await searchGmailMessages(
-			accessToken,
-			'(from:bank.in OR from:alerts@hdfcbank.bank.in OR from:icicibank.com OR from:axisbank.com OR from:sbi.co.in OR from:communication.americanexpress.co.in) newer_than:14d -filename:pdf',
-			20
-		);
-		messageIds = recent.map((m) => m.id);
-	}
-
+	query: string,
+	maxResults = 500
+): Promise<SyncedGmailAlert[]> {
+	const emails = await searchGmailMessages(accessToken, query, maxResults);
 	const alerts: SyncedGmailAlert[] = [];
-	for (const id of messageIds) {
-		const msgRes = await fetch(
-			`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`,
-			{ headers: { Authorization: `Bearer ${accessToken}` } }
+	for (let i = 0; i < emails.length; i += 10) {
+		const parsedAlerts = await Promise.all(
+			emails.slice(i, i + 10).map(async ({ id, date }) => {
+				const msgRes = await fetch(
+					`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`,
+					{ headers: { Authorization: `Bearer ${accessToken}` } }
+				);
+				if (!msgRes.ok) return null;
+				const msg: {
+					payload?: FullGmailPart & { headers?: { name: string; value: string }[] };
+				} = await msgRes.json();
+				const headers = msg.payload?.headers ?? [];
+				const getHeader = (name: string) =>
+					headers.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value ?? '';
+
+				const alert = parseBankAlertEmail({
+					subject: getHeader('Subject'),
+					from: getHeader('From'),
+					dateHeader: getHeader('Date'),
+					body: extractBodyText(msg.payload)
+				});
+				const receivedAt = new Date(date);
+				return alert
+					? {
+							messageId: id,
+							receivedAt: Number.isNaN(receivedAt.getTime()) ? alert.date : receivedAt,
+							alert
+						}
+					: null;
+			})
 		);
-		if (!msgRes.ok) continue;
-		const msg: {
-			payload?: FullGmailPart & { headers?: { name: string; value: string }[] };
-		} = await msgRes.json();
-		const headers = msg.payload?.headers ?? [];
-		const getHeader = (name: string) =>
-			headers.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value ?? '';
-
-		const parsed = parseBankAlertEmail({
-			subject: getHeader('Subject'),
-			from: getHeader('From'),
-			dateHeader: getHeader('Date'),
-			body: extractBodyText(msg.payload)
-		});
-		if (parsed) {
-			alerts.push({ messageId: id, alert: parsed });
-		}
+		alerts.push(...parsedAlerts.filter((alert): alert is SyncedGmailAlert => Boolean(alert)));
 	}
-
-	return { alerts, newHistoryId };
+	return alerts;
 }

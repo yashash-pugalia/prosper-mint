@@ -272,7 +272,7 @@
 					id="profile-phone"
 					type="tel"
 					inputmode="numeric"
-					pattern="[0-9]{10}"
+				pattern={'[0-9]{10}'}
 					maxlength={10}
 					name="phone"
 					value={data.user?.phone ?? ''}

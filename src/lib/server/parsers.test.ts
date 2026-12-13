@@ -315,7 +315,7 @@ test('parses SBI YONO savings account statement and generates SBI mobile+DOB pas
 
 	const parsed = parseStatementPdf({
 		text: sbiText,
-		from: 'yonobysbi@alerts.sbi.bank.in',
+		from: 'cbssbi.cas@alerts.sbi.bank.in',
 		subject: 'Email Statement'
 	});
 
@@ -330,6 +330,36 @@ test('parses SBI YONO savings account statement and generates SBI mobile+DOB pas
 	assert.equal(parsed.transactions.length, 2);
 	assert.equal(parsed.transactions[0].amount, -720);
 	assert.equal(parsed.transactions[0].merchant, 'Axis Ban');
+	assert.equal(parsed.transactions[1].amount, 2852.51);
+	assert.equal(parsed.transactions[1].merchant, 'YASHASH');
+});
+
+test('parses SBI CBS statement with masked account number and DD-MM-YY credit/debit columns', () => {
+	const parsed = parseStatementPdf({
+		text: `
+			PLEASE DO NOT SHARE YOUR ATM, DEBIT/CREDIT CARD NUMBER, PIN AND OTP WITH ANYONE ELSE.
+			Welcome Mr. YASHASH PUGALIA
+			As on 30-11-26
+			P SINGLE XXXXXXX7860 OPEN INR 20539.31 0.00 0.00 20539.31
+			SAVINGS ACCOUNTS
+			Available Balance 20539.31
+			Date Transaction Reference Ref.No./Chq.No. Credit Debit Balance
+			02-11-26 UPI/DR/630660872024/Axis Ban/UTIB/axisbbpsbi/UPI - 0 720.00 78934.45
+			02-11-26 UPI/CR/630645973475/YASHASH /DCBL/yashash151/UPI - 2852.51 0 81786.96
+			Your Opening Balance on 01-11-26: 79654.45
+			Your Closing Balance on 30-11-26: 20539.31
+		`,
+		from: 'cbssbi.cas@alerts.sbi.bank.in',
+		subject: 'E-account statement for your SBI account(s).'
+	});
+
+	assert.ok(parsed);
+	assert.equal(parsed.accountNo, 'XXXXXXX7860');
+	assert.equal(parsed.balance, 20539.31);
+	assert.equal(parsed.periodStart, '2026-11-01');
+	assert.equal(parsed.statementDate, '2026-11-30');
+	assert.equal(parsed.transactions.length, 2);
+	assert.equal(parsed.transactions[0].amount, -720);
 	assert.equal(parsed.transactions[1].amount, 2852.51);
 	assert.equal(parsed.transactions[1].merchant, 'YASHASH');
 });
