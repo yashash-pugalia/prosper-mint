@@ -218,6 +218,16 @@
 			? data.cardCycles.filter((c) => c.accountId === activeAccount.id)
 			: []
 	);
+	// cardCycles is ordered newest first, so the first cycle seen per account is the latest.
+	const latestCycleByAccount = $derived(
+		data.cardCycles.reduce(
+			(m, c) => (m.has(c.accountId) ? m : m.set(c.accountId, c)),
+			new Map<number, (typeof data.cardCycles)[number]>()
+		)
+	);
+	const activeLatestCycle = $derived(
+		activeAccount ? latestCycleByAccount.get(activeAccount.id) : undefined
+	);
 	let linkCycleId = $state<number | null>(null);
 	const linkCycle = $derived(data.cardCycles.find((c) => c.id === linkCycleId) ?? null);
 	// Unlinked 'Credit Bill' debits from other accounts since the cycle started, plus any already linked here (so they can be unlinked), closest to the amount due first.
@@ -494,7 +504,7 @@
 										acc.balance ?? 0
 									).toLocaleString('en-IN')}
 								</span>
-								{#if acc.type === 'credit' && (acc.balance ?? 0) > 0 && acc.dueDate}
+								{#if acc.type === 'credit' && (acc.balance ?? 0) > 0 && latestCycleByAccount.get(acc.id)?.dueDate}
 									<span
 										class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 {isSelected
 											? 'bg-primary-foreground/20 text-primary-foreground'
@@ -707,8 +717,8 @@
 								₹{(activeAccount.balance ?? 0).toLocaleString('en-IN')}
 							</div>
 							<div class="text-xs opacity-50 mt-1">
-								{#if activeAccount.minimumDue !== null}
-									Min due ₹{activeAccount.minimumDue.toLocaleString('en-IN')}
+								{#if activeLatestCycle?.minimumAmountDue != null}
+									Min due ₹{activeLatestCycle.minimumAmountDue.toLocaleString('en-IN')}
 								{:else}
 									Statement due
 								{/if}
@@ -727,7 +737,7 @@
 							<div class="text-xs font-medium opacity-60">Utilization</div>
 							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">{utilPct}%</div>
 							<div class="text-xs opacity-50 mt-1">
-								{activeAccount.dueDate ? `Due ${formatDate(activeAccount.dueDate)}` : 'Credit used'}
+								{activeLatestCycle?.dueDate ? `Due ${formatDate(activeLatestCycle.dueDate)}` : 'Credit used'}
 							</div>
 						</div>
 						<div class="p-4 sm:p-5 flex flex-col justify-between col-span-2 sm:col-span-1">
@@ -774,7 +784,7 @@
 					</div>
 				</div>
 
-				{#if activeAccount.balance > 0 || activeAccount.dueDate || activeAccount.statementDate}
+				{#if activeAccount.balance > 0 || activeLatestCycle?.dueDate || activeLatestCycle?.periodEnd}
 					<div class="flex flex-wrap items-center justify-between gap-3 px-1">
 						{#if (activeAccount.balance ?? 0) > 0}
 							<span
@@ -782,7 +792,7 @@
 							>
 								<Icon icon="material-symbols:check-circle-outline-rounded" class="text-sm" />
 								Statement arrived · ₹{(activeAccount.balance ?? 0).toLocaleString('en-IN')}
-								{activeAccount.dueDate ? ` due on ${formatDate(activeAccount.dueDate)}` : ' due'}
+								{activeLatestCycle?.dueDate ? ` due on ${formatDate(activeLatestCycle.dueDate)}` : ' due'}
 							</span>
 						{:else}
 							<span
@@ -793,10 +803,10 @@
 							</span>
 						{/if}
 						<div class="hidden sm:block grow h-px bg-border"></div>
-						{#if activeAccount.statementDate}
+						{#if activeLatestCycle?.periodEnd}
 							<span class="text-xs text-muted-foreground">
 								Latest statement: <strong class="text-foreground">
-									{formatDate(activeAccount.statementDate)}
+									{formatDate(activeLatestCycle.periodEnd)}
 								</strong>
 							</span>
 						{/if}

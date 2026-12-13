@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, like, lte } from 'drizzle-orm';
+import { and, eq, gte, inArray, like, lte, max } from 'drizzle-orm';
 import { encryptSecret } from './crypto';
 import { db } from './db';
 import {
@@ -86,6 +86,17 @@ function findMatchingStatementAccount(
 	);
 }
 
+/** Latest statement periodEnd per account, derived from stored statements. */
+export async function latestStatementEnds(accountIds: number[]): Promise<Map<number, string>> {
+	if (!accountIds.length) return new Map();
+	const rows = await db
+		.select({ accountId: accountStatementTable.accountId, end: max(accountStatementTable.periodEnd) })
+		.from(accountStatementTable)
+		.where(inArray(accountStatementTable.accountId, accountIds))
+		.groupBy(accountStatementTable.accountId);
+	return new Map(rows.flatMap((r) => (r.end ? [[r.accountId, r.end] as const] : [])));
+}
+
 function isNewerStatement(
 	incomingDate: string | null | undefined,
 	existingDate: string | null | undefined
@@ -108,7 +119,8 @@ export async function findOrCreateStatementAccount(opts: {
 	const match = findMatchingStatementAccount(opts.item, opts.existingAccounts);
 
 	if (match) {
-		const shouldUpdateBalance = isNewerStatement(opts.item.periodEnd, match.statementDate);
+		const latestEnd = (await latestStatementEnds([match.id])).get(match.id);
+		const shouldUpdateBalance = isNewerStatement(opts.item.periodEnd, latestEnd);
 		const [updated] = await db
 			.update(accountTable)
 			.set({
@@ -116,10 +128,7 @@ export async function findOrCreateStatementAccount(opts: {
 					? {
 							balance: opts.item.balance,
 							creditLimit: opts.item.creditLimit ?? match.creditLimit,
-							availableLimit: opts.item.availableLimit ?? match.availableLimit,
-							minimumDue: opts.item.minimumDue ?? match.minimumDue,
-							dueDate: opts.item.dueDate ?? match.dueDate,
-							statementDate: opts.item.periodEnd ?? match.statementDate
+							availableLimit: opts.item.availableLimit ?? match.availableLimit
 						}
 					: {}),
 				productName: match.productName ?? opts.item.productName,
@@ -145,9 +154,6 @@ export async function findOrCreateStatementAccount(opts: {
 			creditLimit: opts.item.creditLimit ?? null,
 			availableLimit: opts.item.availableLimit ?? null,
 			productName: opts.item.productName ?? null,
-			minimumDue: opts.item.minimumDue ?? null,
-			dueDate: opts.item.dueDate ?? null,
-			statementDate: opts.item.periodEnd ?? null,
 			pdfPassword: encryptedPdfPassword,
 			lastSyncedAt: new Date()
 		})

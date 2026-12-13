@@ -27,6 +27,7 @@ import {
 import {
 	DEFAULT_STATEMENT_QUERY,
 	findOrCreateStatementAccount,
+	latestStatementEnds,
 	persistStatementRecordAndPdf,
 	syncStatementsForConnection
 } from '#lib/server/statementSync.ts';
@@ -73,8 +74,8 @@ function addDays(ymd: string, days: number): string {
 	return date.toISOString().slice(0, 10);
 }
 
-function alertCycleStart(account: typeof accountTable.$inferSelect, today: string): string {
-	return account.statementDate ? addDays(account.statementDate, 1) : `${today.slice(0, 7)}-01`;
+function alertCycleStart(lastStatementEnd: string | undefined, today: string): string {
+	return lastStatementEnd ? addDays(lastStatementEnd, 1) : `${today.slice(0, 7)}-01`;
 }
 
 async function syncAlertsForConnection(opts: {
@@ -112,7 +113,8 @@ async function syncAlertsForConnection(opts: {
 	];
 	if (!senders.length) return { insertedCount: 0, unmatched: 0 };
 	const accessToken = await getValidAccessToken(opts.connection, opts.origin);
-	const cycleStarts = activeAccounts.map((account) => alertCycleStart(account, today));
+	const statementEnds = await latestStatementEnds(activeAccounts.map((a) => a.id));
+	const cycleStarts = activeAccounts.map((a) => alertCycleStart(statementEnds.get(a.id), today));
 	const firstSearchDate = cycleStarts.length
 		? addDays(cycleStarts.sort()[0], -1).replaceAll('-', '/')
 		: `${today.slice(0, 4)}/${today.slice(5, 7)}/01`;
@@ -139,7 +141,8 @@ async function syncAlertsForConnection(opts: {
 			unmatched++;
 			continue;
 		}
-		if (transactionDate < alertCycleStart(account, today) || transactionDate > today) continue;
+		if (transactionDate < alertCycleStart(statementEnds.get(account.id), today) || transactionDate > today)
+			continue;
 		const inserted = await db
 			.insert(transactionTable)
 			.values({
