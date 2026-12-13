@@ -65,7 +65,17 @@
 		<p>
 			Google user data is used only to provide these user-facing features. Prosper Mint does not sell
 			Google user data, use it for advertising, or use it to train generalized AI or machine-learning
-			models.
+			models. No person reads your Gmail data unless you ask for help with your account and agree to
+			it, it is needed for security or to investigate abuse, or the law requires it.
+		</p>
+		<p>
+			Prosper Mint's use and transfer to any other app of information received from Google APIs will
+			adhere to the
+			<a
+				class="underline underline-offset-4"
+				href="https://developers.google.com/terms/api-services-user-data-policy"
+				>Google API Services User Data Policy</a
+			>, including the Limited Use requirements.
 		</p>
 	</section>
 
