@@ -8,6 +8,20 @@
       "when": 1797086941725,
       "tag": "0000_spotty_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797155402857,
+      "tag": "0001_renames",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797155415081,
+      "tag": "0002_full_schema",
+      "breakpoints": true
     }
   ]
 }

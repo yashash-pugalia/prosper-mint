@@ -12,7 +12,7 @@
 		"format": "prettier --write .",
 		"test": "esbuild src/lib/server/parsers.test.ts --bundle --format=esm --platform=node --packages=external --alias:'#lib=./src/lib' --outfile=.svelte-kit/parsers.test.mjs && node --test .svelte-kit/parsers.test.mjs && rm -f .svelte-kit/parsers.test.mjs",
 		"db:generate": "drizzle-kit generate",
-		"db:push": "drizzle-kit push",
+		"db:migrate": "drizzle-kit migrate",
 		"db:studio": "drizzle-kit studio"
 	},
 	"devDependencies": {
