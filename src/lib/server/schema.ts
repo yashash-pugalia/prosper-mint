@@ -13,7 +13,7 @@ import {
 
 export const userTable = pgTable('userTable', {
 	id: serial('id').primaryKey(),
-	createdAt: timestamp('createdAt').defaultNow().notNull(),
+	createdAt: timestamp('createdAt', { withTimezone: true }).defaultNow().notNull(),
 	email: text('email').unique(),
 	name: text('name'),
 	dob: date('dob', { mode: 'string' }),
@@ -21,7 +21,7 @@ export const userTable = pgTable('userTable', {
 });
 export const sessionTable = pgTable('sessionTable', {
 	id: text('id').primaryKey(),
-	expiresAt: timestamp('expiresAt', { withTimezone: true, mode: 'date' }).notNull(),
+	expiresAt: timestamp('expiresAt', { withTimezone: true }).notNull(),
 	userId: integer('userId')
 		.notNull()
 		.references(() => userTable.id)
@@ -55,7 +55,7 @@ export const accountTable = pgTable('accountTable', {
 	includeInNetWorth: boolean('includeInNetWorth').default(true).notNull(),
 	status: text('status').$type<'active' | 'closed'>().default('active').notNull(),
 	pdfPassword: text('pdfPassword'),
-	lastSyncedAt: timestamp('lastSyncedAt', { withTimezone: true, mode: 'date' })
+	lastSyncedAt: timestamp('lastSyncedAt', { withTimezone: true })
 });
 
 export const transactionTable = pgTable('transactionTable', {
@@ -67,7 +67,7 @@ export const transactionTable = pgTable('transactionTable', {
 	userId: integer('userId')
 		.notNull()
 		.references(() => userTable.id, { onDelete: 'cascade' }),
-	createdAt: timestamp('createdAt').defaultNow().notNull(),
+	createdAt: timestamp('createdAt', { withTimezone: true }).defaultNow().notNull(),
 	merchant: text('merchant'),
 	notes: text('notes'),
 	tag: text('tag'),
@@ -129,11 +129,11 @@ export const gmailConnectionTable = pgTable(
 		email: text('email').notNull(),
 		accessToken: text('accessToken'),
 		refreshToken: text('refreshToken'),
-		tokenExpiresAt: timestamp('tokenExpiresAt', { withTimezone: true, mode: 'date' }),
+		tokenExpiresAt: timestamp('tokenExpiresAt', { withTimezone: true }),
 		historyId: text('historyId'),
-		lastSyncedAt: timestamp('lastSyncedAt', { withTimezone: true, mode: 'date' }),
+		lastSyncedAt: timestamp('lastSyncedAt', { withTimezone: true }),
 		status: text('status').$type<'active' | 'revoked' | 'error'>().default('active').notNull(),
-		createdAt: timestamp('createdAt').defaultNow().notNull()
+		createdAt: timestamp('createdAt', { withTimezone: true }).defaultNow().notNull()
 	},
 	(table) => ({
 		userEmailIdx: uniqueIndex('gmail_connection_user_email_idx').on(table.userId, table.email)
@@ -144,6 +144,6 @@ export const emailOtpTable = pgTable('emailOtpTable', {
 	id: serial('id').primaryKey(),
 	email: text('email').notNull().unique(),
 	codeHash: text('codeHash').notNull(),
-	expiresAt: timestamp('expiresAt', { withTimezone: true, mode: 'date' }).notNull(),
+	expiresAt: timestamp('expiresAt', { withTimezone: true }).notNull(),
 	attempts: integer('attempts').default(0).notNull()
 });
