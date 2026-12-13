@@ -12,7 +12,6 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import { SUPPORT_EMAIL } from '#lib/support.ts';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import Icon from '@iconify/svelte';
 	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -346,7 +345,7 @@
 			</p>
 		</div>
 		<Button size="sm" class="sm:h-10 sm:px-4 rounded-xl" onclick={openAddAccountFlow}>
-			<Icon icon="material-symbols:add-rounded" class="text-lg" />
+			<iconify-icon icon="lucide:plus" class="text-lg"></iconify-icon>
 			Add Account
 		</Button>
 	</div>
@@ -358,7 +357,7 @@
 					class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card px-4 py-2.5 shadow-sm"
 				>
 					<div class="flex flex-wrap items-center gap-2.5">
-						<Icon icon="mdi:gmail" class="text-lg opacity-80" />
+						<iconify-icon icon="mdi:gmail" class="text-lg opacity-80"></iconify-icon>
 						<span class="font-medium text-sm">{conn.email}</span>
 						<Badge
 							variant={conn.status === 'active' ? 'secondary' : 'destructive'}
@@ -408,10 +407,10 @@
 						disabled={!data.hasAccounts || syncingId === conn.id}
 					>
 						{#if syncingId === conn.id}
-							<Icon icon="mdi:loading" class="animate-spin" />
+							<iconify-icon icon="lucide:loader-circle" class="animate-spin"></iconify-icon>
 							Syncing...
 						{:else}
-							<Icon icon="material-symbols:sync-rounded" />
+							<iconify-icon icon="lucide:refresh-cw"></iconify-icon>
 							Sync
 						{/if}
 					</Button>
@@ -473,7 +472,7 @@
 				>
 					<span>No accounts in this category yet.</span>
 					<Button size="xs" variant="outline" class="rounded-xl" onclick={openAddAccountFlow}>
-						<Icon icon="material-symbols:add-rounded" />
+						<iconify-icon icon="lucide:plus"></iconify-icon>
 						Add Account
 					</Button>
 				</div>
@@ -573,7 +572,7 @@
 										title="Edit Account"
 										onclick={() => activeAccount && openEditAccount(activeAccount)}
 									>
-										<Icon icon="material-symbols:edit-outline-rounded" class="text-base" />
+										<iconify-icon icon="lucide:pencil" class="text-base"></iconify-icon>
 									</Button>
 									<form action="?/delete" method="post" use:enhance={deleteAccount}>
 										<input type="hidden" value={activeAccount.id} name="id" />
@@ -584,7 +583,7 @@
 											type="submit"
 											title="Remove this Account"
 										>
-											<Icon icon="material-symbols:delete-outline-rounded" class="text-base" />
+											<iconify-icon icon="lucide:trash-2" class="text-base"></iconify-icon>
 										</Button>
 									</form>
 								</div>
@@ -623,10 +622,9 @@
 									}}
 								>
 									<span class="truncate">{value || '—'}</span>
-									<Icon
-										icon="material-symbols:content-copy-outline-rounded"
-										class="opacity-60 shrink-0"
-									/>
+									<iconify-icon
+										icon="lucide:copy"
+										class="opacity-60 shrink-0"></iconify-icon>
 								</Button>
 							</div>
 						{/each}
@@ -688,9 +686,9 @@
 												title={stmt.storageKey ? 'Open saved PDF (R2)' : 'Fetch PDF from Gmail'}
 											>
 												{#if openingPdfId === stmt.id}
-													<Icon icon="mdi:loading" class="animate-spin" />
+													<iconify-icon icon="lucide:loader-circle" class="animate-spin"></iconify-icon>
 												{:else}
-													<Icon icon="material-symbols:picture-as-pdf-outline" class="text-base" />
+													<iconify-icon icon="lucide:file-text" class="text-base"></iconify-icon>
 												{/if}
 												PDF
 											</Button>
@@ -777,7 +775,7 @@
 										title="Edit Card"
 										onclick={() => activeAccount && openEditAccount(activeAccount)}
 									>
-										<Icon icon="material-symbols:edit-outline-rounded" class="text-base" />
+										<iconify-icon icon="lucide:pencil" class="text-base"></iconify-icon>
 									</Button>
 									<form action="?/delete" method="post" use:enhance={deleteAccount}>
 										<input type="hidden" value={activeAccount.id} name="id" />
@@ -788,7 +786,7 @@
 											type="submit"
 											title="Remove this Card"
 										>
-											<Icon icon="material-symbols:delete-outline-rounded" class="text-base" />
+											<iconify-icon icon="lucide:trash-2" class="text-base"></iconify-icon>
 										</Button>
 									</form>
 								</div>
@@ -803,7 +801,7 @@
 							<span
 								class="inline-flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-3.5 py-1.5 text-xs font-semibold shadow-sm"
 							>
-								<Icon icon="material-symbols:check-circle-outline-rounded" class="text-sm" />
+								<iconify-icon icon="lucide:circle-check" class="text-sm"></iconify-icon>
 								Statement arrived · ₹{(activeAccount.balance ?? 0).toLocaleString('en-IN')}
 								{activeLatestCycle?.dueDate ? ` due on ${formatDate(activeLatestCycle.dueDate)}` : ' due'}
 							</span>
@@ -811,7 +809,7 @@
 							<span
 								class="inline-flex items-center gap-1.5 rounded-full bg-card border px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-xs"
 							>
-								<Icon icon="material-symbols:schedule-outline-rounded" class="text-sm" />
+								<iconify-icon icon="lucide:clock" class="text-sm"></iconify-icon>
 								No unpaid statement dues
 							</span>
 						{/if}
@@ -889,9 +887,9 @@
 												title={cycle.storageKey ? 'Open saved PDF (R2)' : 'Fetch PDF from Gmail'}
 											>
 												{#if openingPdfId === cycle.id}
-													<Icon icon="mdi:loading" class="animate-spin" />
+													<iconify-icon icon="lucide:loader-circle" class="animate-spin"></iconify-icon>
 												{:else}
-													<Icon icon="material-symbols:picture-as-pdf-outline" class="text-base" />
+													<iconify-icon icon="lucide:file-text" class="text-base"></iconify-icon>
 												{/if}
 												PDF
 											</Button>
@@ -941,7 +939,7 @@
 								title="Edit"
 								onclick={() => activeAccount && openEditAccount(activeAccount)}
 							>
-								<Icon icon="material-symbols:edit-outline-rounded" class="text-lg" />
+								<iconify-icon icon="lucide:pencil" class="text-lg"></iconify-icon>
 							</Button>
 							<form action="?/delete" method="post" use:enhance={deleteAccount}>
 								<input type="hidden" value={activeAccount.id} name="id" />
@@ -952,7 +950,7 @@
 									type="submit"
 									title="Delete"
 								>
-									<Icon icon="material-symbols:delete-outline-rounded" class="text-lg" />
+									<iconify-icon icon="lucide:trash-2" class="text-lg"></iconify-icon>
 								</Button>
 							</form>
 						</div>
@@ -1498,12 +1496,12 @@
 								: 'border-muted-foreground/40'}"
 						>
 							{#if checked}
-								<Icon icon="material-symbols:check-rounded" class="text-xs" />
+								<iconify-icon icon="lucide:check" class="text-xs"></iconify-icon>
 							{/if}
 						</span>
 						{#if provider.id === 'ALL'}
 							<span class="w-6 h-6 rounded bg-muted grid place-items-center shrink-0">
-								<Icon icon="material-symbols:auto-awesome" class="text-sm opacity-75" />
+								<iconify-icon icon="lucide:sparkles" class="text-sm opacity-75"></iconify-icon>
 							</span>
 						{:else}
 							<BankLogo institution={provider.id} sizeClass="w-6 h-6" />
@@ -1556,7 +1554,7 @@
 							uploadPdfModalOpen = true;
 						}}
 					>
-						<Icon icon="material-symbols:upload-file-outline" />
+						<iconify-icon icon="lucide:file-up"></iconify-icon>
 						Upload PDF
 					</Button>
 					<Button
@@ -1569,7 +1567,7 @@
 							cashModalOpen = true;
 						}}
 					>
-						<Icon icon="material-symbols:payments-outline-rounded" />
+						<iconify-icon icon="lucide:banknote"></iconify-icon>
 						Cash on Hand
 					</Button>
 				</div>
@@ -1584,11 +1582,11 @@
 					aria-label="Back to provider selection"
 					onclick={() => (addStep = 'provider')}
 				>
-					<Icon icon="material-symbols:arrow-back-rounded" class="text-lg" />
+					<iconify-icon icon="lucide:arrow-left" class="text-lg"></iconify-icon>
 				</Button>
 				{#if selectedProvider.id === 'ALL'}
 					<span class="w-7 h-7 rounded-lg bg-muted grid place-items-center">
-						<Icon icon="material-symbols:auto-awesome" class="text-base" />
+						<iconify-icon icon="lucide:sparkles" class="text-base"></iconify-icon>
 					</span>
 				{:else}
 					<BankLogo institution={selectedProvider.id} sizeClass="w-7 h-7" />
@@ -1625,7 +1623,7 @@
 								</Badge>
 							</div>
 							{#if isChosen}
-								<Icon icon="material-symbols:check-rounded" class="text-xl text-primary shrink-0" />
+								<iconify-icon icon="lucide:check" class="text-xl text-primary shrink-0"></iconify-icon>
 							{/if}
 						</button>
 					{/each}
@@ -1641,7 +1639,7 @@
 					<div
 						class="flex items-center gap-1.5 font-semibold text-foreground uppercase tracking-wide text-[11px]"
 					>
-						<Icon icon="material-symbols:info-outline-rounded" class="text-sm" />
+						<iconify-icon icon="lucide:info" class="text-sm"></iconify-icon>
 						Important
 					</div>
 					<p>
@@ -1673,12 +1671,12 @@
 				</form>
 			{:else}
 				<div class="bg-muted/60 rounded-2xl p-5 text-center flex flex-col items-center gap-3">
-					<Icon icon="mdi:gmail" class="text-3xl opacity-75" />
+					<iconify-icon icon="mdi:gmail" class="text-3xl opacity-75"></iconify-icon>
 					<div class="text-sm text-muted-foreground">
 						Connect your Gmail account to scan statement PDFs automatically.
 					</div>
 					<Button href="/api/gmail/connect" class="w-full h-11 rounded-xl font-semibold">
-						<Icon icon="mdi:gmail" class="text-lg" />
+						<iconify-icon icon="mdi:gmail" class="text-lg"></iconify-icon>
 						Connect Gmail
 					</Button>
 				</div>
@@ -1686,7 +1684,7 @@
 		{:else if addStep === 'loading' || discovering}
 			<div class="py-12 flex flex-col items-center text-center gap-3">
 				<div class="w-14 h-14 rounded-2xl bg-primary/10 text-primary grid place-items-center">
-					<Icon icon="mdi:loading" class="text-3xl animate-spin" />
+					<iconify-icon icon="lucide:loader-circle" class="text-3xl animate-spin"></iconify-icon>
 				</div>
 				<div>
 					<h3 class="text-lg font-bold tracking-tight">Discovering your accounts..</h3>
@@ -1705,7 +1703,7 @@
 				: discovery.accounts.filter((a) => a.alreadyAdded)}
 			<div class="flex flex-col items-center text-center gap-1.5 pt-1">
 				<div class="w-10 h-10 rounded-xl bg-muted grid place-items-center mb-1">
-					<Icon icon="material-symbols:account-balance-outline-rounded" class="text-xl" />
+					<iconify-icon icon="lucide:landmark" class="text-xl"></iconify-icon>
 				</div>
 				<h3 class="text-lg font-bold tracking-tight">
 					{#if isManualUpload && actionableAccounts.length > 0}
@@ -1735,10 +1733,9 @@
 						<span
 							class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-800 dark:text-emerald-200 px-3 py-1.5 text-xs font-semibold"
 						>
-							<Icon
-								icon="material-symbols:check-circle-rounded"
-								class="text-base text-emerald-600 dark:text-emerald-400"
-							/>
+							<iconify-icon
+								icon="lucide:circle-check"
+								class="text-base text-emerald-600 dark:text-emerald-400"></iconify-icon>
 							<BankLogo institution={acc.institution} sizeClass="w-4 h-4" />
 							<span class="font-mono">**{acc.accountNo.slice(-4)}</span>
 						</span>
@@ -1859,7 +1856,7 @@
 									disabled={confirmingKeys.includes(accKey)}
 								>
 									{#if confirmingKeys.includes(accKey)}
-										<Icon icon="mdi:loading" class="animate-spin" />
+										<iconify-icon icon="lucide:loader-circle" class="animate-spin"></iconify-icon>
 										{acc.alreadyAdded ? 'Importing...' : 'Adding...'}
 									{:else}
 										{acc.alreadyAdded ? 'Import Statement' : 'Add Account'}

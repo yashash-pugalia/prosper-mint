@@ -127,7 +127,7 @@
 				{@const indicatorColor = color || item.config?.color || item.color}
 				<div
 					class={cn(
-						'flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-muted-foreground',
+						'flex w-full flex-wrap items-stretch gap-2 [&>iconify-icon]:h-2.5 [&>iconify-icon]:w-2.5 [&>iconify-icon]:text-muted-foreground',
 						indicator === 'dot' && 'items-center'
 					)}
 				>

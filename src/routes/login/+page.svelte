@@ -6,7 +6,6 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
-	import Icon from '@iconify/svelte';
 	import { toast } from 'svelte-sonner';
 
 	let { data, form } = $props();
@@ -95,11 +94,11 @@
 					</div>
 
 					<Button variant="outline" href="/login/github" class="w-full">
-						<Icon icon="fa6-brands:github" />
+						<iconify-icon icon="fa6-brands:github"></iconify-icon>
 						Continue with GitHub
 					</Button>
 					<Button variant="outline" href="/login/google" class="w-full">
-						<Icon icon="fa6-brands:google" />
+						<iconify-icon icon="fa6-brands:google"></iconify-icon>
 						Continue with Google
 					</Button>
 				{/if}

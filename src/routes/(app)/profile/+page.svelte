@@ -5,7 +5,6 @@
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import Icon from '@iconify/svelte';
 	import { setMode, userPrefersMode } from 'mode-watcher';
 	import { toast } from 'svelte-sonner';
 
@@ -35,25 +34,25 @@
 		{
 			label: 'Bank Accounts',
 			count: bankCount,
-			icon: 'material-symbols:account-balance-outline-rounded',
+			icon: 'lucide:landmark',
 			href: '/accounts?type=savings'
 		},
 		{
 			label: 'Credit Cards',
 			count: creditCount,
-			icon: 'material-symbols:credit-card-outline',
+			icon: 'lucide:credit-card',
 			href: '/accounts?type=credit'
 		},
 		{
 			label: 'Cash',
 			count: cashCount,
-			icon: 'material-symbols:payments-outline-rounded',
+			icon: 'lucide:banknote',
 			href: '/accounts?type=cash'
 		},
 		{
 			label: 'Connected Emails',
 			count: data.gmailConnections.length,
-			icon: 'material-symbols:mail-outline-rounded',
+			icon: 'lucide:mail',
 			href: '/accounts'
 		}
 	]);
@@ -80,7 +79,7 @@
 			class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-card border px-4 py-1.5 text-sm font-semibold shadow-xs hover:bg-muted/70 transition-colors"
 		>
 			<span>{data.user?.name || 'Set your name'}</span>
-			<Icon icon="material-symbols:chevron-right-rounded" class="text-base opacity-60" />
+			<iconify-icon icon="lucide:chevron-right" class="text-base opacity-60"></iconify-icon>
 		</button>
 		{#if data.user?.email}
 			<p class="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -97,7 +96,7 @@
 			class="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-muted/50 transition-colors"
 		>
 			<div class="flex items-center gap-3 min-w-0">
-				<Icon icon="material-symbols:badge-outline-rounded" class="text-xl opacity-75 shrink-0" />
+				<iconify-icon icon="lucide:id-card" class="text-xl opacity-75 shrink-0"></iconify-icon>
 				<div class="min-w-0">
 					<div class="text-sm font-medium">Profile</div>
 					<div class="text-[11px] text-muted-foreground truncate">
@@ -114,7 +113,7 @@
 				>
 					{pdfUnlockConfigured ? 'Configured' : 'Setup'}
 				</Badge>
-				<Icon icon="material-symbols:chevron-right-rounded" class="text-lg opacity-45" />
+				<iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45"></iconify-icon>
 			</div>
 		</button>
 
@@ -123,14 +122,14 @@
 			class="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-muted/50 transition-colors"
 		>
 			<div class="flex items-center gap-3 min-w-0">
-				<Icon icon="mdi:gmail" class="text-xl opacity-75 shrink-0" />
+				<iconify-icon icon="mdi:gmail" class="text-xl opacity-75 shrink-0"></iconify-icon>
 				<span class="text-sm font-medium">Gmail Sync</span>
 			</div>
 			<div class="flex items-center gap-1.5 min-w-0">
 				<span class="text-xs text-muted-foreground truncate max-w-44">
 					{data.gmailConnections[0]?.email ?? 'Not connected'}
 				</span>
-				<Icon icon="material-symbols:chevron-right-rounded" class="text-lg opacity-45 shrink-0" />
+				<iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45 shrink-0"></iconify-icon>
 			</div>
 		</a>
 
@@ -140,14 +139,14 @@
 			class="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-muted/50 transition-colors"
 		>
 			<div class="flex items-center gap-3">
-				<Icon icon="material-symbols:contrast-rounded" class="text-xl opacity-75 shrink-0" />
+				<iconify-icon icon="lucide:contrast" class="text-xl opacity-75 shrink-0"></iconify-icon>
 				<span class="text-sm font-medium">Appearance</span>
 			</div>
 			<div class="flex items-center gap-1.5">
 				<span class="text-xs text-muted-foreground capitalize">
 					{userPrefersMode.current ?? 'system'}
 				</span>
-				<Icon icon="material-symbols:chevron-right-rounded" class="text-lg opacity-45" />
+				<iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45"></iconify-icon>
 			</div>
 		</button>
 
@@ -156,10 +155,10 @@
 			class="flex items-center justify-between gap-3 px-4 py-3.5 text-destructive hover:bg-destructive/5 transition-colors"
 		>
 			<div class="flex items-center gap-3">
-				<Icon icon="material-symbols:logout-rounded" class="text-xl shrink-0" />
+				<iconify-icon icon="lucide:log-out" class="text-xl shrink-0"></iconify-icon>
 				<span class="text-sm font-medium">Logout</span>
 			</div>
-			<Icon icon="material-symbols:chevron-right-rounded" class="text-lg opacity-45" />
+			<iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45"></iconify-icon>
 		</a>
 	</div>
 
@@ -172,7 +171,7 @@
 			>
 				<div class="flex items-start justify-between gap-2">
 					<div class="w-8 h-8 rounded-xl bg-muted/80 grid place-items-center">
-						<Icon icon={tile.icon} class="text-lg opacity-80" />
+						<iconify-icon icon={tile.icon} class="text-lg opacity-80"></iconify-icon>
 					</div>
 					<span class="text-xl font-bold tabular-nums">{tile.count}</span>
 				</div>
@@ -199,14 +198,14 @@
 					<div
 						class="w-10 h-10 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 grid place-items-center shrink-0"
 					>
-						<Icon icon="material-symbols:sell-outline-rounded" class="text-xl" />
+						<iconify-icon icon="lucide:tag" class="text-xl"></iconify-icon>
 					</div>
 					<div>
 						<div class="text-lg font-bold tabular-nums leading-tight">{taggedPct}%</div>
 						<div class="text-xs text-muted-foreground">Transactions tagged</div>
 					</div>
 				</div>
-				<Icon icon="material-symbols:chevron-right-rounded" class="text-lg opacity-45 shrink-0" />
+				<iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45 shrink-0"></iconify-icon>
 			</a>
 
 			<a
@@ -215,14 +214,14 @@
 			>
 				<div class="flex items-center gap-3.5">
 					<div class="w-10 h-10 rounded-full bg-muted grid place-items-center shrink-0">
-						<Icon icon="material-symbols:storefront-outline-rounded" class="text-xl opacity-75" />
+						<iconify-icon icon="lucide:store" class="text-xl opacity-75"></iconify-icon>
 					</div>
 					<div>
 						<div class="text-lg font-bold tabular-nums leading-tight">{merchantPct}%</div>
 						<div class="text-xs text-muted-foreground">Transactions have merchants</div>
 					</div>
 				</div>
-				<Icon icon="material-symbols:chevron-right-rounded" class="text-lg opacity-45 shrink-0" />
+				<iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45 shrink-0"></iconify-icon>
 			</a>
 		</div>
 	</section>
