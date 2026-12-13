@@ -167,6 +167,11 @@
 				</Button>
 			{/each}
 
+			<div class="flex items-center gap-1 text-xs text-muted-foreground">
+				<a class="rounded-md px-2 py-1 hover:text-foreground" href="/privacy">Privacy</a>
+				<a class="rounded-md px-2 py-1 hover:text-foreground" href="/terms">Terms</a>
+			</div>
+
 			<div class="flex items-center gap-0.5 rounded-full ml-auto">
 				{#each [{ value: 'dark', icon: 'lucide:moon', label: 'Dark theme' }, { value: 'light', icon: 'lucide:sun', label: 'Light theme' }, { value: 'system', icon: 'lucide:monitor', label: 'System theme' }] as opt}
 					{@const active = userPrefersMode.current === opt.value}
