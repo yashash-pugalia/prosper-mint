@@ -5,6 +5,7 @@ import {
 	extractPdfText,
 	fetchPdfAttachment,
 	getValidAccessToken,
+	withGmailToken,
 	searchGmailMessages
 } from './gmail';
 import {
@@ -353,8 +354,11 @@ export async function syncStatementsForConnection(opts: {
 	if (!query) {
 		return { scanned: 0, saved: 0, backfilled: 0, importedTxns: 0, locked: 0, unmatched: 0, errors: [] };
 	}
-	const accessToken = await getValidAccessToken(opts.connection, opts.origin);
-	const emails = await searchGmailMessages(accessToken, query, opts.maxEmails ?? 15);
+	let accessToken = '';
+	const emails = await withGmailToken(opts.connection, opts.origin, (token) => {
+		accessToken = token;
+		return searchGmailMessages(token, query, opts.maxEmails ?? 15);
+	});
 	if (emails.length === 0) {
 		return {
 			scanned: 0,

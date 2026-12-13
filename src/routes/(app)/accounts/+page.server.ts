@@ -6,6 +6,7 @@ import {
 	fetchBankAlertEmails,
 	fetchPdfAttachment,
 	getValidAccessToken,
+	withGmailToken,
 	searchGmailMessages
 } from '#lib/server/gmail.ts';
 import {
@@ -111,15 +112,13 @@ async function syncAlertsForConnection(opts: {
 		)
 	];
 	if (!senders.length) return { insertedCount: 0, unmatched: 0 };
-	const accessToken = await getValidAccessToken(opts.connection, opts.origin);
 	const statementEnds = await latestStatementEnds(activeAccounts.map((a) => a.id));
 	const cycleStarts = activeAccounts.map((a) => alertCycleStart(statementEnds.get(a.id), today));
 	const firstSearchDate = cycleStarts.length
 		? addDays(cycleStarts.sort()[0], -1).replaceAll('-', '/')
 		: `${today.slice(0, 4)}/${today.slice(5, 7)}/01`;
-	const alerts = await fetchBankAlertEmails(
-		accessToken,
-		`from:(${senders.join(' OR ')}) after:${firstSearchDate} -filename:pdf`
+	const alerts = await withGmailToken(opts.connection, opts.origin, (token) =>
+		fetchBankAlertEmails(token, `from:(${senders.join(' OR ')}) after:${firstSearchDate} -filename:pdf`)
 	);
 
 	let insertedCount = 0;
@@ -659,9 +658,12 @@ export const actions = {
 		});
 
 		try {
-			const accessToken = await getValidAccessToken(connection, url.origin);
+			let accessToken = '';
 			const [emails, existingAccounts] = await Promise.all([
-				searchGmailMessages(accessToken, query, 15),
+				withGmailToken(connection, url.origin, (token) => {
+					accessToken = token;
+					return searchGmailMessages(token, query, 15);
+				}),
 				db.select().from(accountTable).where(eq(accountTable.userId, userId))
 			]);
 

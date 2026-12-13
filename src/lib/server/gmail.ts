@@ -24,24 +24,22 @@ export function createGmailOAuthClient(origin: string) {
 	);
 }
 
-/** Returns a non-expired access token, refreshing and persisting it when needed. */
+/** Thrown when Gmail rejects the access token (401), e.g. access revoked before tokenExpiresAt. */
+export class GmailAuthError extends Error {}
+
+/** Returns a non-expired access token, refreshing and persisting it when needed (or when `force`d). */
 export async function getValidAccessToken(
 	connection: typeof gmailConnectionTable.$inferSelect,
-	origin: string
+	origin: string,
+	force = false
 ): Promise<string> {
 	const hasFreshToken =
+		!force &&
 		connection.accessToken &&
 		connection.tokenExpiresAt &&
 		connection.tokenExpiresAt.getTime() > Date.now() + 60_000;
 
-	if (hasFreshToken && connection.accessToken) {
-		const token = decryptSecret(connection.accessToken)!;
-		// shortcut: one extra request per call to catch tokens revoked before tokenExpiresAt; cache the probe if this gets hot.
-		const probe = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
-			headers: { Authorization: `Bearer ${token}` }
-		});
-		if (probe.status !== 401) return token;
-	}
+	if (hasFreshToken && connection.accessToken) return decryptSecret(connection.accessToken)!;
 
 	if (!connection.refreshToken) {
 		throw new Error('Missing refresh token; reconnect Gmail.');
@@ -71,6 +69,20 @@ export async function getValidAccessToken(
 	}
 }
 
+/** Runs `fn` with a token; on a 401 force-refreshes once and retries (a failed refresh flags the connection `error`). */
+export async function withGmailToken<T>(
+	connection: typeof gmailConnectionTable.$inferSelect,
+	origin: string,
+	fn: (accessToken: string) => Promise<T>
+): Promise<T> {
+	try {
+		return await fn(await getValidAccessToken(connection, origin));
+	} catch (err) {
+		if (!(err instanceof GmailAuthError)) throw err;
+		return fn(await getValidAccessToken(connection, origin, true));
+	}
+}
+
 /** Searches Gmail messages matching `query` and returns subject/from/date metadata. */
 export async function searchGmailMessages(
 	accessToken: string,
@@ -88,6 +100,7 @@ export async function searchGmailMessages(
 		const listRes = await fetch(listUrl, {
 			headers: { Authorization: `Bearer ${accessToken}` }
 		});
+		if (listRes.status === 401) throw new GmailAuthError('Gmail rejected the access token');
 		if (!listRes.ok) {
 			throw new Error(`Gmail list failed (${listRes.status}): ${await listRes.text()}`);
 		}
