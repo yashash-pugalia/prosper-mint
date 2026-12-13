@@ -97,7 +97,6 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
 				.set({
 					storageKey,
 					sha256: cycle.sha256 ?? sha256Hex(bytes),
-					sizeBytes: uploadBytes.byteLength,
 					filename: cycle.filename ?? filename
 				})
 				.where(eq(accountStatementTable.id, cycle.id));

@@ -120,7 +120,6 @@
 		filename?: string;
 		stagedStorageKey?: string | null;
 		sha256?: string | null;
-		sizeBytes?: number | null;
 		extraStatements?: {
 			periodEnd: string | null;
 			periodStart?: string | null;

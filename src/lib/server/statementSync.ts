@@ -174,10 +174,8 @@ export async function persistStatementRecordAndPdf(opts: {
 	pdfBytes?: Uint8Array | null;
 	stagedStorageKey?: string | null;
 	sha256?: string | null;
-	sizeBytes?: number | null;
 }): Promise<{ savedPdf: boolean; importedTxns: number; backfilled: boolean }> {
 	const sha256 = opts.sha256 ?? (opts.pdfBytes ? sha256Hex(opts.pdfBytes) : null);
-	const sizeBytes = opts.pdfBytes ? opts.pdfBytes.byteLength : (opts.sizeBytes ?? null);
 
 	const [existingByMsg] = opts.gmailMessageId
 		? await db
@@ -230,7 +228,6 @@ export async function persistStatementRecordAndPdf(opts: {
 				.set({
 					storageKey: existing.storageKey ?? storageKey,
 					sha256: existing.sha256 ?? (existingBySha ? existing.sha256 : sha256),
-					sizeBytes: existing.sizeBytes ?? sizeBytes,
 					filename: existing.filename ?? opts.filename ?? null
 				})
 				.where(eq(accountStatementTable.id, existing.id));
@@ -250,8 +247,7 @@ export async function persistStatementRecordAndPdf(opts: {
 			gmailMessageId: opts.gmailMessageId ?? null,
 			filename: opts.filename ?? null,
 			storageKey,
-			sha256,
-			sizeBytes
+			sha256
 		});
 	}
 

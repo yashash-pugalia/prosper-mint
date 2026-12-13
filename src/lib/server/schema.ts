@@ -107,15 +107,14 @@ export const accountStatementTable = pgTable(
 		gmailMessageId: text('gmailMessageId'),
 		filename: text('filename'),
 		storageKey: text('storageKey'),
-		sha256: text('sha256'),
-		sizeBytes: integer('sizeBytes')
+		sha256: text('sha256')
 	},
 	(table) => ({
-		accountMessageIdx: uniqueIndex('cc_cycle_account_msg_idx').on(
+		accountMessageIdx: uniqueIndex('account_statement_msg_idx').on(
 			table.accountId,
 			table.gmailMessageId
 		),
-		accountShaIdx: uniqueIndex('cc_cycle_account_sha_idx').on(table.accountId, table.sha256)
+		accountShaIdx: uniqueIndex('account_statement_sha_idx').on(table.accountId, table.sha256)
 	})
 );
 

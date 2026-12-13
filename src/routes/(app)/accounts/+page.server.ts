@@ -47,7 +47,6 @@ type DiscoveredStatementFields = {
 	filename?: string;
 	stagedStorageKey?: string | null;
 	sha256?: string | null;
-	sizeBytes?: number | null;
 };
 
 type DiscoveredCandidate = ParsedAccountCandidate &
@@ -599,7 +598,6 @@ export const actions = {
 				});
 				await putPdfObject(stagedStorageKey, uploadBytes);
 			}
-			const sizeBytes = uploadBytes.byteLength;
 
 			const alreadyAdded = existingAccounts.some(
 				(a) =>
@@ -624,8 +622,7 @@ export const actions = {
 							),
 							filename: file.name,
 							stagedStorageKey,
-							sha256,
-							sizeBytes
+							sha256
 						}
 					] as DiscoveredCandidate[],
 					lockedSubjects: [] as string[],
@@ -889,8 +886,7 @@ export const actions = {
 					filename: stmt.filename ?? null,
 					pdfBytes,
 					stagedStorageKey,
-					sha256: rawSha256 ?? stmt.sha256 ?? null,
-					sizeBytes: stmt.sizeBytes ?? null
+					sha256: rawSha256 ?? stmt.sha256 ?? null
 				});
 				if (saved.savedPdf || saved.backfilled) savedPdfs++;
 				importedTxns += saved.importedTxns;
