@@ -13,7 +13,6 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import Icon from '@iconify/svelte';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { fly } from 'svelte/transition';
@@ -194,7 +193,7 @@
 	<!-- Action bar -->
 	<div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
 		<Button size="sm" class="rounded-xl shrink-0" onclick={() => (addModalOpen = true)}>
-			<Icon icon="material-symbols:add-rounded" class="text-base" />
+			<iconify-icon icon="lucide:plus" class="text-base"></iconify-icon>
 			Add
 		</Button>
 		<Button
@@ -204,7 +203,7 @@
 			aria-label="Export CSV"
 			onclick={exportCsv}
 		>
-			<Icon icon="material-symbols:download" class="text-base" />
+			<iconify-icon icon="lucide:download" class="text-base"></iconify-icon>
 			<span class="hidden sm:inline">Export</span>
 		</Button>
 	</div>
@@ -215,10 +214,9 @@
 			<div class="flex flex-col gap-2.5">
 				<div class="flex items-center gap-2">
 					<div class="relative grow">
-						<Icon
-							icon="material-symbols:search-rounded"
-							class="text-base opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-						/>
+						<iconify-icon
+							icon="lucide:search"
+							class="text-base opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></iconify-icon>
 						<Input
 							class="rounded-xl w-full pl-9"
 							type="text"
@@ -233,7 +231,7 @@
 						aria-label="Filter transactions"
 						onclick={() => (filtersOpen = true)}
 					>
-						<Icon icon="material-symbols:tune-rounded" class="text-lg" />
+						<iconify-icon icon="lucide:sliders-horizontal" class="text-lg"></iconify-icon>
 						{#if activeFilterCount > 0}
 							<span
 								class="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold grid place-items-center"
@@ -352,10 +350,9 @@
 												</Badge>
 											{/if}
 											{#if t.excludeFromCashflow}
-												<Icon
-													icon="material-symbols:visibility-off-outline-rounded"
-													class="text-sm opacity-60 shrink-0"
-												/>
+												<iconify-icon
+													icon="lucide:eye-off"
+													class="text-sm opacity-60 shrink-0"></iconify-icon>
 											{/if}
 											{#if acc}
 												<BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
@@ -451,16 +448,14 @@
 											<Table.Cell class="w-10 text-right">
 												<div class="flex items-center justify-end gap-1 opacity-60">
 													{#if t.excludeFromCashflow}
-														<Icon
-															icon="material-symbols:visibility-off-outline-rounded"
-															class="text-base"
-														/>
+														<iconify-icon
+															icon="lucide:eye-off"
+															class="text-base"></iconify-icon>
 													{/if}
 													{#if showDetailsId === t.id}
-														<Icon
-															icon="material-symbols:arrow-right-rounded"
-															class="text-lg opacity-100"
-														/>
+														<iconify-icon
+															icon="lucide:arrow-right"
+															class="text-lg opacity-100"></iconify-icon>
 													{/if}
 												</div>
 											</Table.Cell>
@@ -510,9 +505,9 @@
 							}}
 							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
 						>
-							<Icon icon="material-symbols:sell-outline-rounded" class="text-base opacity-70" />
+							<iconify-icon icon="lucide:tag" class="text-base opacity-70"></iconify-icon>
 							<span class="grow">Tag all</span>
-							<Icon icon="material-symbols:chevron-right-rounded" class="text-base opacity-40" />
+							<iconify-icon icon="lucide:chevron-right" class="text-base opacity-40"></iconify-icon>
 						</button>
 						<button
 							type="button"
@@ -520,10 +515,9 @@
 							onclick={() => runBulkAction('removeTag')}
 							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
 						>
-							<Icon
-								icon="material-symbols:label-off-outline-rounded"
-								class="text-base opacity-70"
-							/>
+							<iconify-icon
+								icon="lucide:tag"
+								class="text-base opacity-70"></iconify-icon>
 							<span>Remove tag</span>
 						</button>
 					</div>
@@ -538,12 +532,11 @@
 							}}
 							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
 						>
-							<Icon
-								icon="material-symbols:storefront-outline-rounded"
-								class="text-base opacity-70"
-							/>
+							<iconify-icon
+								icon="lucide:store"
+								class="text-base opacity-70"></iconify-icon>
 							<span class="grow">Edit merchant</span>
-							<Icon icon="material-symbols:chevron-right-rounded" class="text-base opacity-40" />
+							<iconify-icon icon="lucide:chevron-right" class="text-base opacity-40"></iconify-icon>
 						</button>
 						<button
 							type="button"
@@ -551,7 +544,7 @@
 							onclick={() => runBulkAction('removeMerchant')}
 							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
 						>
-							<Icon icon="material-symbols:domain-disabled-rounded" class="text-base opacity-70" />
+							<iconify-icon icon="lucide:building-2" class="text-base opacity-70"></iconify-icon>
 							<span>Remove merchant</span>
 						</button>
 					</div>
@@ -563,10 +556,9 @@
 							onclick={() => runBulkAction('exclude')}
 							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
 						>
-							<Icon
-								icon="material-symbols:visibility-off-outline-rounded"
-								class="text-base opacity-70"
-							/>
+							<iconify-icon
+								icon="lucide:eye-off"
+								class="text-base opacity-70"></iconify-icon>
 							<span>Exclude from cash flow</span>
 						</button>
 						<button
@@ -575,10 +567,9 @@
 							onclick={() => runBulkAction('include')}
 							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
 						>
-							<Icon
-								icon="material-symbols:visibility-outline-rounded"
-								class="text-base opacity-70"
-							/>
+							<iconify-icon
+								icon="lucide:eye"
+								class="text-base opacity-70"></iconify-icon>
 							<span>Include in cash flow</span>
 						</button>
 					</div>
@@ -592,7 +583,7 @@
 							}}
 							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
 						>
-							<Icon icon="material-symbols:block-rounded" class="text-base opacity-70" />
+							<iconify-icon icon="lucide:ban" class="text-base opacity-70"></iconify-icon>
 							<span>Deselect all</span>
 						</button>
 						<form
@@ -611,7 +602,7 @@
 								type="submit"
 								class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-destructive hover:bg-destructive/10 transition-colors text-left"
 							>
-								<Icon icon="material-symbols:delete-outline-rounded" class="text-base" />
+								<iconify-icon icon="lucide:trash-2" class="text-base"></iconify-icon>
 								<span>Delete selected</span>
 							</button>
 						</form>
@@ -624,16 +615,15 @@
 							class="rounded-full gap-1"
 							onclick={() => (bulkView = 'menu')}
 						>
-							<Icon icon="material-symbols:arrow-back-rounded" class="text-base" />
+							<iconify-icon icon="lucide:arrow-left" class="text-base"></iconify-icon>
 							Back
 						</Button>
 						<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Tag all</span>
 					</div>
 					<div class="relative">
-						<Icon
-							icon="material-symbols:search-rounded"
-							class="text-base opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-						/>
+						<iconify-icon
+							icon="lucide:search"
+							class="text-base opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></iconify-icon>
 						<Input
 							type="text"
 							placeholder="Search tags..."
@@ -667,7 +657,7 @@
 							class="rounded-full gap-1"
 							onclick={() => (bulkView = 'menu')}
 						>
-							<Icon icon="material-symbols:arrow-back-rounded" class="text-base" />
+							<iconify-icon icon="lucide:arrow-left" class="text-base"></iconify-icon>
 							Back
 						</Button>
 						<span class="text-xs font-semibold uppercase tracking-wider opacity-60">
@@ -695,7 +685,7 @@
 								onclick={() => runBulkAction('merchant', bulkMerchantInput.trim())}
 								class="w-full px-3.5 py-2.5 text-left text-xs font-semibold hover:bg-muted/60 transition-colors flex items-center gap-2 text-primary"
 							>
-								<Icon icon="material-symbols:check-rounded" class="text-base" />
+								<iconify-icon icon="lucide:check" class="text-base"></iconify-icon>
 								<span>Set "{bulkMerchantInput.trim()}"</span>
 							</button>
 						{/if}
@@ -729,7 +719,7 @@
 						aria-label="Close details"
 						onclick={() => (showDetailsId = 0)}
 					>
-						<Icon icon="material-symbols:close-rounded" class="text-lg" />
+						<iconify-icon icon="lucide:x" class="text-lg"></iconify-icon>
 					</Button>
 				</div>
 
@@ -777,7 +767,7 @@
 
 						<div class="w-full border-t pt-2.5 mt-1 flex flex-col gap-1.5 text-xs text-left">
 							<div class="flex items-center gap-2 opacity-75">
-								<Icon icon="material-symbols:calendar-today-outline-rounded" class="text-sm" />
+								<iconify-icon icon="lucide:calendar" class="text-sm"></iconify-icon>
 								<span>
 									{t.createdAt.toLocaleString('en-IN', {
 										weekday: 'short',
@@ -861,7 +851,7 @@
 
 						<label class="flex items-center justify-between gap-2 pt-1 cursor-pointer">
 							<span class="flex items-center gap-1.5 text-xs opacity-75">
-								<Icon icon="material-symbols:visibility-off-outline-rounded" class="text-sm" />
+								<iconify-icon icon="lucide:eye-off" class="text-sm"></iconify-icon>
 								Exclude from Cash Flow
 							</span>
 							<Switch
@@ -904,7 +894,7 @@
 						class="w-full rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
 						type="submit"
 					>
-						<Icon icon="material-symbols:delete-outline-rounded" />
+						<iconify-icon icon="lucide:trash-2"></iconify-icon>
 						Delete transaction
 					</Button>
 				</form>
@@ -1235,7 +1225,7 @@
 						class="rounded-full"
 						onclick={() => (excludedOnly = !excludedOnly)}
 					>
-						<Icon icon="material-symbols:visibility-off-outline-rounded" class="text-sm" />
+						<iconify-icon icon="lucide:eye-off" class="text-sm"></iconify-icon>
 						Excluded
 					</Button>
 				</div>

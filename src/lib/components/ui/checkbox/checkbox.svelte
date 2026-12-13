@@ -1,7 +1,5 @@
 <script lang="ts">
 	import { Checkbox as CheckboxPrimitive } from 'bits-ui';
-	import CheckIcon from '@lucide/svelte/icons/check';
-	import MinusIcon from '@lucide/svelte/icons/minus';
 	import { cn, type WithoutChildrenOrChild } from '#lib/utils.js';
 
 	let {
@@ -27,12 +25,12 @@
 	{#snippet children({ checked, indeterminate })}
 		<div
 			data-slot="checkbox-indicator"
-			class="[&>svg]:size-3.5 grid place-content-center text-current transition-none"
+			class="[&>iconify-icon]:size-3.5 grid place-content-center text-current transition-none"
 		>
 			{#if checked}
-				<CheckIcon />
+				<iconify-icon icon="lucide:check"></iconify-icon>
 			{:else if indeterminate}
-				<MinusIcon />
+				<iconify-icon icon="lucide:minus"></iconify-icon>
 			{/if}
 		</div>
 	{/snippet}

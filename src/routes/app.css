@@ -138,3 +138,12 @@
 .tabular-nums {
 	font-variant-numeric: tabular-nums;
 }
+
+/* Reserve icon space before iconify-icon upgrades, avoiding layout shift */
+@layer base {
+	iconify-icon {
+		display: inline-block;
+		width: 1em;
+		height: 1em;
+	}
+}

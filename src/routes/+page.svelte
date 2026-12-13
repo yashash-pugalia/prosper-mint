@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import Icon from '@iconify/svelte';
 </script>
 
 <div class="mx-auto w-full">
@@ -29,10 +28,9 @@
 
 		<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl w-full mt-8 text-left">
 			<div class="bg-card border rounded-2xl p-4 shadow-sm flex items-start gap-3">
-				<Icon
-					icon="material-symbols:account-balance-outline-rounded"
-					class="text-2xl shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400"
-				/>
+				<iconify-icon
+					icon="lucide:landmark"
+					class="text-2xl shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400"></iconify-icon>
 				<div>
 					<div class="font-semibold text-sm">Banks & Cards</div>
 					<p class="text-xs text-muted-foreground mt-0.5">
@@ -41,10 +39,9 @@
 				</div>
 			</div>
 			<div class="bg-card border rounded-2xl p-4 shadow-sm flex items-start gap-3">
-				<Icon
-					icon="material-symbols:receipt-long-outline-rounded"
-					class="text-2xl shrink-0 mt-0.5 text-sky-600 dark:text-sky-400"
-				/>
+				<iconify-icon
+					icon="lucide:receipt-text"
+					class="text-2xl shrink-0 mt-0.5 text-sky-600 dark:text-sky-400"></iconify-icon>
 				<div>
 					<div class="font-semibold text-sm">Smart Cash Flow</div>
 					<p class="text-xs text-muted-foreground mt-0.5">
@@ -53,10 +50,9 @@
 				</div>
 			</div>
 			<div class="bg-card border rounded-2xl p-4 shadow-sm flex items-start gap-3">
-				<Icon
-					icon="material-symbols:monitoring-rounded"
-					class="text-2xl shrink-0 mt-0.5 text-violet-600 dark:text-violet-400"
-				/>
+				<iconify-icon
+					icon="lucide:chart-line"
+					class="text-2xl shrink-0 mt-0.5 text-violet-600 dark:text-violet-400"></iconify-icon>
 				<div>
 					<div class="font-semibold text-sm">Net Worth</div>
 					<p class="text-xs text-muted-foreground mt-0.5">

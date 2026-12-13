@@ -3,9 +3,9 @@
 	import { page } from '$app/state';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
-	import Icon from '@iconify/svelte';
 	import { ModeWatcher, mode, setMode, userPrefersMode } from 'mode-watcher';
 	import { Toaster } from 'svelte-sonner';
+	import 'iconify-icon';
 	import './app.css';
 
 	let { data, children } = $props();
@@ -15,19 +15,19 @@
 			href: '/home',
 			routeId: '/(app)/home',
 			label: 'Home',
-			icon: 'material-symbols:home-outline-rounded'
+			icon: 'lucide:house'
 		},
 		{
 			href: '/transactions',
 			routeId: '/(app)/transactions',
 			label: 'Transactions',
-			icon: 'material-symbols:receipt-long-outline-rounded'
+			icon: 'lucide:receipt-text'
 		},
 		{
 			href: '/accounts',
 			routeId: '/(app)/accounts',
 			label: 'Accounts',
-			icon: 'material-symbols:account-balance-outline-rounded'
+			icon: 'lucide:landmark'
 		},
 	] as const;
 
@@ -82,7 +82,7 @@
 								class:hover:bg-muted={!active}
 								class:opacity-75={!active}
 							>
-								<Icon icon={item.icon} class="text-base" />
+								<iconify-icon icon={item.icon} class="text-base"></iconify-icon>
 								{item.label}
 							</a>
 						{/each}
@@ -102,7 +102,7 @@
 						href="/login"
 						class="flex items-center gap-1.5 bg-primary text-primary-foreground px-4 py-2 rounded-2xl text-xs font-semibold uppercase tracking-wider shadow-sm hover:opacity-90 transition-opacity"
 					>
-						<Icon icon="material-symbols:login-rounded" class="text-base" />
+						<iconify-icon icon="lucide:log-in" class="text-base"></iconify-icon>
 						Sign In
 					</a>
 				{/if}
@@ -125,7 +125,7 @@
 						href="/login"
 						class="flex items-center gap-1.5 bg-primary text-primary-foreground px-3.5 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider shadow-sm"
 					>
-						<Icon icon="material-symbols:login-rounded" class="text-base" />
+						<iconify-icon icon="lucide:log-in" class="text-base"></iconify-icon>
 						Sign In
 					</a>
 				{/if}
@@ -148,7 +148,7 @@
 							class:text-primary-foreground={active}
 							class:opacity-70={!active}
 						>
-							<Icon icon={item.icon} class="text-lg" />
+							<iconify-icon icon={item.icon} class="text-lg"></iconify-icon>
 							<span class="truncate max-w-full">{item.label}</span>
 						</a>
 					{/each}
@@ -163,12 +163,12 @@
 		>
 			{#each [{ icon: 'mdi:twitter', label: 'Twitter', href: 'https://twitter.com/yashash_pugalia' }, { icon: 'mdi:github', label: 'GitHub', href: 'https://github.com/yashash-pugalia' }, { icon: 'mdi:linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/yashash-pugalia/' }] as e}
 				<Button variant="ghost" size="icon-sm" href={e.href} aria-label={e.label}>
-					<Icon icon={e.icon} class="text-xl" />
+					<iconify-icon icon={e.icon} class="text-xl"></iconify-icon>
 				</Button>
 			{/each}
 
 			<div class="flex items-center gap-0.5 rounded-full ml-auto">
-				{#each [{ value: 'dark', icon: 'material-symbols:nightlight-outline-rounded', label: 'Dark theme' }, { value: 'light', icon: 'material-symbols:sunny-outline-rounded', label: 'Light theme' }, { value: 'system', icon: 'material-symbols:desktop-windows-outline-rounded', label: 'System theme' }] as opt}
+				{#each [{ value: 'dark', icon: 'lucide:moon', label: 'Dark theme' }, { value: 'light', icon: 'lucide:sun', label: 'Light theme' }, { value: 'system', icon: 'lucide:monitor', label: 'System theme' }] as opt}
 					{@const active = userPrefersMode.current === opt.value}
 					<Button
 						variant={active ? 'secondary' : 'ghost'}
@@ -178,7 +178,7 @@
 						aria-pressed={active}
 						onclick={() => setMode(opt.value as 'dark' | 'light' | 'system')}
 					>
-						<Icon icon={opt.icon} class="text-lg" />
+						<iconify-icon icon={opt.icon} class="text-lg"></iconify-icon>
 					</Button>
 				{/each}
 			</div>

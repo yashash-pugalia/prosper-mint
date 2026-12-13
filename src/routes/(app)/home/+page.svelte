@@ -6,7 +6,6 @@
 	import * as Chart from '#lib/components/ui/chart/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { buildMonthlyCashSeries, type MonthlyCashPoint } from '#lib/monthlyCash.ts';
-	import Icon from '@iconify/svelte';
 	import { PieChart } from 'layerchart';
 	import { untrack } from 'svelte';
 
@@ -323,7 +322,7 @@
 				<span
 					class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
 				>
-					<Icon icon="material-symbols:account-balance-outline-rounded" class="text-base" />
+					<iconify-icon icon="lucide:landmark" class="text-base"></iconify-icon>
 					Liquid Accounts
 				</span>
 				<a class="text-xs font-semibold opacity-60 hover:opacity-100" href="/accounts">See All</a>
@@ -429,7 +428,7 @@
 				<span
 					class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
 				>
-					<Icon icon="material-symbols:swap-vert-rounded" class="text-base" />
+					<iconify-icon icon="lucide:arrow-up-down" class="text-base"></iconify-icon>
 					Cash Flow
 				</span>
 				<NativeSelect.Root bind:value={summaryRange} size="sm" class="rounded-xl">
@@ -478,7 +477,7 @@
 				<span
 					class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
 				>
-					<Icon icon="material-symbols:pie-chart-outline" class="text-base" />
+					<iconify-icon icon="lucide:chart-pie" class="text-base"></iconify-icon>
 					Spending Breakdown
 				</span>
 				<div class="flex items-center gap-3">
@@ -613,7 +612,7 @@
 				<span
 					class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
 				>
-					<Icon icon="material-symbols:receipt-long-outline-rounded" class="text-base" />
+					<iconify-icon icon="lucide:receipt-text" class="text-base"></iconify-icon>
 					Recent Transactions
 				</span>
 				<a class="text-xs font-semibold opacity-60 hover:opacity-100" href="/transactions">
@@ -687,7 +686,7 @@
 				<span
 					class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
 				>
-					<Icon icon="material-symbols:event-upcoming-outline" class="text-base" />
+					<iconify-icon icon="lucide:calendar-clock" class="text-base"></iconify-icon>
 					Upcoming Dues
 				</span>
 				<a class="text-xs font-semibold opacity-60 hover:opacity-100" href="/accounts">Cards</a>
