@@ -635,6 +635,7 @@ export const actions = {
 						}
 					] as DiscoveredCandidate[],
 					lockedSubjects: [] as string[],
+					lockedItems: [] as { id: string; subject: string; institution: string | null }[],
 					errors: [] as string[]
 				}
 			};
@@ -656,6 +657,13 @@ export const actions = {
 		const formData = await request.formData();
 		const query = formData.get('query')?.toString().trim() || DEFAULT_STATEMENT_QUERY;
 		const customPassword = formData.get('customPassword')?.toString() || null;
+		let perEmailPasswords: Record<string, string> = {};
+		try {
+			perEmailPasswords = JSON.parse(formData.get('passwords')?.toString() || '{}');
+		} catch {
+			// ignore malformed map
+		}
+		const hasPerEmailPasswords = Object.values(perEmailPasswords).some((v) => v?.trim());
 
 		const connection = await findGmailConnection(userId, Number(formData.get('connectionId')));
 
@@ -678,7 +686,7 @@ export const actions = {
 			]);
 
 			const hasSavedPasswords = existingAccounts.some((a) => Boolean(a.pdfPassword));
-			if (!effectiveDob && !customPassword && !hasSavedPasswords) {
+			if (!effectiveDob && !customPassword && !hasPerEmailPasswords && !hasSavedPasswords) {
 				return {
 					discovery: {
 						connectionId: connection.id,
@@ -688,6 +696,11 @@ export const actions = {
 						needsDobOrPassword: emails.length > 0,
 						accounts: [] as DiscoveredCandidate[],
 						lockedSubjects: emails.map((e) => e.subject),
+						lockedItems: emails.map((e) => ({
+							id: e.id,
+							subject: e.subject,
+							institution: inferInstitutionFromSender(e.from)
+						})),
 						lockedHints: [] as string[],
 						errors: [] as string[]
 					}
@@ -696,6 +709,7 @@ export const actions = {
 
 			const discoveredMap = new Map<string, DiscoveredCandidate>();
 			const lockedSubjects: string[] = [];
+			const lockedItems: { id: string; subject: string; institution: string | null }[] = [];
 			const lockedHints = new Set<string>();
 			const errors: string[] = [];
 
@@ -706,13 +720,14 @@ export const actions = {
 					const accountType = inferAccountTypeFromHeader(
 						`${email.from} ${email.subject} ${filename}`
 					);
+					const emailPassword = perEmailPasswords[email.id]?.trim() || customPassword;
 					const passwords = getCandidatePdfPasswords({
 						name: locals.user?.name,
 						dob: effectiveDob,
 						phone: effectivePhone,
 						institution,
 						accountType,
-						customPassword,
+						customPassword: emailPassword,
 						customPasswords: getSavedAccountPdfPasswords(existingAccounts, institution, accountType)
 					});
 					const { text, matchedPassword } = await extractPdfText(bytes, passwords);
@@ -734,7 +749,7 @@ export const actions = {
 									a.accountNo.slice(-4) === parsed.accountNo.slice(-4)
 							),
 							usedCustomPassword: Boolean(
-								customPassword?.trim() && matchedPassword === customPassword.trim()
+								emailPassword?.trim() && matchedPassword === emailPassword.trim()
 							),
 							gmailMessageId: email.id,
 							gmailConnectionId: connection.id,
@@ -744,7 +759,12 @@ export const actions = {
 				} catch (err) {
 					if (err instanceof Error && err.message === 'PDF_PASSWORD_FAILED') {
 						const institution = inferInstitutionFromSender(email.from);
-						return { locked: email.subject, hint: getPdfPasswordHint(institution) };
+						return {
+							locked: email.subject,
+							lockedId: email.id,
+							lockedInstitution: institution,
+							hint: getPdfPasswordHint(institution)
+						};
 					} else {
 						const msg = err instanceof Error ? err.message : String(err);
 						console.error('discoverAccounts error:', email.subject, err);
@@ -757,7 +777,14 @@ export const actions = {
 			for (let i = 0; i < emails.length; i += 3) {
 				const results = await Promise.all(emails.slice(i, i + 3).map(scanEmail));
 				for (const result of results) {
-					if (result.locked) lockedSubjects.push(result.locked);
+					if (result.locked) {
+						lockedSubjects.push(result.locked);
+						lockedItems.push({
+							id: result.lockedId,
+							subject: result.locked,
+							institution: result.lockedInstitution
+						});
+					}
 					if (result.hint) lockedHints.add(result.hint);
 					if (result.error) errors.push(result.error);
 					if (!result.candidate) continue;
@@ -783,6 +810,7 @@ export const actions = {
 					needsDobOrPassword: discoveredMap.size === 0 && lockedSubjects.length > 0,
 					accounts: [...discoveredMap.values()],
 					lockedSubjects,
+					lockedItems,
 					lockedHints: [...lockedHints],
 					errors
 				}
