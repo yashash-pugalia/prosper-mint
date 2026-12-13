@@ -10,6 +10,10 @@ Current rule/keyword-based auto-tagging (`inferTransactionMeta` in `src/lib/cate
 
 PDF discovery now processes up to 15 matching messages in batches of three and adds one reviewed account per confirmation. The Gmail batch can still approach the Hobby function timeout, and this workspace has not verified `qpdf.wasm` file tracing in a deployed Vercel function. Confirm both against the deployed runtime before removing this risk item.
 
+### Icons
+
+Icons use the `<iconify-icon>` web component, which fetches each icon from the Iconify API at runtime (late render, needs API access, no SSR output). Iconify docs prefer bundled SVG + CSS: switch to the Tailwind v4 plugin (`@iconify/tailwind4` with `@iconify-json/lucide`, `mdi`, `fa6-brands`, used as `icon-[lucide--house]`). Icons whose names are built at runtime (`item.icon`, `tile.icon`, `opt.icon`, `e.icon`) need their full class strings written out so Tailwind can scan them. Then drop `iconify-icon` and the `1em` sizing rule in `app.css`.
+
 ---
 
 ## Remaining Fold Parity Work
