@@ -18,6 +18,9 @@ export async function GET(event: RequestEvent): Promise<Response> {
 	// Request offline access + consent so Google returns a refresh_token for background/later sync
 	url.searchParams.set('access_type', 'offline');
 	url.searchParams.set('prompt', 'consent');
+	// Preselect the account when reconnecting so a wrong pick doesn't create a second connection.
+	const hint = event.url.searchParams.get('email');
+	if (hint) url.searchParams.set('login_hint', hint);
 
 	event.cookies.set('GMAIL_OAUTH_STATE', state, {
 		path: '/',

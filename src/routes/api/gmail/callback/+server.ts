@@ -1,3 +1,4 @@
+import { encryptSecret } from '#lib/server/crypto.ts';
 import { db } from '#lib/server/db.ts';
 import { createGmailOAuthClient } from '#lib/server/gmail.ts';
 import { gmailConnectionTable } from '#lib/server/schema.ts';
@@ -55,8 +56,8 @@ export async function GET(event: RequestEvent): Promise<Response> {
 			await db
 				.update(gmailConnectionTable)
 				.set({
-					accessToken,
-					refreshToken: refreshToken ?? existing.refreshToken,
+					accessToken: encryptSecret(accessToken),
+					refreshToken: refreshToken ? encryptSecret(refreshToken) : existing.refreshToken,
 					tokenExpiresAt,
 					status: 'active'
 				})
@@ -65,14 +66,15 @@ export async function GET(event: RequestEvent): Promise<Response> {
 			await db.insert(gmailConnectionTable).values({
 				userId: event.locals.user.id,
 				email: googleUser.email,
-				accessToken,
-				refreshToken,
+				accessToken: encryptSecret(accessToken),
+				refreshToken: refreshToken ? encryptSecret(refreshToken) : null,
 				tokenExpiresAt,
 				status: 'active'
 			});
 		}
 
-		redirect(302, '/accounts?gmail=connected&discover=1');
+		// Only a brand-new connection should auto-open account discovery.
+		redirect(302, existing ? '/accounts?gmail=connected' : '/accounts?gmail=connected&discover=1');
 	} catch (e) {
 		if (e instanceof OAuth2RequestError) {
 			return new Response('OAuth2 request error', { status: 400 });

@@ -1,6 +1,7 @@
 import { GOOGLE_OAUTH_CLIENT_ID, GOOGLE_OAUTH_CLIENT_SECRET } from '$app/env/private';
 import { Google } from 'arctic';
 import { eq } from 'drizzle-orm';
+import { decryptSecret, encryptSecret } from './crypto';
 import { db } from './db';
 import { parseBankAlertEmail, type ParsedEmailAlert } from './emailAlertParser';
 import { gmailConnectionTable } from './schema';
@@ -34,21 +35,28 @@ export async function getValidAccessToken(
 		connection.tokenExpiresAt.getTime() > Date.now() + 60_000;
 
 	if (hasFreshToken && connection.accessToken) {
-		return connection.accessToken;
+		const token = decryptSecret(connection.accessToken)!;
+		// shortcut: one extra request per call to catch tokens revoked before tokenExpiresAt; cache the probe if this gets hot.
+		const probe = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
+			headers: { Authorization: `Bearer ${token}` }
+		});
+		if (probe.status !== 401) return token;
 	}
 
 	if (!connection.refreshToken) {
 		throw new Error('Missing refresh token; reconnect Gmail.');
 	}
 
+	// Decrypt outside the try: a bad key or corrupt value must not mark the connection as errored.
+	const refreshToken = decryptSecret(connection.refreshToken)!;
 	const oauth = createGmailOAuthClient(origin);
 	try {
-		const refreshed = await oauth.refreshAccessToken(connection.refreshToken);
+		const refreshed = await oauth.refreshAccessToken(refreshToken);
 		const accessToken = refreshed.accessToken();
 		await db
 			.update(gmailConnectionTable)
 			.set({
-				accessToken,
+				accessToken: encryptSecret(accessToken),
 				tokenExpiresAt: refreshed.accessTokenExpiresAt(),
 				status: 'active'
 			})
@@ -57,9 +65,9 @@ export async function getValidAccessToken(
 	} catch (err) {
 		await db
 			.update(gmailConnectionTable)
-			.set({ status: 'revoked' })
+			.set({ status: 'error' })
 			.where(eq(gmailConnectionTable.id, connection.id));
-		throw err;
+		throw new Error('Gmail access was revoked or expired; reconnect Gmail.', { cause: err });
 	}
 }
 

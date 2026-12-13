@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance, type SubmitFunction } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import BankLogo from '#lib/components/BankLogo.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -374,13 +375,25 @@
 						{/if}
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
+						{#if conn.status !== 'active'}
+							<Button
+								href="/api/gmail/connect?email={encodeURIComponent(conn.email)}"
+								size="xs"
+								class="sm:h-8 sm:px-2.5 rounded-xl"
+							>
+								<Icon icon="mdi:gmail" />
+								Reconnect
+							</Button>
+						{:else}
 						<form
 							action="?/sync"
 							method="post"
 							use:enhance={() => {
 								syncingId = conn.id;
-								return async ({ update }) => {
+								return async ({ result, update }) => {
 									await update();
+									// update() only reloads data on success; a failed sync can still flip the connection to 'error'.
+									if (result.type === 'failure') await invalidateAll();
 									syncingId = 0;
 								};
 							}}
@@ -404,6 +417,7 @@
 					</Button>
 				</span>
 						</form>
+						{/if}
 						<form action="?/disconnectGmail" method="post" use:enhance>
 							<input type="hidden" name="connectionId" value={conn.id} />
 							<Button

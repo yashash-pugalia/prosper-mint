@@ -129,9 +129,8 @@ export const gmailConnectionTable = pgTable(
 		accessToken: text('accessToken'),
 		refreshToken: text('refreshToken'),
 		tokenExpiresAt: timestamp('tokenExpiresAt', { withTimezone: true }),
-		historyId: text('historyId'),
 		lastSyncedAt: timestamp('lastSyncedAt', { withTimezone: true }),
-		status: text('status').$type<'active' | 'revoked' | 'error'>().default('active').notNull(),
+		status: text('status').$type<'active' | 'error'>().default('active').notNull(),
 		createdAt: timestamp('createdAt', { withTimezone: true }).defaultNow().notNull()
 	},
 	(table) => ({
