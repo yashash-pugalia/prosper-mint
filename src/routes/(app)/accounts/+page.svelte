@@ -9,6 +9,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
+	import { SUPPORT_EMAIL } from '#lib/support.ts';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import Icon from '@iconify/svelte';
 	import { onMount, untrack } from 'svelte';
@@ -27,50 +28,53 @@
 	let accountTypeFilter = $state<'all' | 'savings' | 'credit' | 'cash'>('all');
 
 	const PROVIDERS = [
-		{ id: 'ALL', label: 'All Supported Banks & Cards', query: '' },
+		{ id: 'ALL', label: 'All Supported Banks & Cards', supports: [], query: '' },
 		{
 			id: 'HDFC BANK',
 			label: 'HDFC Bank',
+			supports: ['credit', 'savings'],
 			query: 'from:Emailstatements.cards@hdfcbank.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'ICICI BANK',
 			label: 'ICICI Bank',
+			supports: ['credit'],
 			query: 'from:credit_cards@icici.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'STATE BANK OF INDIA',
 			label: 'State Bank of India',
+			supports: ['savings'],
 			query: 'from:cbssbi.cas@alerts.sbi.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'AXIS BANK',
 			label: 'Axis Bank',
+			supports: ['credit'],
 			query: 'from:cc.statements@axis.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'KOTAK MAHINDRA BANK',
 			label: 'Kotak Mahindra Bank',
+			supports: ['credit'],
 			query: 'from:cardstatement@kotak.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'IDFC FIRST BANK',
 			label: 'IDFC FIRST Bank',
+			supports: ['credit'],
 			query: 'from:statement@idfcfirst.bank.in has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'DCB BANK',
 			label: 'DCB Bank',
+			supports: ['savings'],
 			query: 'from:bankstatement@dcb.bank.in has:attachment filename:pdf newer_than:90d'
-		},
-		{
-			id: 'YES BANK',
-			label: 'YES Bank',
-			query: 'from:(yesbank.in OR yes.bank.in) has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'INDUSIND BANK',
 			label: 'IndusInd Bank',
+			supports: ['credit'],
 			query: 'from:creditcard.estatements@indusind.com has:attachment filename:pdf newer_than:90d'
 		}
 	] as const;
@@ -106,7 +110,7 @@
 		productName: string | null;
 		minimumDue: number | null;
 		dueDate: string | null;
-		statementDate: string | null;
+		periodEnd: string | null;
 		periodStart?: string | null;
 		label: string;
 		sourceSubject: string;
@@ -114,17 +118,15 @@
 		gmailMessageId?: string;
 		gmailConnectionId?: number;
 		filename?: string;
-		unsupported?: boolean;
 		stagedStorageKey?: string | null;
 		sha256?: string | null;
 		sizeBytes?: number | null;
 		extraStatements?: {
-			statementDate: string | null;
+			periodEnd: string | null;
 			periodStart?: string | null;
 			gmailMessageId?: string;
 			gmailConnectionId?: number;
 			filename?: string;
-		unsupported?: boolean;
 		}[];
 		transactions: {
 			date: string;
@@ -608,19 +610,16 @@
 								<div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
 									<div>
 										<div class="font-medium">
-											{#if stmt.periodStart && stmt.statementDate}
-												{formatDate(stmt.periodStart)} – {formatDate(stmt.statementDate)}
-											{:else if stmt.statementDate}
-												Statement {formatDate(stmt.statementDate)}
+											{#if stmt.periodStart && stmt.periodEnd}
+												{formatDate(stmt.periodStart)} – {formatDate(stmt.periodEnd)}
+											{:else if stmt.periodEnd}
+												Statement {formatDate(stmt.periodEnd)}
 											{:else}
 												{stmt.filename || 'Bank Statement'}
 											{/if}
 										</div>
 										<div class="text-xs opacity-60">
 											{stmt.filename || 'Statement PDF'}
-											{#if stmt.storageKey}
-												· Saved in R2
-											{/if}
 										</div>
 									</div>
 									<div class="flex items-center gap-3 ml-auto">
@@ -789,9 +788,13 @@
 								<div class="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-sm">
 									<div>
 										<div class="font-medium">
-											{cycle.statementDate
-												? `Statement ${formatDate(cycle.statementDate)}`
-												: cycle.filename || 'Statement Cycle'}
+											{#if cycle.periodStart && cycle.periodEnd}
+												{formatDate(cycle.periodStart)} – {formatDate(cycle.periodEnd)}
+											{:else if cycle.periodEnd}
+												Statement {formatDate(cycle.periodEnd)}
+											{:else}
+												{cycle.filename || 'Statement Cycle'}
+											{/if}
 										</div>
 										<div class="text-xs opacity-60">
 											Due {formatDate(cycle.dueDate)}
@@ -1364,9 +1367,37 @@
 							<BankLogo institution={provider.id} sizeClass="w-6 h-6" />
 						{/if}
 						<span class="text-sm font-medium truncate">{provider.label}</span>
+						<span class="ml-auto flex gap-1 shrink-0">
+							{#each provider.supports as kind}
+								<Badge variant="outline" class="text-[10px]">
+									{kind === 'credit' ? 'Credit Card' : 'Savings'}
+								</Badge>
+							{/each}
+						</span>
 					</button>
 				{/each}
 			</div>
+
+				<div class="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-2.5">
+					<p class="text-xs text-muted-foreground">
+						Don't see your bank? Forward us a statement and one transaction alert, and we'll add
+						support for it.
+					</p>
+					<Button
+						href="mailto:{SUPPORT_EMAIL}?subject={encodeURIComponent(
+							'Bank support request'
+						)}&body={encodeURIComponent(
+							'Bank and account type (savings / credit card):\n\nPlease attach the statement PDF and forward one transaction alert email.'
+						)}"
+						target="_blank"
+						rel="noopener noreferrer"
+						variant="secondary"
+						size="xs"
+						class="rounded-full shrink-0"
+					>
+						Request support
+					</Button>
+				</div>
 
 			<div class="flex flex-col gap-2 pt-1">
 				<Button class="w-full h-11 rounded-xl font-semibold" onclick={() => (addStep = 'email')}>
@@ -1642,11 +1673,7 @@
 										{acc.type === 'credit' ? 'Credit Card' : 'Savings'}
 									</Badge>
 									<span class="font-mono text-xs">**{acc.accountNo.slice(-4)}</span>
-									{#if acc.unsupported}
-										<Badge variant="secondary" class="bg-amber-500/15 text-amber-700 dark:text-amber-300">
-											Unsupported (coming soon)
-										</Badge>
-									{:else if acc.alreadyAdded}
+									{#if acc.alreadyAdded}
 										<Badge variant="secondary" class="bg-sky-500/15 text-sky-700 dark:text-sky-300">
 											Existing account
 										</Badge>
@@ -1667,42 +1694,36 @@
 									{/if}
 								</div>
 							</div>
-							{#if acc.unsupported}
-								<Button size="sm" variant="outline" class="rounded-xl w-full sm:w-auto" disabled>
-									Not Supported
-								</Button>
-							{:else}
-								<form
-									action="?/confirmAccounts"
-									method="post"
-									use:enhance={() => {
-										confirmingKeys = [...confirmingKeys, accKey];
-										return async ({ update }) => {
-											try {
-												await update();
-											} finally {
-												confirmingKeys = confirmingKeys.filter((key) => key !== accKey);
-											}
-										};
-									}}
+							<form
+								action="?/confirmAccounts"
+								method="post"
+								use:enhance={() => {
+									confirmingKeys = [...confirmingKeys, accKey];
+									return async ({ update }) => {
+										try {
+											await update();
+										} finally {
+											confirmingKeys = confirmingKeys.filter((key) => key !== accKey);
+										}
+									};
+								}}
+							>
+								<input type="hidden" name="customPassword" value={customPassword} />
+								<input type="hidden" name="accounts" value={JSON.stringify([acc])} />
+								<Button
+									size="sm"
+									class="rounded-xl w-full sm:w-auto"
+									type="submit"
+									disabled={confirmingKeys.includes(accKey)}
 								>
-									<input type="hidden" name="customPassword" value={customPassword} />
-									<input type="hidden" name="accounts" value={JSON.stringify([acc])} />
-									<Button
-										size="sm"
-										class="rounded-xl w-full sm:w-auto"
-										type="submit"
-										disabled={confirmingKeys.includes(accKey)}
-									>
-										{#if confirmingKeys.includes(accKey)}
-											<Icon icon="mdi:loading" class="animate-spin" />
-											{acc.alreadyAdded ? 'Importing...' : 'Adding...'}
-										{:else}
-											{acc.alreadyAdded ? 'Import Statement' : 'Add Account'}
-										{/if}
-									</Button>
-								</form>
-							{/if}
+									{#if confirmingKeys.includes(accKey)}
+										<Icon icon="mdi:loading" class="animate-spin" />
+										{acc.alreadyAdded ? 'Importing...' : 'Adding...'}
+									{:else}
+										{acc.alreadyAdded ? 'Import Statement' : 'Add Account'}
+									{/if}
+								</Button>
+							</form>
 						</div>
 					{/each}
 				</div>

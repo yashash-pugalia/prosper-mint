@@ -116,12 +116,12 @@ function signR2Request(opts: {
 export function buildStatementStorageKey(opts: {
 	userId: number;
 	accountId: number | string;
-	statementDate?: string | null;
+	periodEnd?: string | null;
 	uniquePart: string;
 }): string {
 	const safeDate =
-		opts.statementDate && /^\d{4}-\d{2}-\d{2}$/.test(opts.statementDate)
-			? opts.statementDate
+		opts.periodEnd && /^\d{4}-\d{2}-\d{2}$/.test(opts.periodEnd)
+			? opts.periodEnd
 			: 'undated';
 	const safeUnique = opts.uniquePart.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'stmt';
 	return `statements/${opts.userId}/${opts.accountId}/${safeDate}_${safeUnique}.pdf`;

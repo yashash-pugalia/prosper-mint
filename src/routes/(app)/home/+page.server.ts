@@ -32,7 +32,7 @@ export const load = async ({ locals }) => {
 				accountId: accountStatementTable.accountId,
 				accountType: accountTable.type,
 				accountStatus: accountTable.status,
-				statementDate: sql<string>`to_char(${accountStatementTable.statementDate}, 'YYYY-MM-DD')`,
+				periodEnd: sql<string>`to_char(${accountStatementTable.periodEnd}, 'YYYY-MM-DD')`,
 				closingBalance: accountStatementTable.closingBalance,
 				totalAmountDue: accountStatementTable.totalAmountDue,
 				dueDate: accountStatementTable.dueDate,
@@ -44,12 +44,11 @@ export const load = async ({ locals }) => {
 				and(
 					eq(accountStatementTable.userId, userId),
 					eq(accountTable.userId, userId),
-					isNotNull(accountStatementTable.statementDate)
+					isNotNull(accountStatementTable.periodEnd)
 				)
 			)
 			.orderBy(
-				asc(accountStatementTable.statementDate),
-				asc(accountStatementTable.createdAt),
+				asc(accountStatementTable.periodEnd),
 				asc(accountStatementTable.id)
 			)
 	]);

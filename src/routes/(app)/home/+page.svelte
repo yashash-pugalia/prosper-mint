@@ -41,7 +41,7 @@
 		const statements = data.accountStatements.filter((s) => includedIds.has(s.accountId));
 		const currentYm = monthKey(now);
 		const statementMonths = statements
-			.map((s) => s.statementDate?.slice(0, 7))
+			.map((s) => s.periodEnd?.slice(0, 7))
 			.filter((ym): ym is string => typeof ym === 'string' && ym <= currentYm);
 		const firstYm = statementMonths.length ? statementMonths.sort()[0] : currentYm;
 		const [startYear, startMonth] = firstYm.split('-').map(Number);
@@ -64,8 +64,8 @@
 					balance = account.balance;
 				} else {
 					for (const statement of statements) {
-						if (statement.accountId !== account.id || !statement.statementDate) continue;
-						if (statement.statementDate.slice(0, 7) > ym) break;
+						if (statement.accountId !== account.id || !statement.periodEnd) continue;
+						if (statement.periodEnd.slice(0, 7) > ym) break;
 						balance = account.type === 'credit'
 							? statement.totalAmountDue
 							: statement.closingBalance;

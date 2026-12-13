@@ -136,7 +136,7 @@
 			<!-- Floating bottom navigation bar on mobile (Fold-style) -->
 			<div class="md:hidden fixed bottom-3 inset-x-3 z-40 flex justify-center pointer-events-none">
 				<div
-					class="pointer-events-auto grid grid-cols-4 gap-1 w-full max-w-sm bg-card/95 backdrop-blur-md border rounded-2xl p-1.5 shadow-lg"
+					class="pointer-events-auto grid grid-flow-col auto-cols-fr gap-1 w-full max-w-sm bg-card/95 backdrop-blur-md border rounded-2xl p-1.5 shadow-lg"
 				>
 					{#each navItems as item}
 						{@const active = page.route.id === item.routeId}

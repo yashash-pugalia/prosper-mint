@@ -44,7 +44,7 @@ test('parses HDFC Millennia credit card statement with due dates, productName, a
 	assert.equal(parsed.balance, 235);
 	assert.equal(parsed.minimumDue, 100);
 	assert.equal(parsed.dueDate, '2026-12-02');
-	assert.equal(parsed.statementDate, '2026-11-12');
+	assert.equal(parsed.periodEnd, '2026-11-12');
 	assert.equal(parsed.creditLimit, 187000);
 	assert.equal(parsed.availableLimit, 186765);
 	assert.equal(parsed.transactions.length, 3);
@@ -55,19 +55,20 @@ test('parses HDFC Millennia credit card statement with due dates, productName, a
 	assert.equal(parsed.transactions[2].tag, 'Subscription');
 });
 
-test('parses non-HDFC (ICICI) credit card statement via generic multi-issuer parser', () => {
+test('parses ICICI credit card statement with summary block, period, and transaction rows', () => {
 	const text = `
 		ICICI BANK Coral Credit Card Statement
-		Statement Date: 15-11-2026
-		Payment Due Date: 03-12-2026
-		Card No: 4375XXXXXXXX9012
-		Total Credit Limit: Rs. 2,50,000.00
-		Available Credit Limit: Rs. 2,38,500.00
-		Total Amount Due: Rs. 11,500.00
-		Minimum Amount Due: Rs. 575.00
-		10/11/2026 AMAZON PAY INDIA 1,500.00 DR
-		12/11/2026 CASHBACK CREDIT 250.00 CR
-	`;
+		4375XXXXXXXX9012
+		Statement period : October 16, 2026 to November 15, 2026
+		\` 11,500.00
+		\` 575.00 SPENDS OVERVIEW
+		November 15, 2026
+		December 3, 2026
+		Credit Limit (Including cash)   Available Credit (Including cash)
+		\` 2,50,000.00   \` 2,38,500.00
+		10/11/2026   14586112001   AMAZON PAY INDIA   0   1,500.00
+		12/11/2026   14586112002   CASHBACK CREDIT   0   250.00 CR
+	`.replace(/^\s+/gm, ''); // PDF text rows start at column 0
 
 	const parsed = parseStatementPdf({
 		text,
@@ -83,6 +84,8 @@ test('parses non-HDFC (ICICI) credit card statement via generic multi-issuer par
 	assert.equal(parsed.balance, 11500);
 	assert.equal(parsed.minimumDue, 575);
 	assert.equal(parsed.dueDate, '2026-12-03');
+	assert.equal(parsed.periodStart, '2026-10-16');
+	assert.equal(parsed.periodEnd, '2026-11-15');
 	assert.equal(parsed.transactions.length, 2);
 	assert.equal(parsed.transactions[0].amount, -1500);
 	assert.equal(parsed.transactions[0].tag, 'Shopping');
@@ -95,8 +98,7 @@ test('parses non-HDFC (ICICI) credit card statement via generic multi-issuer par
 		from: 'cards@yesbank.in',
 		subject: 'YES Bank Credit Card Statement'
 	});
-	assert.ok(yesParsed);
-	assert.equal(yesParsed.unsupported, true);
+	assert.equal(yesParsed, null);
 });
 
 test('parses IndusInd, Axis, IDFC FIRST, and Kotak credit card statements', () => {
@@ -125,7 +127,8 @@ INDUSIND BANK TIGER CREDIT CARD STATEMENT
 	assert.equal(indus.balance, 778);
 	assert.equal(indus.minimumDue, 100);
 	assert.equal(indus.dueDate, '2026-12-23');
-	assert.equal(indus.statementDate, '2026-12-03');
+	assert.equal(indus.periodEnd, '2026-12-03');
+	assert.equal(indus.periodStart, '2026-11-04');
 	assert.equal(indus.creditLimit, 178000);
 	assert.equal(indus.availableLimit, 177221.88);
 	assert.equal(indus.transactions.length, 2);
@@ -152,6 +155,8 @@ Neo Rupay Credit Card Statement
 	assert.equal(axis.accountNo, '8350');
 	assert.equal(axis.balance, 415.8);
 	assert.equal(axis.dueDate, '2026-12-21');
+	assert.equal(axis.periodStart, '2026-11-03');
+	assert.equal(axis.periodEnd, '2026-12-01');
 	assert.equal(axis.transactions.length, 2);
 
 	const idfcText = `
@@ -165,6 +170,8 @@ Credit Limit
 r 2,30,000
 (FIRST Select XX4534)
 Statement Date: 01/Dec/2026
+Statement Period
+02/Nov/2026 - 01/Dec/2026
 Card Number: XXXX 4534
 30 Oct 26   AGODA.COM ABIAN HARM, Internet   Convert   3,352.46 DR
 03 Nov 26   BillDesk BBPS CC
@@ -181,6 +188,7 @@ Payment/DP116307130145hUbggq   81,094.36 CR
 	assert.equal(idfc.balance, 14602.82);
 	assert.equal(idfc.minimumDue, 293);
 	assert.equal(idfc.dueDate, '2026-12-16');
+	assert.equal(idfc.periodStart, '2026-11-02');
 	assert.equal(idfc.transactions.length, 2);
 	assert.equal(idfc.transactions[0].amount, -3352.46);
 	assert.equal(idfc.transactions[1].amount, 81094.36);
@@ -207,6 +215,7 @@ Total Purchases   0.00
 	assert.equal(kotak.accountNo, '7272');
 	assert.equal(kotak.productName, 'League');
 	assert.equal(kotak.balance, 0);
+	assert.equal(kotak.periodStart, '2026-11-02');
 	assert.equal(kotak.dueDate, null);
 	assert.equal(kotak.transactions.length, 2);
 });
@@ -326,7 +335,7 @@ test('parses SBI YONO savings account statement and generates SBI mobile+DOB pas
 	assert.equal(parsed.ifsc, 'SBIN0031502');
 	assert.equal(parsed.balance, 12863.69);
 	assert.equal(parsed.periodStart, '2026-11-01');
-	assert.equal(parsed.statementDate, '2026-12-10');
+	assert.equal(parsed.periodEnd, '2026-12-10');
 	assert.equal(parsed.transactions.length, 2);
 	assert.equal(parsed.transactions[0].amount, -720);
 	assert.equal(parsed.transactions[0].merchant, 'Axis Ban');
@@ -357,7 +366,7 @@ test('parses SBI CBS statement with masked account number and DD-MM-YY credit/de
 	assert.equal(parsed.accountNo, 'XXXXXXX7860');
 	assert.equal(parsed.balance, 20539.31);
 	assert.equal(parsed.periodStart, '2026-11-01');
-	assert.equal(parsed.statementDate, '2026-11-30');
+	assert.equal(parsed.periodEnd, '2026-11-30');
 	assert.equal(parsed.transactions.length, 2);
 	assert.equal(parsed.transactions[0].amount, -720);
 	assert.equal(parsed.transactions[1].amount, 2852.51);
@@ -430,35 +439,28 @@ test('generates candidate PDF passwords and infers credit card meta', () => {
 	assert.equal(meta.excludeFromCashflow, true);
 });
 
-test('parses bank savings account statement PDF with period, closing balance, and transactions', () => {
-	const text = `
-		HDFC BANK Savings Account Statement
-		Account No: 50100123456789
-		Statement Period: 01/11/2026 to 30/11/2026
-		01/11/2026 OPENING BALANCE 40,000.00
-		05/11/2026 UPI-SWIGGY-ORDER 245.00 39,755.00
-		10/11/2026 NEFT SALARY CREDIT 50,000.00 89,755.00
-		Closing Balance: Rs. 89,755.00
-	`;
-
+test('parses DCB savings statement with period, closing balance, and balance-derived direction', () => {
 	const parsed = parseStatementPdf({
-		text,
-		from: 'statements@hdfcbank.net',
-		subject: 'Your HDFC Bank Savings Account Statement - Nov 2026'
+		text: `
+			IFSC   : DCBL0000452   Statement Period   : 01-11-2026 To 30-11-2026
+			Account Number 45214600012403 - YASHASH PUGALIA
+			Date*   Transaction Details   Cheque Number   Withdrawals   Deposits   Balance
+			Opening Balance   7,852.51
+			02-11-2026   UPI:PAY:630645973475/yashash1511-7@okic/State Bank   2,852.51   5,000.00
+			Closing Balance   5,000.00
+		`,
+		from: 'DCB Bank <statements@dcbbank.com>',
+		subject: 'DCB Bank Statement'
 	});
-
 	assert.ok(parsed);
-	assert.equal(parsed.type, 'savings');
-	assert.equal(parsed.institution, 'HDFC BANK');
-	assert.equal(parsed.accountNo, '50100123456789');
+	assert.equal(parsed.institution, 'DCB BANK');
+	assert.equal(parsed.accountNo, '45214600012403');
+	assert.equal(parsed.ifsc, 'DCBL0000452');
 	assert.equal(parsed.periodStart, '2026-11-01');
-	assert.equal(parsed.statementDate, '2026-11-30');
-	assert.equal(parsed.balance, 89755);
-	assert.equal(parsed.transactions.length, 2);
-	assert.equal(parsed.transactions[0].amount, -245);
-	assert.equal(parsed.transactions[1].amount, 50000);
-	assert.equal(parsed.transactions[1].tag, 'Salary');
-	assert.equal(parsed.transactions[1].excludeFromCashflow, false);
+	assert.equal(parsed.periodEnd, '2026-11-30');
+	assert.equal(parsed.balance, 5000);
+	assert.equal(parsed.transactions.length, 1);
+	assert.equal(parsed.transactions[0].amount, -2852.51);
 });
 
 test('parses HDFC netbanking savings statement with DD/MM/YY rows, wrapped narrations, and summary balance', () => {
@@ -497,7 +499,7 @@ HDFC BANK LIMITED
 	assert.equal(parsed.accountNo, '50100192059999');
 	assert.equal(parsed.ifsc, 'HDFC0001672');
 	assert.equal(parsed.periodStart, '2026-11-01');
-	assert.equal(parsed.statementDate, '2026-11-30');
+	assert.equal(parsed.periodEnd, '2026-11-30');
 	assert.equal(parsed.balance, 158189.47);
 	assert.equal(parsed.transactions.length, 4);
 	assert.equal(parsed.transactions[0].amount, 50813.19);
@@ -514,7 +516,7 @@ test('builds deterministic R2 keys and SigV4 presigned URLs', () => {
 	const key = buildStatementStorageKey({
 		userId: 7,
 		accountId: 12,
-		statementDate: '2026-11-30',
+		periodEnd: '2026-11-30',
 		uniquePart: 'msg_abc/123'
 	});
 	assert.equal(key, 'statements/7/12/2026-11-30_msg_abc123.pdf');
@@ -629,10 +631,10 @@ test('builds monthly end-of-month closing balance series from statement closing 
 		{ id: 3, type: 'cash', balance: 1500 }
 	];
 	const cycles = [
-		{ accountId: 1, statementDate: '2026-09-30', closingBalance: 120000 },
-		{ accountId: 1, statementDate: '2026-11-30', closingBalance: 158189.47 },
-		{ accountId: 2, statementDate: '2026-10-31', closingBalance: 10000 },
-		{ accountId: 2, statementDate: '2026-12-10', closingBalance: 12863.69 }
+		{ accountId: 1, periodEnd: '2026-09-30', closingBalance: 120000 },
+		{ accountId: 1, periodEnd: '2026-11-30', closingBalance: 158189.47 },
+		{ accountId: 2, periodEnd: '2026-10-31', closingBalance: 10000 },
+		{ accountId: 2, periodEnd: '2026-12-10', closingBalance: 12863.69 }
 	];
 
 	const series = buildMonthlyCashSeries(accounts, cycles, new Date('2026-12-10T12:00:00+05:30'));
@@ -735,4 +737,46 @@ test('encryptSecret and decryptSecret roundtrip AES-256-GCM and reject plaintext
 		if (prev === undefined) delete process.env.DATA_ENCRYPTION_KEY;
 		else process.env.DATA_ENCRYPTION_KEY = prev;
 	}
+});
+
+test('parses HDFC statement whose labels and values are printed apart, with comma dates', () => {
+	const text = `
+TOTAL AMOUNT DUE
+C 1,307.00
+MINIMUM DUE
+C 200.00
+DUE DATE
+21 Dec, 2026
+Credit Card No.
+Statement Date
+Billing Period
+526873XXXXXX1322
+01 Dec, 2026
+02 Nov, 2026 - 01 Dec, 2026
+Swiggy BLCK HDFC Bank Credit Card Statement
+`;
+	const parsed = parseStatementPdf({
+		text,
+		from: 'emailstatements.cards@hdfcbank.net',
+		subject: 'Swiggy BLCK HDFC Bank Credit Card Statement'
+	});
+	assert.ok(parsed);
+	assert.equal(parsed.periodStart, '2026-11-02');
+	assert.equal(parsed.periodEnd, '2026-12-01');
+	assert.equal(parsed.dueDate, '2026-12-21');
+});
+
+test('reads ICICI "Statement period : Month D, YYYY to Month D, YYYY"', () => {
+	const text = `
+ICICI Bank Coral Credit Card
+4315XXXXXXXX8006
+Statement period : September 2, 2026 to December 1, 2026
+`;
+	const parsed = parseStatementPdf({
+		text,
+		from: 'credit_cards@icicibank.com',
+		subject: 'ICICI Bank Credit Card Statement'
+	});
+	assert.ok(parsed);
+	assert.equal(parsed.periodStart, '2026-09-02');
 });

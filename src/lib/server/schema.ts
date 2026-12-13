@@ -96,8 +96,8 @@ export const accountStatementTable = pgTable(
 		accountId: integer('accountId')
 			.notNull()
 			.references(() => accountTable.id, { onDelete: 'cascade' }),
-		statementDate: date('statementDate', { mode: 'string' }),
 		periodStart: date('periodStart', { mode: 'string' }),
+		periodEnd: date('periodEnd', { mode: 'string' }),
 		dueDate: date('dueDate', { mode: 'string' }),
 		totalAmountDue: real('totalAmountDue').default(0).notNull(),
 		minimumAmountDue: real('minimumAmountDue'),
@@ -112,8 +112,7 @@ export const accountStatementTable = pgTable(
 		filename: text('filename'),
 		storageKey: text('storageKey'),
 		sha256: text('sha256'),
-		sizeBytes: integer('sizeBytes'),
-		createdAt: timestamp('createdAt').defaultNow().notNull()
+		sizeBytes: integer('sizeBytes')
 	},
 	(table) => ({
 		accountMessageIdx: uniqueIndex('cc_cycle_account_msg_idx').on(

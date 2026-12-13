@@ -88,7 +88,7 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
 			const storageKey = buildStatementStorageKey({
 				userId,
 				accountId: cycle.accountId,
-				statementDate: cycle.statementDate,
+				periodEnd: cycle.periodEnd,
 				uniquePart: cycle.gmailMessageId
 			});
 			await putPdfObject(storageKey, uploadBytes);

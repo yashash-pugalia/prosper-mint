@@ -259,8 +259,16 @@ export const load = async ({ locals }) => {
 						inArray(accountStatementTable.accountId, statementAccountIds)
 					)
 				)
-				.orderBy(desc(accountStatementTable.statementDate), desc(accountStatementTable.createdAt))
+				.orderBy(desc(accountStatementTable.periodEnd), desc(accountStatementTable.id))
 		: [];
+
+	// shortcut: assumes no missing statements in between, so a gap widens the range; parse it from the PDF if that matters.
+	const prevEnd = new Map<number, string>();
+	for (const c of [...cardCycles].reverse()) {
+		const prev = prevEnd.get(c.accountId);
+		if (!c.periodStart && c.periodEnd && prev && prev < c.periodEnd) c.periodStart = addDays(prev, 1);
+		if (c.periodEnd) prevEnd.set(c.accountId, c.periodEnd);
+	}
 
 	return {
 		gmailConnections,
@@ -521,7 +529,7 @@ export const actions = {
 			const { text, matchedPassword } = await extractPdfText(bytes, passwords);
 			const parsed = parseStatementPdf({ text, subject: file.name, filename: file.name });
 
-			if (!parsed || parsed.unsupported) {
+			if (!parsed) {
 				return fail(400, {
 					message: `Unsupported statement format in ${file.name}.`
 				});
@@ -535,7 +543,7 @@ export const actions = {
 				stagedStorageKey = buildStatementStorageKey({
 					userId,
 					accountId: 'uploads',
-					statementDate: parsed.statementDate,
+					periodEnd: parsed.periodEnd,
 					uniquePart: sha256.slice(0, 16)
 				});
 				await putPdfObject(stagedStorageKey, uploadBytes);
@@ -739,9 +747,6 @@ export const actions = {
 
 		if (!Array.isArray(selected) || selected.length !== 1) {
 			return fail(400, { message: 'Review and add one account at a time.' });
-		}
-		if (selected[0]?.unsupported) {
-			return fail(400, { message: `${selected[0].institution} is not supported yet.` });
 		}
 
 		const existing = await db.select().from(accountTable).where(eq(accountTable.userId, userId));

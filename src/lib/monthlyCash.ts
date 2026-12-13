@@ -7,7 +7,7 @@ export interface MonthlyCashAccount {
 
 export interface StatementClosingPoint {
 	accountId: number;
-	statementDate: string | Date | null;
+	periodEnd: string | Date | null;
 	closingBalance: number | null;
 }
 
@@ -90,7 +90,7 @@ export function buildMonthlyCashSeries(
 
 	for (const c of cycles) {
 		if (!includedIds.has(c.accountId)) continue;
-		const dateStr = toYmd(c.statementDate);
+		const dateStr = toYmd(c.periodEnd);
 		if (!dateStr || c.closingBalance === null || !Number.isFinite(c.closingBalance)) continue;
 		const ym = dateStr.slice(0, 7);
 		if (!/^\d{4}-\d{2}$/.test(ym)) continue;

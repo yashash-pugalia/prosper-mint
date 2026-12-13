@@ -45,9 +45,9 @@ export function parseBankAlertEmail(input: {
 	const absAmount = Number(amountMatch[1].replace(/,/g, ''));
 	if (!absAmount || absAmount <= 0) return null;
 
-	const isCreditCard = /\b(?:credit\s*card|rupay\s*cc|card\s*(?:ending|no\.?|xx))\b/i.test(
-		combined
-	);
+	const isCreditCard =
+		institution === 'AMERICAN EXPRESS' || // Amex alerts say "on your Card. Account ending: 1009", no "credit card" wording
+		/\b(?:credit\s*card|rupay\s*cc|card\s*(?:ending|no\.?|xx))\b/i.test(combined);
 	const acctMatch =
 		combined.match(
 			/(?:card|a\/c|acct|account)\s*\(?\s*(?:no\.?|number|ending(?:\s+with|\s+in)?|xx+|\*+)?\s*[:\-]?\s*[X*]*(\d{4})\b/i

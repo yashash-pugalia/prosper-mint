@@ -108,7 +108,7 @@ export async function findOrCreateStatementAccount(opts: {
 	const match = findMatchingStatementAccount(opts.item, opts.existingAccounts);
 
 	if (match) {
-		const shouldUpdateBalance = isNewerStatement(opts.item.statementDate, match.statementDate);
+		const shouldUpdateBalance = isNewerStatement(opts.item.periodEnd, match.statementDate);
 		const [updated] = await db
 			.update(accountTable)
 			.set({
@@ -119,7 +119,7 @@ export async function findOrCreateStatementAccount(opts: {
 							availableLimit: opts.item.availableLimit ?? match.availableLimit,
 							minimumDue: opts.item.minimumDue ?? match.minimumDue,
 							dueDate: opts.item.dueDate ?? match.dueDate,
-							statementDate: opts.item.statementDate ?? match.statementDate
+							statementDate: opts.item.periodEnd ?? match.statementDate
 						}
 					: {}),
 				productName: match.productName ?? opts.item.productName,
@@ -147,7 +147,7 @@ export async function findOrCreateStatementAccount(opts: {
 			productName: opts.item.productName ?? null,
 			minimumDue: opts.item.minimumDue ?? null,
 			dueDate: opts.item.dueDate ?? null,
-			statementDate: opts.item.statementDate ?? null,
+			statementDate: opts.item.periodEnd ?? null,
 			pdfPassword: encryptedPdfPassword,
 			lastSyncedAt: new Date()
 		})
@@ -207,7 +207,7 @@ export async function persistStatementRecordAndPdf(opts: {
 		storageKey = buildStatementStorageKey({
 			userId: opts.userId,
 			accountId: opts.accountId,
-			statementDate: opts.parsed.statementDate,
+			periodEnd: opts.parsed.periodEnd,
 			uniquePart: opts.gmailMessageId || sha256?.slice(0, 12) || String(Date.now())
 		});
 		await putPdfObject(storageKey, opts.pdfBytes);
@@ -233,7 +233,7 @@ export async function persistStatementRecordAndPdf(opts: {
 		await db.insert(accountStatementTable).values({
 			userId: opts.userId,
 			accountId: opts.accountId,
-			statementDate: opts.parsed.statementDate ?? null,
+			periodEnd: opts.parsed.periodEnd ?? null,
 			periodStart: opts.parsed.periodStart ?? null,
 			dueDate: opts.parsed.dueDate ?? null,
 			totalAmountDue: opts.parsed.type === 'credit' ? (opts.parsed.balance ?? 0) : 0,
@@ -411,7 +411,7 @@ export async function syncStatementsForConnection(opts: {
 			});
 			const { text, matchedPassword } = await extractPdfText(bytes, passwords);
 			const parsed = parseStatementPdf({ text, from: email.from, subject: email.subject, filename });
-			if (!parsed || parsed.unsupported) continue;
+			if (!parsed) continue;
 			if (!findMatchingStatementAccount(parsed, existingAccounts)) {
 				unmatched++;
 				continue;
