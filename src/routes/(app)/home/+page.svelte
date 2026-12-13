@@ -6,7 +6,6 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import * as Chart from '#lib/components/ui/chart/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
-	import { buildMonthlyCashSeries, type MonthlyCashPoint } from '#lib/monthlyCash.ts';
 	import { PieChart } from 'layerchart';
 	import { untrack } from 'svelte';
 
@@ -33,9 +32,9 @@
 	const netWorthHistory = $derived.by(() => {
 		const included = data.accounts.filter(
 			(a) =>
-				a.includeInNetWorth &&
-				a.status !== 'closed' &&
-				(a.type === 'savings' || a.type === 'credit')
+				!excludedIds.includes(a.id) &&
+				(a.type !== 'credit' || includeCards) &&
+				a.status !== 'closed'
 		);
 		const includedIds = new Set(included.map((a) => a.id));
 		const statements = data.accountStatements.filter((s) => includedIds.has(s.accountId));
@@ -63,7 +62,8 @@
 			let debt = 0;
 			for (const account of included) {
 				let balance: number | null = null;
-				if (ym === currentYm) {
+				// shortcut: cash has no statements, so its current balance is used for every month
+				if (ym === currentYm || account.type === 'cash') {
 					balance = account.balance;
 				} else {
 					for (const statement of statements) {
@@ -126,16 +126,16 @@
 		untrack(() => data.accounts.filter((a) => !a.includeInNetWorth).map((a) => a.id))
 	);
 
+	let includeCards = $state(
+		untrack(() => data.accounts.some((a) => a.type === 'credit' && a.includeInNetWorth))
+	);
+
 	const toggleInclude = (id: number) => {
 		excludedIds = excludedIds.includes(id)
 			? excludedIds.filter((x) => x !== id)
 			: [...excludedIds, id];
 	};
 
-	const includedCashAccounts = $derived(
-		cashAccounts.filter((a) => a.type === 'savings' && !excludedIds.includes(a.id))
-	);
-	const includedCash = $derived(includedCashAccounts.reduce((sum, a) => sum + (a.balance || 0), 0));
 	const latestCardDues = $derived(
 		data.latestCardStatements
 			.filter((statement) => !statement.paid && statement.totalAmountDue > 0)
@@ -231,11 +231,6 @@
 			.slice(0, 5);
 	});
 
-	const monthlyPoints = $derived(
-		buildMonthlyCashSeries(includedCashAccounts, data.accountStatements ?? [], now)
-	);
-
-	let hoveredPoint = $state<MonthlyCashPoint | null>(null);
 	let pieChartCtx = $state<any>(undefined);
 	let hoveredCategoryTag = $state<string | null>(null);
 
@@ -252,7 +247,7 @@
 </script>
 
 <div class="flex flex-col gap-5 py-2">
-	<!-- Greeting + Net Worth Pill -->
+	<!-- Greeting -->
 	<div class="px-1 pt-2 flex flex-wrap items-end justify-between gap-3">
 		<div>
 			<p class="text-xs font-semibold tracking-widest opacity-60">
@@ -262,48 +257,9 @@
 				IT’S {day}{ordinal} OF {monthName}, A {weekday}
 			</h1>
 		</div>
-		<div
-			class="bg-card border rounded-2xl px-4 py-2 shadow-sm flex items-center justify-between sm:justify-start gap-3 w-full sm:w-auto"
-		>
-			<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Net Worth</span>
-			<span class="text-base font-bold tabular-nums">
-				{formatInr(data.netWorth.netWorth)}
-			</span>
-		</div>
 	</div>
 
-	<section class="bg-card rounded-2xl border shadow-sm p-4 sm:p-5 pb-0">
-		<div class="flex items-center justify-between gap-2">
-			<span class="text-xs font-semibold uppercase tracking-wider opacity-60">
-				Net Worth History
-			</span>
-			<span class="text-xs tabular-nums">
-				{#if hoveredNetWorth}
-					{hoveredNetWorth.label}
-				{:else if netWorthHistory.points.length > 1}
-					{netWorthHistory.points[0].label} – {netWorthHistory.points.at(-1)?.label}
-				{:else}
-					{netWorthHistory.points[0]?.label ?? ''}
-				{/if}
-			</span>
-		</div>
-		<div class="flex items-baseline justify-between gap-3 mt-1">
-			<div class="text-2xl font-bold tabular-nums">
-				{formatInr(hoveredNetWorth?.netWorth ?? data.netWorth.netWorth)}
-			</div>
-		</div>
-		<div class="mt-2 -mx-4 sm:-mx-5 h-32">
-			<SparkAreaChart
-				data={netWorthHistory.points}
-				yKey="netWorth"
-				seriesLabel="Net worth"
-				bind:hovered={hoveredNetWorth}
-				class="h-full w-full aspect-auto"
-			/>
-		</div>
-	</section>
-
-	<!-- Hero Card: Accounts + Cumulative Cash -->
+	<!-- Hero Card: Accounts + Net Worth History -->
 	<section
 		class="bg-card rounded-2xl border shadow-sm overflow-hidden grid grid-cols-1 md:grid-cols-12"
 	>
@@ -326,7 +282,10 @@
 					</a>.
 				</div>
 			{:else}
-				<div class="flex flex-col gap-2">
+				<!-- fixed max height so the layout never shifts; bottom fade + padding hint at scroll -->
+				<div
+					class="flex flex-col gap-2 max-h-[214px] overflow-y-auto pb-10 [mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)]"
+				>
 					{#each cashAccounts as account}
 						{@const included = !excludedIds.includes(account.id)}
 						<button
@@ -361,10 +320,31 @@
 			{/if}
 
 			{#if creditCards.length > 0}
-				<div class="mt-auto pt-3 border-t flex items-center justify-between text-xs">
-					<span class="uppercase tracking-wider opacity-60 font-semibold">Cards Due</span>
-					<a href="/accounts" class="font-semibold tabular-nums hover:underline">
-						{formatInr(totalCardDue)} ({latestCardDues.length})
+				<div
+					class="mt-auto flex items-center gap-2.5 px-3 py-2.5 rounded-xl border transition-colors hover:bg-muted/70"
+					class:bg-muted={includeCards}
+					class:opacity-50={!includeCards}
+				>
+					<button
+						type="button"
+						onclick={() => (includeCards = !includeCards)}
+						class="flex items-center gap-2.5 grow min-w-0 text-left"
+						title="Include cards in net worth"
+					>
+						<span
+							class="w-4 h-4 rounded-full grid place-items-center text-[10px] shrink-0"
+							class:bg-emerald-600={includeCards}
+							class:dark:bg-emerald-500={includeCards}
+							class:text-white={includeCards}
+							class:border={!includeCards}
+						>
+							{#if includeCards}✓{/if}
+						</span>
+						<iconify-icon icon="lucide:credit-card" class="text-xl shrink-0"></iconify-icon>
+						<span class="text-xs font-semibold">Cards Due ({latestCardDues.length})</span>
+					</button>
+					<a href="/accounts" class="text-sm font-semibold tabular-nums shrink-0 hover:underline">
+						-{formatInr(totalCardDue)}
 					</a>
 				</div>
 			{/if}
@@ -373,35 +353,30 @@
 		<div class="md:col-span-8 p-4 sm:p-5 pb-0 flex flex-col justify-between">
 			<div class="flex items-start justify-between gap-3">
 				<div>
-					<span
-						class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
-					>
-						₹ Cumulative Cash
+					<span class="text-xs font-semibold uppercase tracking-wider opacity-60">
+						Net Worth History
 					</span>
 					<div class="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums mt-2">
-						<span class="text-xl align-top mr-0.5 font-semibold opacity-75">₹</span>{formatInr(
-							hoveredPoint ? hoveredPoint.balance : includedCash,
-							{ symbol: false }
-						)}
+						{formatInr((hoveredNetWorth ?? netWorthHistory.points.at(-1))?.netWorth ?? 0)}
 					</div>
 				</div>
 				<span class="text-xs opacity-60 tabular-nums mt-0.5">
-					{#if hoveredPoint}
-						{hoveredPoint.label} closing
-					{:else if monthlyPoints.length > 1}
-						{monthlyPoints[0].label} – {monthlyPoints[monthlyPoints.length - 1].label}
+					{#if hoveredNetWorth}
+						{hoveredNetWorth.label}
+					{:else if netWorthHistory.points.length > 1}
+						{netWorthHistory.points[0].label} – {netWorthHistory.points.at(-1)?.label}
 					{:else}
-						{monthlyPoints[0]?.label ?? ''}
+						{netWorthHistory.points[0]?.label ?? ''}
 					{/if}
 				</span>
 			</div>
 
 			<div class="mt-4 -mx-4 sm:-mx-5 h-36">
 				<SparkAreaChart
-					data={monthlyPoints}
-					yKey="balance"
-					seriesLabel="Closing balance"
-					bind:hovered={hoveredPoint}
+					data={netWorthHistory.points}
+					yKey="netWorth"
+					seriesLabel="Net worth"
+					bind:hovered={hoveredNetWorth}
 					class="h-full w-full aspect-auto"
 				/>
 			</div>

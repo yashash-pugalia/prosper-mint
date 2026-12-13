@@ -1006,7 +1006,7 @@
 						{#each paginatedTxns as t (t.id)}
 							<a
 								href="/transactions?tx={t.id}"
-								class="flex items-start justify-between gap-3 px-4 py-3 hover:bg-muted/50 transition-colors"
+								class="flex items-start justify-between gap-3 px-5 py-3 hover:bg-muted/50 transition-colors"
 							>
 								<div class="min-w-0">
 									<div class="text-sm font-medium truncate">
@@ -1056,7 +1056,7 @@
 							<Table.Body>
 								{#each paginatedTxns as t (t.id)}
 									<Table.Row>
-										<Table.Cell class="w-28">
+										<Table.Cell class="w-28 pl-5">
 											<div class="text-xs font-medium truncate">
 												{t.createdAt.toLocaleString('en-IN', {
 													month: 'short',
@@ -1089,7 +1089,7 @@
 												{/if}
 											</a>
 										</Table.Cell>
-										<Table.Cell class="w-28 text-right">
+										<Table.Cell class="w-28 text-right pr-5">
 											{#if t.tag}
 												<Badge
 													variant="secondary"

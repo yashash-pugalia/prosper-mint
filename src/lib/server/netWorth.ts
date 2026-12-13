@@ -17,10 +17,7 @@ export function calculateNetWorthBreakdown(
 		status: string;
 	}[]
 ): NetWorthTotals {
-	const activeAccounts = accounts.filter(
-		(a) =>
-			a.includeInNetWorth && a.status !== 'closed' && (a.type === 'savings' || a.type === 'credit')
-	);
+	const activeAccounts = accounts.filter((a) => a.includeInNetWorth && a.status !== 'closed');
 	const liquid = activeAccounts
 		.filter((a) => a.type !== 'credit')
 		.reduce((s, a) => s + (a.balance || 0), 0);
