@@ -357,7 +357,7 @@
 					class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card px-4 py-2.5 shadow-sm"
 				>
 					<div class="flex flex-wrap items-center gap-2.5">
-						<iconify-icon icon="mdi:gmail" class="text-lg opacity-80"></iconify-icon>
+						<iconify-icon icon="lucide:mail" class="text-lg opacity-80"></iconify-icon>
 						<span class="font-medium text-sm">{conn.email}</span>
 						<Badge
 							variant={conn.status === 'active' ? 'secondary' : 'destructive'}
@@ -380,7 +380,7 @@
 								size="xs"
 								class="sm:h-8 sm:px-2.5 rounded-xl"
 							>
-								<Icon icon="mdi:gmail" />
+								<iconify-icon icon="lucide:refresh-cw"></iconify-icon>
 								Reconnect
 							</Button>
 						{:else}
