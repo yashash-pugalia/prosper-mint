@@ -93,6 +93,7 @@
 	let dob = $state(untrack(() => data.user?.dob ?? ''));
 	let phone = $state(untrack(() => data.user?.phone ?? ''));
 	let customPassword = $state('');
+	let emailPasswords = $state<Record<string, string>>({});
 	let clearPdfPassword = $state(false);
 	let selectedAccountId = $state(0);
 	let deletingAccountIds = $state<number[]>([]);
@@ -146,6 +147,7 @@
 		needsDobOrPassword: boolean;
 		accounts: DiscoveredAccount[];
 		lockedSubjects: string[];
+		lockedItems: { id: string; subject: string; institution: string | null }[];
 		lockedHints?: string[];
 		errors: string[];
 	} | null>(null);
@@ -681,7 +683,7 @@
 												type="button"
 												variant="ghost"
 												size="xs"
-												class="rounded-lg"
+												class="rounded-lg gap-1.5"
 												disabled={openingPdfId === stmt.id}
 												onclick={() => openStatementPdf(stmt.id)}
 												title={stmt.storageKey ? 'Open saved PDF (R2)' : 'Fetch PDF from Gmail'}
@@ -690,7 +692,8 @@
 													<iconify-icon icon="lucide:loader-circle" class="animate-spin"
 													></iconify-icon>
 												{:else}
-													<iconify-icon icon="lucide:file-text" class="text-base"></iconify-icon>
+													<iconify-icon icon="lucide:file-text" class="size-3.5 text-sm"
+													></iconify-icon>
 												{/if}
 												PDF
 											</Button>
@@ -887,7 +890,7 @@
 												type="button"
 												variant="ghost"
 												size="xs"
-												class="rounded-lg"
+												class="rounded-lg gap-1.5"
 												disabled={openingPdfId === cycle.id}
 												onclick={() => openStatementPdf(cycle.id)}
 												title={cycle.storageKey ? 'Open saved PDF (R2)' : 'Fetch PDF from Gmail'}
@@ -896,7 +899,8 @@
 													<iconify-icon icon="lucide:loader-circle" class="animate-spin"
 													></iconify-icon>
 												{:else}
-													<iconify-icon icon="lucide:file-text" class="text-base"></iconify-icon>
+													<iconify-icon icon="lucide:file-text" class="size-3.5 text-sm"
+													></iconify-icon>
 												{/if}
 												PDF
 											</Button>
@@ -1462,7 +1466,7 @@
 		if (!open && addStep === 'loading') discovering = false;
 	}}
 >
-	<Dialog.Content class="sm:max-w-lg">
+	<Dialog.Content class="sm:max-w-lg grid-cols-[minmax(0,1fr)]">
 		{#if addStep === 'provider'}
 			<Dialog.Header class="text-center sm:text-left">
 				<p class="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
@@ -1738,7 +1742,7 @@
 
 			{#if discovery.needsDobOrPassword || discovery.lockedSubjects.length > 0}
 				<form
-					class="bg-muted p-3 rounded-xl flex flex-wrap gap-3 items-end"
+					class="bg-muted p-3 rounded-xl flex flex-wrap gap-3 items-end w-full min-w-0 text-left"
 					action="?/discoverAccounts"
 					method="post"
 					use:enhance={() => {
@@ -1750,14 +1754,21 @@
 						};
 					}}
 				>
+					<p class="w-full text-[11px] text-muted-foreground">
+						Tip: Adding your DOB and phone number on your
+						<a href="/profile" class="underline hover:text-foreground">Profile page</a>
+						helps auto-unlock statements for supported banks (e.g. HDFC, SBI) — more banks are being added
+						case by case.
+					</p>
 					{#if discovery.lockedSubjects.length > 0}
 						<div
 							class="w-full text-xs text-amber-800 dark:text-amber-200 bg-amber-500/15 px-2.5 py-1.5 rounded-lg flex flex-col gap-1"
 						>
-							<div>
-								<strong>Password needed for:</strong>
-								{discovery.lockedSubjects.join(', ')}
-							</div>
+							<strong>
+								{discovery.lockedItems.length}
+								{discovery.lockedItems.length === 1 ? 'statement is' : 'statements are'} locked — enter
+								each password you know
+							</strong>
 							{#if discovery.lockedHints?.length}
 								{#each discovery.lockedHints as hint}
 									<div class="text-[11px] opacity-90">Hint: {hint}</div>
@@ -1767,24 +1778,33 @@
 					{/if}
 					<input type="hidden" name="connectionId" value={discovery.connectionId} />
 					<input type="hidden" name="query" value={discovery.query} />
-					<div class="flex flex-col gap-1 grow">
-						<Label for="disc-pw" class="text-xs">PDF Password</Label>
-						<Input
-							id="disc-pw"
-							type="password"
-							name="customPassword"
-							class="h-8 rounded-lg"
-							bind:value={customPassword}
-							placeholder="Enter PDF password"
-						/>
+					<input type="hidden" name="passwords" value={JSON.stringify(emailPasswords)} />
+					<div class="flex flex-col gap-2 w-full max-h-72 overflow-y-auto pr-1">
+						{#each discovery.lockedItems as item (item.id)}
+							<div
+								class="flex flex-wrap items-center gap-x-3 gap-y-2 bg-background rounded-lg px-3 py-2.5"
+							>
+								<BankLogo institution={item.institution ?? ''} sizeClass="w-6 h-6" />
+								<Label
+									for="disc-pw-{item.id}"
+									class="flex flex-col items-start gap-0 grow basis-0 min-w-0 text-left text-xs font-medium"
+								>
+									<span>{item.institution ?? 'Statement'}</span>
+									<span class="block w-full truncate text-[11px] font-normal text-muted-foreground">
+										{item.subject}
+									</span>
+								</Label>
+								<Input
+									id="disc-pw-{item.id}"
+									type="password"
+									class="h-8 w-full sm:w-40 sm:shrink-0 rounded-lg"
+									bind:value={emailPasswords[item.id]}
+									placeholder="Password"
+								/>
+							</div>
+						{/each}
 					</div>
-					<Button size="sm" class="rounded-lg" type="submit">Unlock & Scan</Button>
-					<p class="w-full text-[11px] text-muted-foreground">
-						Tip: Adding your DOB and phone number on your
-						<a href="/profile" class="underline hover:text-foreground">Profile page</a>
-						helps auto-unlock statements for supported banks (e.g. HDFC, SBI) — more banks are being added
-						case by case.
-					</p>
+					<Button size="sm" class="rounded-lg ml-auto" type="submit">Unlock & Scan</Button>
 				</form>
 			{/if}
 
@@ -1841,7 +1861,11 @@
 									};
 								}}
 							>
-								<input type="hidden" name="customPassword" value={customPassword} />
+								<input
+									type="hidden"
+									name="customPassword"
+									value={emailPasswords[acc.gmailMessageId ?? '']?.trim() || customPassword}
+								/>
 								<input type="hidden" name="accounts" value={JSON.stringify([acc])} />
 								<Button
 									size="sm"
