@@ -167,7 +167,7 @@ export async function persistStatementRecordAndPdf(opts: {
 	userId: number;
 	accountId: number;
 	parsed: ParsedAccountCandidate;
-	source: 'gmail' | 'upload';
+	source: 'email' | 'upload';
 	gmailConnectionId?: number | null;
 	gmailMessageId?: string | null;
 	filename?: string | null;
@@ -312,7 +312,7 @@ export async function persistStatementRecordAndPdf(opts: {
 				notes: t.description,
 				tag: t.tag ?? null,
 				excludeFromCashflow: Boolean(t.excludeFromCashflow),
-				source: 'email',
+				source: opts.source,
 				gmailConnectionId: opts.gmailConnectionId ?? null,
 				gmailMessageId: `${txnPrefix}:${idx}`
 			});
@@ -435,7 +435,7 @@ export async function syncStatementsForConnection(opts: {
 				userId: opts.user.id,
 				accountId: account.id,
 				parsed,
-				source: 'gmail',
+				source: 'email',
 				gmailConnectionId: opts.connection.id,
 				gmailMessageId: email.id,
 				filename,

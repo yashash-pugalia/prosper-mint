@@ -71,7 +71,7 @@ export const transactionTable = pgTable('transactionTable', {
 	merchant: text('merchant'),
 	notes: text('notes'),
 	tag: text('tag'),
-	source: text('source').$type<'manual' | 'email'>().default('manual').notNull(),
+	source: text('source').$type<'manual' | 'email' | 'upload'>().default('manual').notNull(),
 	gmailMessageId: text('gmailMessageId').unique(),
 	gmailConnectionId: integer('gmailConnectionId').references(() => gmailConnectionTable.id, {
 		onDelete: 'set null'
@@ -100,7 +100,7 @@ export const accountStatementTable = pgTable(
 		closingBalance: real('closingBalance'),
 		amountPaid: real('amountPaid').default(0).notNull(),
 		paid: boolean('paid').default(false).notNull(),
-		source: text('source').$type<'gmail' | 'upload'>().default('gmail').notNull(),
+		source: text('source').$type<'email' | 'upload'>().default('email').notNull(),
 		gmailConnectionId: integer('gmailConnectionId').references(() => gmailConnectionTable.id, {
 			onDelete: 'set null'
 		}),

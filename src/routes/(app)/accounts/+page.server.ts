@@ -883,7 +883,7 @@ export const actions = {
 					userId,
 					accountId: account.id,
 					parsed: stmt,
-					source: stmt.gmailMessageId ? 'gmail' : 'upload',
+					source: stmt.gmailMessageId ? 'email' : 'upload',
 					gmailConnectionId: stmt.gmailConnectionId ?? null,
 					gmailMessageId: stmt.gmailMessageId ?? null,
 					filename: stmt.filename ?? null,
