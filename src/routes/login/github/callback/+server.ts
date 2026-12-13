@@ -1,6 +1,6 @@
-import { github, lucia } from '$lib/server/auth';
-import { db } from '$lib/server/db';
-import { oauthAccountTable, userTable } from '$lib/server/schema';
+import { github, lucia } from '#lib/server/auth.ts';
+import { db } from '#lib/server/db.ts';
+import { oauthAccountTable, userTable } from '#lib/server/schema.ts';
 import { OAuth2RequestError } from 'arctic';
 import { and, eq } from 'drizzle-orm';
 
@@ -16,12 +16,13 @@ export async function GET(event: RequestEvent): Promise<Response> {
 
 	try {
 		const tokens = await github.validateAuthorizationCode(code);
+		const accessToken = tokens.accessToken();
 
 		const githubUserResponse = await fetch('https://api.github.com/user', {
-			headers: { Authorization: `Bearer ${tokens.accessToken}` }
+			headers: { Authorization: `Bearer ${accessToken}` }
 		});
 		const githubEmailResponse = await fetch('https://api.github.com/user/emails', {
-			headers: { Authorization: `Bearer ${tokens.accessToken}` }
+			headers: { Authorization: `Bearer ${accessToken}` }
 		});
 		const githubUser: GitHubUser = await githubUserResponse.json();
 		const githubEmail: GitHubEmail[] = await githubEmailResponse.json();
@@ -78,7 +79,7 @@ export async function GET(event: RequestEvent): Promise<Response> {
 				...sessionCookie.attributes
 			});
 		}
-		return new Response(null, { status: 302, headers: { Location: '/portfolio' } });
+		return new Response(null, { status: 302, headers: { Location: '/home' } });
 	} catch (e) {
 		// the specific error message depends on the provider
 		if (e instanceof OAuth2RequestError) return new Response(null, { status: 400 });

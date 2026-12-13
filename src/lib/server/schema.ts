@@ -1,23 +1,30 @@
 import {
+	boolean,
+	date,
 	integer,
-	pgEnum,
 	pgTable,
+	numeric,
 	primaryKey,
-	real,
 	serial,
 	text,
-	timestamp
+	timestamp,
+	uniqueIndex
 } from 'drizzle-orm/pg-core';
+
+// numeric = exact; mode 'number' keeps JS callers unchanged (aggregate in SQL, don't accumulate floats in code)
+const money = (name: string) => numeric(name, { precision: 18, scale: 2, mode: 'number' });
 
 export const userTable = pgTable('userTable', {
 	id: serial('id').primaryKey(),
-	createdAt: timestamp('createdAt').defaultNow().notNull(),
+	createdAt: timestamp('createdAt', { withTimezone: true }).defaultNow().notNull(),
 	email: text('email').unique(),
-	name: text('name')
+	name: text('name'),
+	dob: date('dob', { mode: 'string' }),
+	phone: text('phone')
 });
 export const sessionTable = pgTable('sessionTable', {
 	id: text('id').primaryKey(),
-	expiresAt: timestamp('expiresAt', { withTimezone: true, mode: 'date' }).notNull(),
+	expiresAt: timestamp('expiresAt', { withTimezone: true }).notNull(),
 	userId: integer('userId')
 		.notNull()
 		.references(() => userTable.id)
@@ -34,41 +41,110 @@ export const oauthAccountTable = pgTable(
 	(table) => ({ pk: primaryKey({ columns: [table.providerId, table.providerUserId] }) })
 );
 
-export const bankTable = pgTable('bankTable', {
+export const accountTable = pgTable('accountTable', {
 	id: serial('id').primaryKey(),
+	type: text('type').$type<'savings' | 'credit' | 'cash'>().default('savings').notNull(),
 	accountNo: text('accountNo').notNull(),
-	balance: real('balance').default(10000).notNull(),
-	// TODO: feat?  balance history an array storing balance and timestamp?
+	balance: money('balance').default(0).notNull(),
 	ifsc: text('ifsc'),
-	name: text('name').notNull(),
+	institution: text('institution').notNull(),
 	swift: text('swift'),
 	userId: integer('userId')
 		.notNull()
-		.references(() => userTable.id, { onDelete: 'cascade' })
+		.references(() => userTable.id, { onDelete: 'cascade' }),
+	creditLimit: money('creditLimit'),
+	availableLimit: money('availableLimit'),
+	productName: text('productName'),
+	includeInNetWorth: boolean('includeInNetWorth').default(true).notNull(),
+	status: text('status').$type<'active' | 'closed'>().default('active').notNull(),
+	pdfPassword: text('pdfPassword'),
+	lastSyncedAt: timestamp('lastSyncedAt', { withTimezone: true })
 });
+
 export const transactionTable = pgTable('transactionTable', {
 	id: serial('id').primaryKey(),
-	amount: real('amount').notNull(),
-	bankId: integer('bankId')
-		.references(() => bankTable.id, { onDelete: 'cascade' })
+	amount: money('amount').notNull(),
+	accountId: integer('accountId')
+		.references(() => accountTable.id, { onDelete: 'cascade' })
 		.notNull(),
 	userId: integer('userId')
 		.notNull()
 		.references(() => userTable.id, { onDelete: 'cascade' }),
-	createdAt: timestamp('createdAt').defaultNow().notNull(),
+	createdAt: timestamp('createdAt', { withTimezone: true }).defaultNow().notNull(),
 	merchant: text('merchant'),
 	notes: text('notes'),
-	tag: text('tag')
+	tag: text('tag'),
+	source: text('source').$type<'manual' | 'email' | 'upload'>().default('manual').notNull(),
+	gmailMessageId: text('gmailMessageId').unique(),
+	gmailConnectionId: integer('gmailConnectionId').references(() => gmailConnectionTable.id, {
+		onDelete: 'set null'
+	}),
+	excludeFromCashflow: boolean('excludeFromCashflow').default(false).notNull(),
+	linkedStatementId: integer('linkedStatementId').references(() => accountStatementTable.id, {
+		onDelete: 'set null'
+	})
 });
 
-export const investmentTable = pgTable('investmentTable', {
+export const accountStatementTable = pgTable(
+	'accountStatementTable',
+	{
+		id: serial('id').primaryKey(),
+		userId: integer('userId')
+			.notNull()
+			.references(() => userTable.id, { onDelete: 'cascade' }),
+		accountId: integer('accountId')
+			.notNull()
+			.references(() => accountTable.id, { onDelete: 'cascade' }),
+		periodStart: date('periodStart', { mode: 'string' }),
+		periodEnd: date('periodEnd', { mode: 'string' }),
+		dueDate: date('dueDate', { mode: 'string' }),
+		totalAmountDue: money('totalAmountDue').default(0).notNull(),
+		minimumAmountDue: money('minimumAmountDue'),
+		closingBalance: money('closingBalance'),
+		amountPaid: money('amountPaid').default(0).notNull(),
+		paid: boolean('paid').default(false).notNull(),
+		source: text('source').$type<'email' | 'upload'>().default('email').notNull(),
+		gmailConnectionId: integer('gmailConnectionId').references(() => gmailConnectionTable.id, {
+			onDelete: 'set null'
+		}),
+		gmailMessageId: text('gmailMessageId'),
+		filename: text('filename'),
+		storageKey: text('storageKey'),
+		sha256: text('sha256')
+	},
+	(table) => ({
+		accountMessageIdx: uniqueIndex('account_statement_msg_idx').on(
+			table.accountId,
+			table.gmailMessageId
+		),
+		accountShaIdx: uniqueIndex('account_statement_sha_idx').on(table.accountId, table.sha256)
+	})
+);
+
+export const gmailConnectionTable = pgTable(
+	'gmailConnectionTable',
+	{
+		id: serial('id').primaryKey(),
+		userId: integer('userId')
+			.notNull()
+			.references(() => userTable.id, { onDelete: 'cascade' }),
+		email: text('email').notNull(),
+		accessToken: text('accessToken'),
+		refreshToken: text('refreshToken'),
+		tokenExpiresAt: timestamp('tokenExpiresAt', { withTimezone: true }),
+		lastSyncedAt: timestamp('lastSyncedAt', { withTimezone: true }),
+		status: text('status').$type<'active' | 'error'>().default('active').notNull(),
+		createdAt: timestamp('createdAt', { withTimezone: true }).defaultNow().notNull()
+	},
+	(table) => ({
+		userEmailIdx: uniqueIndex('gmail_connection_user_email_idx').on(table.userId, table.email)
+	})
+);
+
+export const emailOtpTable = pgTable('emailOtpTable', {
 	id: serial('id').primaryKey(),
-	createdAt: timestamp('createdAt').defaultNow().notNull(),
-	userId: integer('userId')
-		.notNull()
-		.references(() => userTable.id, { onDelete: 'cascade' }),
-	amount: real('amount').notNull(),
-	name: text('name').notNull(),
-	type: text('type').notNull(), // stock mf fd
-	quantity: integer('quantity').notNull()
+	email: text('email').notNull().unique(),
+	codeHash: text('codeHash').notNull(),
+	expiresAt: timestamp('expiresAt', { withTimezone: true }).notNull(),
+	attempts: integer('attempts').default(0).notNull()
 });

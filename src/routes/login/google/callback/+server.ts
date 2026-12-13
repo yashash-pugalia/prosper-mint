@@ -1,6 +1,6 @@
-import { google, lucia } from '$lib/server/auth';
-import { db } from '$lib/server/db';
-import { oauthAccountTable, userTable } from '$lib/server/schema';
+import { google, lucia } from '#lib/server/auth.ts';
+import { db } from '#lib/server/db.ts';
+import { oauthAccountTable, userTable } from '#lib/server/schema.ts';
 import { OAuth2RequestError } from 'arctic';
 import { and, eq } from 'drizzle-orm';
 
@@ -19,7 +19,7 @@ export async function GET(event: RequestEvent): Promise<Response> {
 	try {
 		const tokens = await google.validateAuthorizationCode(code, storedCodeVerifier);
 		const googleUserResponse = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
-			headers: { Authorization: `Bearer ${tokens.accessToken}` }
+			headers: { Authorization: `Bearer ${tokens.accessToken()}` }
 		});
 
 		const googleUser: GoogleUser = await googleUserResponse.json();
@@ -75,7 +75,7 @@ export async function GET(event: RequestEvent): Promise<Response> {
 				...sessionCookie.attributes
 			});
 		}
-		return new Response(null, { status: 302, headers: { Location: '/portfolio' } });
+		return new Response(null, { status: 302, headers: { Location: '/home' } });
 	} catch (e) {
 		// the specific error message depends on the provider
 		if (e instanceof OAuth2RequestError) return new Response(null, { status: 400 });

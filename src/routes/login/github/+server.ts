@@ -1,12 +1,12 @@
 import { redirect } from '@sveltejs/kit';
 import { generateState } from 'arctic';
-import { github } from '$lib/server/auth';
+import { github } from '#lib/server/auth.ts';
 
 import type { RequestEvent } from '@sveltejs/kit';
 
 export async function GET(event: RequestEvent): Promise<Response> {
 	const state = generateState();
-	const url = await github.createAuthorizationURL(state, { scopes: ['user:email'] });
+	const url = github.createAuthorizationURL(state, ['user:email']);
 
 	event.cookies.set('github_oauth_state', state, {
 		path: '/',
@@ -16,5 +16,5 @@ export async function GET(event: RequestEvent): Promise<Response> {
 		sameSite: 'lax'
 	});
 
-	redirect(302, url.toString());
+	redirect(302, url.toString(), { external: ['https://github.com'] });
 }

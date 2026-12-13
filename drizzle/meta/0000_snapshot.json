@@ -1,7 +1,5 @@
 {
-  "id": "0b31b252-32bb-4902-ac9c-868696280d5c",
-  "prevId": "00000000-0000-0000-0000-000000000000",
-  "version": "6",
+  "version": "7",
   "dialect": "postgresql",
   "tables": {
     "public.bankTable": {
@@ -57,19 +55,22 @@
         "bankTable_userId_userTable_id_fk": {
           "name": "bankTable_userId_userTable_id_fk",
           "tableFrom": "bankTable",
-          "tableTo": "userTable",
           "columnsFrom": [
             "userId"
           ],
+          "tableTo": "userTable",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {}
+      "uniqueConstraints": {},
+      "policies": {},
+      "isRLSEnabled": false,
+      "checkConstraints": {}
     },
     "public.investmentTable": {
       "name": "investmentTable",
@@ -124,19 +125,22 @@
         "investmentTable_userId_userTable_id_fk": {
           "name": "investmentTable_userId_userTable_id_fk",
           "tableFrom": "investmentTable",
-          "tableTo": "userTable",
           "columnsFrom": [
             "userId"
           ],
+          "tableTo": "userTable",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {}
+      "uniqueConstraints": {},
+      "policies": {},
+      "isRLSEnabled": false,
+      "checkConstraints": {}
     },
     "public.oauthAccountTable": {
       "name": "oauthAccountTable",
@@ -166,15 +170,15 @@
         "oauthAccountTable_userId_userTable_id_fk": {
           "name": "oauthAccountTable_userId_userTable_id_fk",
           "tableFrom": "oauthAccountTable",
-          "tableTo": "userTable",
           "columnsFrom": [
             "userId"
           ],
+          "tableTo": "userTable",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -186,7 +190,10 @@
           ]
         }
       },
-      "uniqueConstraints": {}
+      "uniqueConstraints": {},
+      "policies": {},
+      "isRLSEnabled": false,
+      "checkConstraints": {}
     },
     "public.sessionTable": {
       "name": "sessionTable",
@@ -216,19 +223,22 @@
         "sessionTable_userId_userTable_id_fk": {
           "name": "sessionTable_userId_userTable_id_fk",
           "tableFrom": "sessionTable",
-          "tableTo": "userTable",
           "columnsFrom": [
             "userId"
           ],
+          "tableTo": "userTable",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {}
+      "uniqueConstraints": {},
+      "policies": {},
+      "isRLSEnabled": false,
+      "checkConstraints": {}
     },
     "public.transactionTable": {
       "name": "transactionTable",
@@ -289,32 +299,35 @@
         "transactionTable_bankId_bankTable_id_fk": {
           "name": "transactionTable_bankId_bankTable_id_fk",
           "tableFrom": "transactionTable",
-          "tableTo": "bankTable",
           "columnsFrom": [
             "bankId"
           ],
+          "tableTo": "bankTable",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         },
         "transactionTable_userId_userTable_id_fk": {
           "name": "transactionTable_userId_userTable_id_fk",
           "tableFrom": "transactionTable",
-          "tableTo": "userTable",
           "columnsFrom": [
             "userId"
           ],
+          "tableTo": "userTable",
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {}
+      "uniqueConstraints": {},
+      "policies": {},
+      "isRLSEnabled": false,
+      "checkConstraints": {}
     },
     "public.userTable": {
       "name": "userTable",
@@ -352,19 +365,28 @@
       "uniqueConstraints": {
         "userTable_email_unique": {
           "name": "userTable_email_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "email"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
-      }
+      },
+      "policies": {},
+      "isRLSEnabled": false,
+      "checkConstraints": {}
     }
   },
   "enums": {},
   "schemas": {},
   "_meta": {
-    "columns": {},
     "schemas": {},
-    "tables": {}
-  }
+    "tables": {},
+    "columns": {}
+  },
+  "id": "0b31b252-32bb-4902-ac9c-868696280d5c",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "sequences": {},
+  "policies": {},
+  "views": {},
+  "roles": {}
 }

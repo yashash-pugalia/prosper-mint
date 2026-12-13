@@ -1,0 +1,484 @@
+import { and, eq, gte, inArray, like, lte, max } from 'drizzle-orm';
+import { encryptSecret } from './crypto';
+import { db } from './db';
+import {
+	extractPdfText,
+	fetchPdfAttachment,
+	getValidAccessToken,
+	withGmailToken,
+	searchGmailMessages
+} from './gmail';
+import {
+	getCandidatePdfPasswords,
+	getSavedAccountPdfPasswords,
+	inferAccountTypeFromHeader,
+	inferInstitutionFromSender
+} from './pdfPasswords';
+import { decryptPdfBytes } from './pdfDecrypt';
+import { buildStatementStorageKey, isR2Configured, putPdfObject, sha256Hex } from './r2';
+import {
+	accountTable,
+	accountStatementTable,
+	gmailConnectionTable,
+	transactionTable,
+	userTable
+} from './schema';
+import { parseStatementPdf, type ParsedAccountCandidate } from './statementParser';
+
+export const DEFAULT_STATEMENT_QUERY =
+	'from:(bank.in OR bankstatement@dcb.bank.in OR cbssbi.cas@alerts.sbi.bank.in OR Emailstatements.cards@hdfcbank.bank.in OR credit_cards@icici.bank.in OR cc.statements@axis.bank.in OR cardstatement@kotak.bank.in OR statement@idfcfirst.bank.in OR creditcard.estatements@indusind.com) has:attachment filename:pdf newer_than:90d';
+
+const STATEMENT_SENDERS: Record<string, string> = {
+	'DCB BANK': 'bankstatement@dcb.bank.in',
+	'STATE BANK OF INDIA': 'cbssbi.cas@alerts.sbi.bank.in',
+	'HDFC BANK': 'Emailstatements.cards@hdfcbank.bank.in',
+	'ICICI BANK': 'credit_cards@icici.bank.in',
+	'AXIS BANK': 'cc.statements@axis.bank.in',
+	'KOTAK MAHINDRA BANK': 'cardstatement@kotak.bank.in',
+	'IDFC FIRST BANK': 'statement@idfcfirst.bank.in',
+	'INDUSIND BANK': 'creditcard.estatements@indusind.com'
+};
+
+function statementQuery(accounts: AccountRow[], fallback: string): string {
+	const senders = [
+		...new Set(
+			accounts
+				.map((account) => STATEMENT_SENDERS[account.institution.toUpperCase()])
+				.filter(Boolean)
+		)
+	];
+	if (!senders.length) return '';
+	const suffix = fallback.replace(/^from:\([^)]+\)\s*/, '');
+	return `from:(${senders.join(' OR ')}) ${suffix}`;
+}
+
+type AccountRow = typeof accountTable.$inferSelect;
+
+function indiaDate(date: Date): string {
+	const parts = new Intl.DateTimeFormat('en', {
+		timeZone: 'Asia/Kolkata',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit'
+	}).formatToParts(date);
+	const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
+	return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+function indiaDayStart(ymd: string): Date {
+	return new Date(`${ymd}T00:00:00+05:30`);
+}
+
+function sameMerchant(a: string | null, b: string): boolean {
+	const left = a?.toLowerCase().replace(/[^a-z0-9]/g, '') ?? '';
+	const right = b.toLowerCase().replace(/[^a-z0-9]/g, '');
+	return left.length >= 4 && right.length >= 4 && (left.includes(right) || right.includes(left));
+}
+
+function findMatchingStatementAccount(
+	item: ParsedAccountCandidate,
+	accounts: AccountRow[]
+): AccountRow | undefined {
+	return accounts.find(
+		(account) =>
+			account.type === item.type &&
+			account.institution === item.institution.toUpperCase() &&
+			account.accountNo.slice(-4) === item.accountNo.slice(-4)
+	);
+}
+
+/** Latest statement periodEnd per account, derived from stored statements. */
+export async function latestStatementEnds(accountIds: number[]): Promise<Map<number, string>> {
+	if (!accountIds.length) return new Map();
+	const rows = await db
+		.select({
+			accountId: accountStatementTable.accountId,
+			end: max(accountStatementTable.periodEnd)
+		})
+		.from(accountStatementTable)
+		.where(inArray(accountStatementTable.accountId, accountIds))
+		.groupBy(accountStatementTable.accountId);
+	return new Map(rows.flatMap((r) => (r.end ? [[r.accountId, r.end] as const] : [])));
+}
+
+function isNewerStatement(
+	incomingDate: string | null | undefined,
+	existingDate: string | null | undefined
+): boolean {
+	if (!existingDate) return true;
+	if (!incomingDate) return false;
+	return incomingDate >= existingDate;
+}
+
+/** Finds a matching account for a parsed statement or creates a new one, updating balances when newer. */
+export async function findOrCreateStatementAccount(opts: {
+	userId: number;
+	item: ParsedAccountCandidate;
+	existingAccounts: AccountRow[];
+	pdfPassword?: string | null;
+}): Promise<{ account: AccountRow; created: boolean }> {
+	const trimmedPdfPassword = opts.pdfPassword?.trim() || null;
+	const encryptedPdfPassword = trimmedPdfPassword ? encryptSecret(trimmedPdfPassword) : null;
+	const institution = opts.item.institution.toUpperCase();
+	const match = findMatchingStatementAccount(opts.item, opts.existingAccounts);
+
+	if (match) {
+		const latestEnd = (await latestStatementEnds([match.id])).get(match.id);
+		const shouldUpdateBalance = isNewerStatement(opts.item.periodEnd, latestEnd);
+		const [updated] = await db
+			.update(accountTable)
+			.set({
+				...(shouldUpdateBalance
+					? {
+							balance: opts.item.balance,
+							creditLimit: opts.item.creditLimit ?? match.creditLimit,
+							availableLimit: opts.item.availableLimit ?? match.availableLimit
+						}
+					: {}),
+				productName: match.productName ?? opts.item.productName,
+				ifsc: opts.item.ifsc ?? match.ifsc,
+				...(encryptedPdfPassword ? { pdfPassword: encryptedPdfPassword } : {}),
+				lastSyncedAt: new Date()
+			})
+			.where(and(eq(accountTable.id, match.id), eq(accountTable.userId, opts.userId)))
+			.returning();
+		Object.assign(match, updated);
+		return { account: updated, created: false };
+	}
+
+	const [created] = await db
+		.insert(accountTable)
+		.values({
+			userId: opts.userId,
+			type: opts.item.type === 'credit' ? 'credit' : 'savings',
+			institution,
+			accountNo: opts.item.accountNo,
+			ifsc: opts.item.ifsc ?? null,
+			balance: opts.item.balance ?? 0,
+			creditLimit: opts.item.creditLimit ?? null,
+			availableLimit: opts.item.availableLimit ?? null,
+			productName: opts.item.productName ?? null,
+			pdfPassword: encryptedPdfPassword,
+			lastSyncedAt: new Date()
+		})
+		.returning();
+	opts.existingAccounts.push(created);
+	return { account: created, created: true };
+}
+
+/** Saves statement metadata, uploads PDF bytes to R2 (when configured), and imports transactions. */
+export async function persistStatementRecordAndPdf(opts: {
+	userId: number;
+	accountId: number;
+	parsed: ParsedAccountCandidate;
+	source: 'email' | 'upload';
+	gmailConnectionId?: number | null;
+	gmailMessageId?: string | null;
+	filename?: string | null;
+	pdfBytes?: Uint8Array | null;
+	stagedStorageKey?: string | null;
+	sha256?: string | null;
+}): Promise<{ savedPdf: boolean; importedTxns: number; backfilled: boolean }> {
+	const sha256 = opts.sha256 ?? (opts.pdfBytes ? sha256Hex(opts.pdfBytes) : null);
+
+	const [existingByMsg] = opts.gmailMessageId
+		? await db
+				.select()
+				.from(accountStatementTable)
+				.where(
+					and(
+						eq(accountStatementTable.accountId, opts.accountId),
+						eq(accountStatementTable.gmailMessageId, opts.gmailMessageId)
+					)
+				)
+		: [];
+
+	const [existingBySha] =
+		!existingByMsg && sha256
+			? await db
+					.select()
+					.from(accountStatementTable)
+					.where(
+						and(
+							eq(accountStatementTable.accountId, opts.accountId),
+							eq(accountStatementTable.sha256, sha256)
+						)
+					)
+			: [];
+
+	const existing = existingByMsg ?? existingBySha ?? null;
+	let storageKey = existing?.storageKey ?? opts.stagedStorageKey ?? null;
+	let savedPdf = false;
+	let backfilled = false;
+
+	if (!storageKey && opts.pdfBytes && isR2Configured()) {
+		storageKey = buildStatementStorageKey({
+			userId: opts.userId,
+			accountId: opts.accountId,
+			periodEnd: opts.parsed.periodEnd,
+			uniquePart: opts.gmailMessageId || sha256?.slice(0, 12) || String(Date.now())
+		});
+		await putPdfObject(storageKey, opts.pdfBytes);
+		savedPdf = true;
+		if (existing) backfilled = true;
+	} else if (storageKey && !existing) {
+		savedPdf = true;
+	}
+
+	if (existing) {
+		if ((storageKey && !existing.storageKey) || (sha256 && !existing.sha256)) {
+			await db
+				.update(accountStatementTable)
+				.set({
+					storageKey: existing.storageKey ?? storageKey,
+					sha256: existing.sha256 ?? (existingBySha ? existing.sha256 : sha256),
+					filename: existing.filename ?? opts.filename ?? null
+				})
+				.where(eq(accountStatementTable.id, existing.id));
+		}
+	} else {
+		await db.insert(accountStatementTable).values({
+			userId: opts.userId,
+			accountId: opts.accountId,
+			periodEnd: opts.parsed.periodEnd ?? null,
+			periodStart: opts.parsed.periodStart ?? null,
+			dueDate: opts.parsed.dueDate ?? null,
+			totalAmountDue: opts.parsed.type === 'credit' ? (opts.parsed.balance ?? 0) : 0,
+			minimumAmountDue: opts.parsed.minimumDue ?? null,
+			closingBalance: opts.parsed.type === 'savings' ? (opts.parsed.balance ?? null) : null,
+			source: opts.source,
+			gmailConnectionId: opts.gmailConnectionId ?? null,
+			gmailMessageId: opts.gmailMessageId ?? null,
+			filename: opts.filename ?? null,
+			storageKey,
+			sha256
+		});
+	}
+
+	let importedTxns = 0;
+	const txnPrefix = opts.gmailMessageId ?? (sha256 ? `upload:${sha256}` : null);
+	if (opts.parsed.transactions?.length && txnPrefix) {
+		const transactionDates = opts.parsed.transactions
+			.map((txn) => indiaDate(new Date(txn.date)))
+			.sort();
+		const minDate = transactionDates[0];
+		const maxDate = transactionDates[transactionDates.length - 1];
+		const alerts = await db
+			.select({
+				id: transactionTable.id,
+				amount: transactionTable.amount,
+				createdAt: transactionTable.createdAt,
+				merchant: transactionTable.merchant
+			})
+			.from(transactionTable)
+			.where(
+				and(
+					eq(transactionTable.accountId, opts.accountId),
+					like(transactionTable.gmailMessageId, 'alert:%'),
+					gte(transactionTable.createdAt, indiaDayStart(minDate)),
+					lte(
+						transactionTable.createdAt,
+						new Date(indiaDayStart(maxDate).getTime() + 86_400_000 - 1)
+					)
+				)
+			);
+		const rows: (typeof transactionTable.$inferInsert)[] = [];
+		for (const [idx, t] of opts.parsed.transactions.entries()) {
+			const alertIndex = alerts.findIndex(
+				(alert) =>
+					indiaDate(alert.createdAt) === indiaDate(new Date(t.date)) &&
+					Math.round(alert.amount * 100) === Math.round(t.amount * 100) &&
+					sameMerchant(alert.merchant, t.merchant)
+			);
+			if (alertIndex >= 0) {
+				const [alert] = alerts.splice(alertIndex, 1);
+				await db
+					.update(transactionTable)
+					.set({
+						amount: t.amount,
+						createdAt: new Date(t.date),
+						merchant: t.merchant,
+						notes: t.description
+					})
+					.where(eq(transactionTable.id, alert.id));
+				continue;
+			}
+			rows.push({
+				amount: t.amount,
+				accountId: opts.accountId,
+				userId: opts.userId,
+				createdAt: new Date(t.date),
+				merchant: t.merchant,
+				notes: t.description,
+				tag: t.tag ?? null,
+				excludeFromCashflow: Boolean(t.excludeFromCashflow),
+				source: opts.source,
+				gmailConnectionId: opts.gmailConnectionId ?? null,
+				gmailMessageId: `${txnPrefix}:${idx}`
+			});
+		}
+		if (rows.length) {
+			const inserted = await db
+				.insert(transactionTable)
+				.values(rows)
+				.onConflictDoNothing({ target: transactionTable.gmailMessageId })
+				.returning({ id: transactionTable.id });
+			importedTxns = inserted.length;
+		}
+	}
+
+	return { savedPdf, importedTxns, backfilled };
+}
+
+/** Syncs recent bank & credit card statement PDFs from Gmail to R2 and Postgres. */
+export async function syncStatementsForConnection(opts: {
+	connection: typeof gmailConnectionTable.$inferSelect;
+	user: Pick<typeof userTable.$inferSelect, 'id' | 'name' | 'dob' | 'phone'>;
+	origin: string;
+	query?: string;
+	maxEmails?: number;
+}): Promise<{
+	scanned: number;
+	saved: number;
+	backfilled: number;
+	importedTxns: number;
+	locked: number;
+	unmatched: number;
+	errors: string[];
+}> {
+	const existingAccounts = await db
+		.select()
+		.from(accountTable)
+		.where(
+			and(eq(accountTable.userId, opts.user.id), inArray(accountTable.type, ['savings', 'credit']))
+		);
+	if (!existingAccounts.length) {
+		return {
+			scanned: 0,
+			saved: 0,
+			backfilled: 0,
+			importedTxns: 0,
+			locked: 0,
+			unmatched: 0,
+			errors: []
+		};
+	}
+	const query = statementQuery(existingAccounts, opts.query ?? DEFAULT_STATEMENT_QUERY);
+	if (!query) {
+		return {
+			scanned: 0,
+			saved: 0,
+			backfilled: 0,
+			importedTxns: 0,
+			locked: 0,
+			unmatched: 0,
+			errors: []
+		};
+	}
+	let accessToken = '';
+	const emails = await withGmailToken(opts.connection, opts.origin, (token) => {
+		accessToken = token;
+		return searchGmailMessages(token, query, opts.maxEmails ?? 15);
+	});
+	if (emails.length === 0) {
+		return {
+			scanned: 0,
+			saved: 0,
+			backfilled: 0,
+			importedTxns: 0,
+			locked: 0,
+			unmatched: 0,
+			errors: []
+		};
+	}
+
+	const existingCycles = await db
+		.select({
+			gmailMessageId: accountStatementTable.gmailMessageId,
+			storageKey: accountStatementTable.storageKey
+		})
+		.from(accountStatementTable)
+		.where(
+			and(
+				eq(accountStatementTable.userId, opts.user.id),
+				inArray(
+					accountStatementTable.gmailMessageId,
+					emails.map((e) => e.id)
+				)
+			)
+		);
+
+	const r2Enabled = isR2Configured();
+	const doneIds = new Set(
+		existingCycles
+			.filter((c) => c.gmailMessageId && (!r2Enabled || Boolean(c.storageKey)))
+			.map((c) => c.gmailMessageId as string)
+	);
+
+	let saved = 0;
+	let backfilled = 0;
+	let importedTxns = 0;
+	let locked = 0;
+	let unmatched = 0;
+	const errors: string[] = [];
+
+	const pending = emails.filter((e) => !doneIds.has(e.id));
+	for (const email of pending) {
+		try {
+			const { filename, bytes } = await fetchPdfAttachment(accessToken, email.id);
+			const institution = inferInstitutionFromSender(email.from);
+			const accountType = inferAccountTypeFromHeader(`${email.from} ${email.subject} ${filename}`);
+			const passwords = getCandidatePdfPasswords({
+				name: opts.user.name,
+				dob: opts.user.dob,
+				phone: opts.user.phone,
+				institution,
+				accountType,
+				customPasswords: getSavedAccountPdfPasswords(existingAccounts, institution, accountType)
+			});
+			const { text, matchedPassword } = await extractPdfText(bytes, passwords);
+			const parsed = parseStatementPdf({
+				text,
+				from: email.from,
+				subject: email.subject,
+				filename
+			});
+			if (!parsed) continue;
+			if (!findMatchingStatementAccount(parsed, existingAccounts)) {
+				unmatched++;
+				continue;
+			}
+
+			const { account } = await findOrCreateStatementAccount({
+				userId: opts.user.id,
+				item: parsed,
+				existingAccounts
+			});
+			const { bytes: cleanBytes } = r2Enabled
+				? await decryptPdfBytes(bytes, matchedPassword)
+				: { bytes };
+			const res = await persistStatementRecordAndPdf({
+				userId: opts.user.id,
+				accountId: account.id,
+				parsed,
+				source: 'email',
+				gmailConnectionId: opts.connection.id,
+				gmailMessageId: email.id,
+				filename,
+				pdfBytes: cleanBytes,
+				sha256: sha256Hex(bytes)
+			});
+			if (res.backfilled) backfilled++;
+			else if (res.savedPdf || !existingCycles.some((c) => c.gmailMessageId === email.id)) saved++;
+			importedTxns += res.importedTxns;
+		} catch (err) {
+			if (err instanceof Error && err.message === 'PDF_PASSWORD_FAILED') {
+				locked++;
+			} else {
+				errors.push(`${email.subject}: ${err instanceof Error ? err.message : String(err)}`);
+			}
+		}
+	}
+
+	return { scanned: emails.length, saved, backfilled, importedTxns, locked, unmatched, errors };
+}
