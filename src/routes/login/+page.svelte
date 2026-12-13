@@ -31,8 +31,8 @@
 			<p class="py-4 sm:py-6 text-sm sm:text-base text-muted-foreground">
 				Seamlessly monitor your financial world with Prosper Mint, a dynamic personal finance
 				tracking marvel. It transforms chaos into clarity, effortlessly handling accounts, expenses,
-				and cash flow. Unlock insights into your financial well-being and embark on a
-				journey of smart financial habits.
+				and cash flow. Unlock insights into your financial well-being and embark on a journey of
+				smart financial habits.
 			</p>
 		</div>
 

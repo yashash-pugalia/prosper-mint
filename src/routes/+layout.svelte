@@ -28,7 +28,7 @@
 			routeId: '/(app)/accounts',
 			label: 'Accounts',
 			icon: 'lucide:landmark'
-		},
+		}
 	] as const;
 
 	onNavigate((navigation) => {

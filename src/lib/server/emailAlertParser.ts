@@ -56,7 +56,10 @@ export function parseBankAlertEmail(input: {
 	const last4 = acctMatch[1];
 
 	const isCredit = /\b(?:credited|received|deposited|refund|refunded|reversed)\b/i.test(combined);
-	const isStrictDebit = /\b(?:debited|spent|paid|withdrawn|purchase of|transaction has been initiated)\b/i.test(combined);
+	const isStrictDebit =
+		/\b(?:debited|spent|paid|withdrawn|purchase of|transaction has been initiated)\b/i.test(
+			combined
+		);
 	const isDebit = isStrictDebit || /\b(?:used|transaction of)\b/i.test(combined);
 	if (!isCredit && !isDebit) return null;
 
@@ -87,10 +90,9 @@ export function parseBankAlertEmail(input: {
 		const day = Number(rawDay);
 		const month =
 			Number(rawMonth) ||
-			(['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'].indexOf(
+			['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'].indexOf(
 				rawMonth.slice(0, 3).toUpperCase()
-			) +
-				1);
+			) + 1;
 		const year = Number(
 			rawYear.length === 2 ? `${Number(rawYear) >= 70 ? '19' : '20'}${rawYear}` : rawYear
 		);

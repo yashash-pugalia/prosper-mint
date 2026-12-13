@@ -1,9 +1,5 @@
 import { db } from '#lib/server/db.ts';
-import {
-	gmailConnectionTable,
-	transactionTable,
-	userTable
-} from '#lib/server/schema.ts';
+import { gmailConnectionTable, transactionTable, userTable } from '#lib/server/schema.ts';
 import { fail } from '@sveltejs/kit';
 import { count, eq, sql } from 'drizzle-orm';
 

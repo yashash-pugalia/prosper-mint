@@ -47,10 +47,7 @@ export const load = async ({ locals }) => {
 					isNotNull(accountStatementTable.periodEnd)
 				)
 			)
-			.orderBy(
-				asc(accountStatementTable.periodEnd),
-				asc(accountStatementTable.id)
-			)
+			.orderBy(asc(accountStatementTable.periodEnd), asc(accountStatementTable.id))
 	]);
 	const latestByCard = new Map<number, (typeof accountStatements)[number]>();
 	for (const statement of accountStatements) {

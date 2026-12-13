@@ -91,7 +91,10 @@ function findMatchingStatementAccount(
 export async function latestStatementEnds(accountIds: number[]): Promise<Map<number, string>> {
 	if (!accountIds.length) return new Map();
 	const rows = await db
-		.select({ accountId: accountStatementTable.accountId, end: max(accountStatementTable.periodEnd) })
+		.select({
+			accountId: accountStatementTable.accountId,
+			end: max(accountStatementTable.periodEnd)
+		})
 		.from(accountStatementTable)
 		.where(inArray(accountStatementTable.accountId, accountIds))
 		.groupBy(accountStatementTable.accountId);
@@ -346,13 +349,31 @@ export async function syncStatementsForConnection(opts: {
 	const existingAccounts = await db
 		.select()
 		.from(accountTable)
-		.where(and(eq(accountTable.userId, opts.user.id), inArray(accountTable.type, ['savings', 'credit'])));
+		.where(
+			and(eq(accountTable.userId, opts.user.id), inArray(accountTable.type, ['savings', 'credit']))
+		);
 	if (!existingAccounts.length) {
-		return { scanned: 0, saved: 0, backfilled: 0, importedTxns: 0, locked: 0, unmatched: 0, errors: [] };
+		return {
+			scanned: 0,
+			saved: 0,
+			backfilled: 0,
+			importedTxns: 0,
+			locked: 0,
+			unmatched: 0,
+			errors: []
+		};
 	}
 	const query = statementQuery(existingAccounts, opts.query ?? DEFAULT_STATEMENT_QUERY);
 	if (!query) {
-		return { scanned: 0, saved: 0, backfilled: 0, importedTxns: 0, locked: 0, unmatched: 0, errors: [] };
+		return {
+			scanned: 0,
+			saved: 0,
+			backfilled: 0,
+			importedTxns: 0,
+			locked: 0,
+			unmatched: 0,
+			errors: []
+		};
 	}
 	let accessToken = '';
 	const emails = await withGmailToken(opts.connection, opts.origin, (token) => {
@@ -416,7 +437,12 @@ export async function syncStatementsForConnection(opts: {
 				customPasswords: getSavedAccountPdfPasswords(existingAccounts, institution, accountType)
 			});
 			const { text, matchedPassword } = await extractPdfText(bytes, passwords);
-			const parsed = parseStatementPdf({ text, from: email.from, subject: email.subject, filename });
+			const parsed = parseStatementPdf({
+				text,
+				from: email.from,
+				subject: email.subject,
+				filename
+			});
 			if (!parsed) continue;
 			if (!findMatchingStatementAccount(parsed, existingAccounts)) {
 				unmatched++;

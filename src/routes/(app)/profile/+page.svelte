@@ -129,7 +129,8 @@
 				<span class="text-xs text-muted-foreground truncate max-w-44">
 					{data.gmailConnections[0]?.email ?? 'Not connected'}
 				</span>
-				<iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45 shrink-0"></iconify-icon>
+				<iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45 shrink-0"
+				></iconify-icon>
 			</div>
 		</a>
 
@@ -205,7 +206,8 @@
 						<div class="text-xs text-muted-foreground">Transactions tagged</div>
 					</div>
 				</div>
-				<iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45 shrink-0"></iconify-icon>
+				<iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45 shrink-0"
+				></iconify-icon>
 			</a>
 
 			<a
@@ -221,7 +223,8 @@
 						<div class="text-xs text-muted-foreground">Transactions have merchants</div>
 					</div>
 				</div>
-				<iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45 shrink-0"></iconify-icon>
+				<iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45 shrink-0"
+				></iconify-icon>
 			</a>
 		</div>
 	</section>
@@ -271,7 +274,7 @@
 					id="profile-phone"
 					type="tel"
 					inputmode="numeric"
-				pattern={'[0-9]{10}'}
+					pattern={'[0-9]{10}'}
 					maxlength={10}
 					name="phone"
 					value={data.user?.phone ?? ''}

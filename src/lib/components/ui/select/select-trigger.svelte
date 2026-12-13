@@ -24,5 +24,6 @@
 	{...restProps}
 >
 	{@render children?.()}
-	<iconify-icon icon="lucide:chevron-down" class="text-muted-foreground size-4 pointer-events-none"></iconify-icon>
+	<iconify-icon icon="lucide:chevron-down" class="text-muted-foreground size-4 pointer-events-none"
+	></iconify-icon>
 </SelectPrimitive.Trigger>

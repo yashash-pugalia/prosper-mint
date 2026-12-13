@@ -514,9 +514,9 @@
 							</div>
 							<div class="flex items-center justify-between gap-2 mt-0.5">
 								<span class="text-xs opacity-75 tabular-nums truncate">
-									{typeLabel[acc.type] ?? acc.type} · {acc.type === 'credit' ? 'Due ' : ''}{formatInr(
-										acc.balance ?? 0
-									)}
+									{typeLabel[acc.type] ?? acc.type} · {acc.type === 'credit'
+										? 'Due '
+										: ''}{formatInr(acc.balance ?? 0)}
 								</span>
 								{#if acc.type === 'credit' && (acc.balance ?? 0) > 0 && latestCycleByAccount.get(acc.id)?.dueDate}
 									<span
@@ -592,7 +592,10 @@
 							</div>
 							<div class="px-5 pt-5 pb-3">
 								<div class="text-3xl font-bold tabular-nums">
-									<span class="text-lg align-top opacity-70 mr-0.5"> ₹ </span>{formatInr(activeAccount.balance, { symbol: false })}
+									<span class="text-lg align-top opacity-70 mr-0.5"> ₹ </span>{formatInr(
+										activeAccount.balance,
+										{ symbol: false }
+									)}
 								</div>
 								{#if activeAccount.lastSyncedAt}
 									<div class="text-[11px] opacity-55 mt-1">
@@ -711,7 +714,9 @@
 						<div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
 							<div class="text-xs font-medium opacity-60">Limit</div>
 							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
-								{activeAccount.creditLimit !== null ? `${formatInr(activeAccount.creditLimit)}` : '—'}
+								{activeAccount.creditLimit !== null
+									? `${formatInr(activeAccount.creditLimit)}`
+									: '—'}
 							</div>
 							<div class="text-xs opacity-50 mt-1">Total credit limit</div>
 						</div>

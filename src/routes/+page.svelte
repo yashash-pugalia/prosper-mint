@@ -30,7 +30,8 @@
 			<div class="bg-card border rounded-2xl p-4 shadow-sm flex items-start gap-3">
 				<iconify-icon
 					icon="lucide:landmark"
-					class="text-2xl shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400"></iconify-icon>
+					class="text-2xl shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400"
+				></iconify-icon>
 				<div>
 					<div class="font-semibold text-sm">Banks & Cards</div>
 					<p class="text-xs text-muted-foreground mt-0.5">
@@ -41,7 +42,8 @@
 			<div class="bg-card border rounded-2xl p-4 shadow-sm flex items-start gap-3">
 				<iconify-icon
 					icon="lucide:receipt-text"
-					class="text-2xl shrink-0 mt-0.5 text-sky-600 dark:text-sky-400"></iconify-icon>
+					class="text-2xl shrink-0 mt-0.5 text-sky-600 dark:text-sky-400"
+				></iconify-icon>
 				<div>
 					<div class="font-semibold text-sm">Smart Cash Flow</div>
 					<p class="text-xs text-muted-foreground mt-0.5">
@@ -52,7 +54,8 @@
 			<div class="bg-card border rounded-2xl p-4 shadow-sm flex items-start gap-3">
 				<iconify-icon
 					icon="lucide:chart-line"
-					class="text-2xl shrink-0 mt-0.5 text-violet-600 dark:text-violet-400"></iconify-icon>
+					class="text-2xl shrink-0 mt-0.5 text-violet-600 dark:text-violet-400"
+				></iconify-icon>
 				<div>
 					<div class="font-semibold text-sm">Net Worth</div>
 					<p class="text-xs text-muted-foreground mt-0.5">

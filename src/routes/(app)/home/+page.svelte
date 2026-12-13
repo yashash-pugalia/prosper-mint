@@ -48,7 +48,10 @@
 		const months: string[] = [];
 		let year = startYear;
 		let month = startMonth;
-		while (year < now.getFullYear() || (year === now.getFullYear() && month <= now.getMonth() + 1)) {
+		while (
+			year < now.getFullYear() ||
+			(year === now.getFullYear() && month <= now.getMonth() + 1)
+		) {
 			months.push(`${year}-${String(month).padStart(2, '0')}`);
 			if (++month > 12) {
 				month = 1;
@@ -66,9 +69,8 @@
 					for (const statement of statements) {
 						if (statement.accountId !== account.id || !statement.periodEnd) continue;
 						if (statement.periodEnd.slice(0, 7) > ym) break;
-						balance = account.type === 'credit'
-							? statement.totalAmountDue
-							: statement.closingBalance;
+						balance =
+							account.type === 'credit' ? statement.totalAmountDue : statement.closingBalance;
 					}
 				}
 				if (balance === null || !Number.isFinite(balance)) continue;
@@ -260,7 +262,9 @@
 				IT’S {day}{ordinal} OF {monthName}, A {weekday}
 			</h1>
 		</div>
-		<div class="bg-card border rounded-2xl px-4 py-2 shadow-sm flex items-center justify-between sm:justify-start gap-3 w-full sm:w-auto">
+		<div
+			class="bg-card border rounded-2xl px-4 py-2 shadow-sm flex items-center justify-between sm:justify-start gap-3 w-full sm:w-auto"
+		>
 			<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Net Worth</span>
 			<span class="text-base font-bold tabular-nums">
 				{formatInr(data.netWorth.netWorth)}
@@ -270,7 +274,9 @@
 
 	<section class="bg-card rounded-2xl border shadow-sm p-4 sm:p-5 pb-0">
 		<div class="flex items-center justify-between gap-2">
-			<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Net Worth History</span>
+			<span class="text-xs font-semibold uppercase tracking-wider opacity-60">
+				Net Worth History
+			</span>
 			<span class="text-xs tabular-nums">
 				{#if hoveredNetWorth}
 					{hoveredNetWorth.label}
@@ -373,7 +379,10 @@
 						₹ Cumulative Cash
 					</span>
 					<div class="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums mt-2">
-						<span class="text-xl align-top mr-0.5 font-semibold opacity-75">₹</span>{formatInr(hoveredPoint ? hoveredPoint.balance : includedCash, { symbol: false })}
+						<span class="text-xl align-top mr-0.5 font-semibold opacity-75">₹</span>{formatInr(
+							hoveredPoint ? hoveredPoint.balance : includedCash,
+							{ symbol: false }
+						)}
 					</div>
 				</div>
 				<span class="text-xs opacity-60 tabular-nums mt-0.5">

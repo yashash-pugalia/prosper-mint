@@ -43,8 +43,7 @@ export function decryptSecret(stored: string | null | undefined): string | null 
 	const key = getEncryptionKey();
 	const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(ivHex, 'hex'));
 	decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
-	return Buffer.concat([
-		decipher.update(Buffer.from(dataHex, 'hex')),
-		decipher.final()
-	]).toString('utf8');
+	return Buffer.concat([decipher.update(Buffer.from(dataHex, 'hex')), decipher.final()]).toString(
+		'utf8'
+	);
 }

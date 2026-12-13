@@ -118,7 +118,10 @@ async function syncAlertsForConnection(opts: {
 		? addDays(cycleStarts.sort()[0], -1).replaceAll('-', '/')
 		: `${today.slice(0, 4)}/${today.slice(5, 7)}/01`;
 	const alerts = await withGmailToken(opts.connection, opts.origin, (token) =>
-		fetchBankAlertEmails(token, `from:(${senders.join(' OR ')}) after:${firstSearchDate} -filename:pdf`)
+		fetchBankAlertEmails(
+			token,
+			`from:(${senders.join(' OR ')}) after:${firstSearchDate} -filename:pdf`
+		)
 	);
 
 	let insertedCount = 0;
@@ -139,7 +142,10 @@ async function syncAlertsForConnection(opts: {
 			unmatched++;
 			continue;
 		}
-		if (transactionDate < alertCycleStart(statementEnds.get(account.id), today) || transactionDate > today)
+		if (
+			transactionDate < alertCycleStart(statementEnds.get(account.id), today) ||
+			transactionDate > today
+		)
 			continue;
 		const inserted = await db
 			.insert(transactionTable)
@@ -268,7 +274,8 @@ export const load = async ({ locals }) => {
 	const prevEnd = new Map<number, string>();
 	for (const c of [...cardCycles].reverse()) {
 		const prev = prevEnd.get(c.accountId);
-		if (!c.periodStart && c.periodEnd && prev && prev < c.periodEnd) c.periodStart = addDays(prev, 1);
+		if (!c.periodStart && c.periodEnd && prev && prev < c.periodEnd)
+			c.periodStart = addDays(prev, 1);
 		if (c.periodEnd) prevEnd.set(c.accountId, c.periodEnd);
 	}
 
@@ -413,7 +420,8 @@ export const actions = {
 		const cycleId = Number(formData.get('cycleId'));
 		const transactionId = Number(formData.get('transactionId'));
 		const link = formData.get('link') === 'true';
-		if (!cycleId || !transactionId) return fail(400, { message: 'Cycle and transaction required.' });
+		if (!cycleId || !transactionId)
+			return fail(400, { message: 'Cycle and transaction required.' });
 
 		const [cycle] = await db
 			.select({ id: accountStatementTable.id })
@@ -524,7 +532,8 @@ export const actions = {
 		const parts: string[] = [];
 		if (alertsRes) {
 			parts.push(`${alertsRes.insertedCount} alert txn(s)`);
-			if (alertsRes.unmatched) parts.push(`${alertsRes.unmatched} alerts skipped for unadded accounts`);
+			if (alertsRes.unmatched)
+				parts.push(`${alertsRes.unmatched} alerts skipped for unadded accounts`);
 		} else if (alertsErr) {
 			parts.push(`alerts failed (${alertsErr})`);
 		}
@@ -534,7 +543,8 @@ export const actions = {
 			if (stmtsRes.backfilled) parts.push(`${stmtsRes.backfilled} backfilled`);
 			if (stmtsRes.importedTxns) parts.push(`${stmtsRes.importedTxns} statement txn(s)`);
 			if (stmtsRes.locked) parts.push(`${stmtsRes.locked} password-locked`);
-			if (stmtsRes.unmatched) parts.push(`${stmtsRes.unmatched} statements skipped for unadded accounts`);
+			if (stmtsRes.unmatched)
+				parts.push(`${stmtsRes.unmatched} statements skipped for unadded accounts`);
 		} else if (stmtsErr) {
 			parts.push(`statements failed (${stmtsErr})`);
 		}
@@ -706,7 +716,12 @@ export const actions = {
 						customPasswords: getSavedAccountPdfPasswords(existingAccounts, institution, accountType)
 					});
 					const { text, matchedPassword } = await extractPdfText(bytes, passwords);
-					const parsed = parseStatementPdf({ text, from: email.from, subject: email.subject, filename });
+					const parsed = parseStatementPdf({
+						text,
+						from: email.from,
+						subject: email.subject,
+						filename
+					});
 					if (!parsed) return { error: `Unrecognized format: ${email.subject}` };
 
 					return {

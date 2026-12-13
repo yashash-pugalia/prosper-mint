@@ -120,9 +120,7 @@ export function buildStatementStorageKey(opts: {
 	uniquePart: string;
 }): string {
 	const safeDate =
-		opts.periodEnd && /^\d{4}-\d{2}-\d{2}$/.test(opts.periodEnd)
-			? opts.periodEnd
-			: 'undated';
+		opts.periodEnd && /^\d{4}-\d{2}-\d{2}$/.test(opts.periodEnd) ? opts.periodEnd : 'undated';
 	const safeUnique = opts.uniquePart.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'stmt';
 	return `statements/${opts.userId}/${opts.accountId}/${safeDate}_${safeUnique}.pdf`;
 }

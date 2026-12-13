@@ -34,8 +34,10 @@
 	>
 		{@render children?.()}
 	</select>
-	<iconify-icon icon="lucide:chevron-down"
+	<iconify-icon
+		icon="lucide:chevron-down"
 		class="text-muted-foreground top-1/2 right-2.5 size-4 -translate-y-1/2 pointer-events-none absolute select-none"
 		aria-hidden
-		data-slot="native-select-icon"></iconify-icon>
+		data-slot="native-select-icon"
+	></iconify-icon>
 </div>

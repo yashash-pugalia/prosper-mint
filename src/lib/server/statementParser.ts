@@ -93,7 +93,8 @@ export function parseStatementDate(raw?: string | null): string | null {
 	}
 	const monthFirst = raw.match(/\b([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})\b/);
 	if (monthFirst) {
-		const mm = FULL_MONTHS[monthFirst[1].toUpperCase()] ?? MONTHS[monthFirst[1].slice(0, 3).toUpperCase()];
+		const mm =
+			FULL_MONTHS[monthFirst[1].toUpperCase()] ?? MONTHS[monthFirst[1].slice(0, 3).toUpperCase()];
 		const dd = monthFirst[2].padStart(2, '0');
 		if (mm && isValidYmd(monthFirst[3], mm, dd)) return `${monthFirst[3]}-${mm}-${dd}`;
 	}
@@ -176,7 +177,9 @@ export function parseHdfcCreditCardStatement(
 	);
 	// Real PDFs list the "Statement Date" / "Billing Period" labels apart from their values: "01 Dec, 2026 \n 02 Nov, 2026 - 01 Dec, 2026".
 	const hdfcDate = '\\d{1,2}\\s+[A-Za-z]{3},?\\s+\\d{4}';
-	const hdfcPeriod = text.match(new RegExp(`(${hdfcDate})\\s+(${hdfcDate})\\s*[-–]\\s*(${hdfcDate})`));
+	const hdfcPeriod = text.match(
+		new RegExp(`(${hdfcDate})\\s+(${hdfcDate})\\s*[-–]\\s*(${hdfcDate})`)
+	);
 	const periodStart = parseStatementDate(hdfcPeriod?.[2]);
 	const periodEnd =
 		parseStatementDate(hdfcPeriod?.[1]) ??
@@ -250,7 +253,9 @@ export function parseIndusIndCreditCardStatement(
 			: parseIndianNumber(duesBlock[1])
 		: 0;
 
-	const productNameMatch = text.match(/INDUSIND\s+BANK\s+([A-Za-z0-9 ]{2,25}?)\s+CREDIT\s+CARD\s+STATEMENT/i);
+	const productNameMatch = text.match(
+		/INDUSIND\s+BANK\s+([A-Za-z0-9 ]{2,25}?)\s+CREDIT\s+CARD\s+STATEMENT/i
+	);
 	const productName = productNameMatch ? productNameMatch[1].trim() : 'IndusInd Card';
 
 	const transactions: ParsedTransaction[] = [];
@@ -316,7 +321,8 @@ export function parseAxisCreditCardStatement(
 	const productName = rawName && /[A-Za-z]/.test(rawName) ? rawName : 'Axis Card';
 
 	const transactions: ParsedTransaction[] = [];
-	const txnSection = text.split(/Account Summary/i)[1]?.split(/\*\*\*\*\s*End of Statement/i)[0] ?? text;
+	const txnSection =
+		text.split(/Account Summary/i)[1]?.split(/\*\*\*\*\s*End of Statement/i)[0] ?? text;
 	const txnRegex = /^(\d{2}\/\d{2}\/\d{4})\s+(.+?)\s+([\d,]+\.\d{2})\s+(Dr|Cr)\b/gm;
 	for (const m of txnSection.matchAll(txnRegex)) {
 		const isoDate = parseStatementDate(m[1]);
@@ -384,7 +390,8 @@ export function parseIdfcCreditCardStatement(
 
 	const transactions: ParsedTransaction[] = [];
 	const txnSection = text.split(/Card Number:\s*[X*]+\s*\d{4}/i)[1] ?? '';
-	const txnRegex = /\b(\d{2}\s+[A-Za-z]{3}\s+\d{2})\s+([\s\S]{3,160}?)\s+([\d,]+\.\d{2})\s+(DR|CR)\b/g;
+	const txnRegex =
+		/\b(\d{2}\s+[A-Za-z]{3}\s+\d{2})\s+([\s\S]{3,160}?)\s+([\d,]+\.\d{2})\s+(DR|CR)\b/g;
 	for (const m of txnSection.matchAll(txnRegex)) {
 		const isoDate = parseStatementDate(m[1]);
 		const absAmt = parseIndianNumber(m[3]);
@@ -395,7 +402,9 @@ export function parseIdfcCreditCardStatement(
 			.replace(/\s+/g, ' ')
 			.trim();
 		const amount = m[4].toUpperCase() === 'CR' ? absAmt : -absAmt;
-		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), cleanedDesc, amount));
+		transactions.push(
+			buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), cleanedDesc, amount)
+		);
 	}
 
 	return {
@@ -450,7 +459,8 @@ export function parseKotakCreditCardStatement(
 	const dueDate = extractDateAfterLabel(text, /Due Date\s+(\d{2}-[A-Za-z]{3}-\d{4})/i);
 
 	const transactions: ParsedTransaction[] = [];
-	const txnSection = text.split(/Transactions Details from/i)[1]?.split(/Total Purchases/i)[0] ?? '';
+	const txnSection =
+		text.split(/Transactions Details from/i)[1]?.split(/Total Purchases/i)[0] ?? '';
 	const txnRegex = /^(\d{2}-[A-Za-z]{3}-\d{4})\s+(.+?)\s+([\d,]+\.\d{2})(?:\s+(Cr|Dr))?\s*$/gm;
 	for (const m of txnSection.matchAll(txnRegex)) {
 		const isoDate = parseStatementDate(m[1]);
@@ -493,10 +503,10 @@ export function parseIciciCreditCardStatement(
 	);
 	const balance = summaryMatch
 		? parseIndianNumber(summaryMatch[1])
-		: extractAmountAfterLabel(
+		: (extractAmountAfterLabel(
 				text,
 				/TOTAL AMOUNT DUE\s*(?:\((?:INR|Rs\.?|₹)\))?[\s:]*(?:INR|Rs\.?|₹|`)?\s*([\d,]+(?:\.\d+)?)/i
-			) ?? 0;
+			) ?? 0);
 	const minimumDue = summaryMatch
 		? parseIndianNumber(summaryMatch[2])
 		: extractAmountAfterLabel(
@@ -505,10 +515,16 @@ export function parseIciciCreditCardStatement(
 			);
 	const periodEnd =
 		parseStatementDate(summaryMatch?.[3]) ??
-		extractDateAfterLabel(text, /STATEMENT DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{2,4}|[A-Za-z]+\s+\d{1,2},\s*\d{4})/i);
+		extractDateAfterLabel(
+			text,
+			/STATEMENT DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{2,4}|[A-Za-z]+\s+\d{1,2},\s*\d{4})/i
+		);
 	const dueDate =
 		parseStatementDate(summaryMatch?.[4]) ??
-		extractDateAfterLabel(text, /PAYMENT DUE DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{2,4}|[A-Za-z]+\s+\d{1,2},\s*\d{4})/i);
+		extractDateAfterLabel(
+			text,
+			/PAYMENT DUE DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{2,4}|[A-Za-z]+\s+\d{1,2},\s*\d{4})/i
+		);
 
 	const periodStart = parseStatementDate(
 		text.match(/Statement period\s*:\s*([A-Za-z]+\s+\d{1,2},\s*\d{4})\s+to/i)?.[1]
@@ -522,10 +538,14 @@ export function parseIciciCreditCardStatement(
 		: extractAmountAfterLabel(text, /CREDIT LIMIT[\s:]*(?:INR|Rs\.?|₹|`)?\s*([\d,]+(?:\.\d+)?)/i);
 	const availableLimit = limitMatch
 		? parseIndianNumber(limitMatch[2])
-		: extractAmountAfterLabel(text, /AVAILABLE CREDIT LIMIT[\s:]*(?:INR|Rs\.?|₹|`)?\s*([\d,]+(?:\.\d+)?)/i);
+		: extractAmountAfterLabel(
+				text,
+				/AVAILABLE CREDIT LIMIT[\s:]*(?:INR|Rs\.?|₹|`)?\s*([\d,]+(?:\.\d+)?)/i
+			);
 
 	const transactions: ParsedTransaction[] = [];
-	const iciciTxnRegex = /^(\d{2}\/\d{2}\/\d{4})\s+\d+\s+(.+?)\s+\d+\s+([\d,]+\.\d{2})(?:\s+(CR|DR))?\s*$/gm;
+	const iciciTxnRegex =
+		/^(\d{2}\/\d{2}\/\d{4})\s+\d+\s+(.+?)\s+\d+\s+([\d,]+\.\d{2})(?:\s+(CR|DR))?\s*$/gm;
 	for (const m of text.matchAll(iciciTxnRegex)) {
 		const isoDate = parseStatementDate(m[1]);
 		const absAmt = parseIndianNumber(m[3]);
@@ -538,10 +558,13 @@ export function parseIciciCreditCardStatement(
 		/(?:Retail|Wealth|Corporate|Business)?[_\s-]*([A-Za-z][A-Za-z0-9 ]{2,24}?)(?:_NORM|_STMT)?\.pdf$/i
 	);
 	const rawCardName =
-		text.match(/(Coral|Rubyx|Sapphiro|Emeralde|Amazon Pay|Platinum|HPCL|Manchester|Adani|MakeMyTrip)\b/i)?.[1] ??
+		text.match(
+			/(Coral|Rubyx|Sapphiro|Emeralde|Amazon Pay|Platinum|HPCL|Manchester|Adani|MakeMyTrip)\b/i
+		)?.[1] ??
 		sourceSubject.match(/ICICI Bank\s+([A-Za-z0-9 ]{3,25}?)\s+Credit Card/i)?.[1] ??
 		filenameCardMatch?.[1]?.replace(/_/g, ' ');
-	const productName = rawCardName && /[A-Za-z]/.test(rawCardName) ? rawCardName.trim() : 'ICICI Card';
+	const productName =
+		rawCardName && /[A-Za-z]/.test(rawCardName) ? rawCardName.trim() : 'ICICI Card';
 
 	return {
 		type: 'credit',
@@ -717,26 +740,21 @@ function parseHdfcSavingsTransactions(
 	return { transactions: results, lastBalance };
 }
 
-
 /** Parses a State Bank of India savings account e-statement (YONO/CBS layouts). */
 export function parseSbiSavingsStatement(
 	text: string,
 	sourceSubject = ''
 ): ParsedAccountCandidate | null {
-	const accountNo = (
-		text.match(/\bP\s+SINGLE\s+([X*\d]{4,22})\s+OPEN\b/i) ??
+	const accountNo = (text.match(/\bP\s+SINGLE\s+([X*\d]{4,22})\s+OPEN\b/i) ??
 		text.match(
 			/:\s*CIF\s*Number[\s\S]{0,180}?:\s*Account\s*Number[\s\S]{0,200}?\b\d{8,14}\s+(\d{9,18})\b/i
 		) ??
-		text.match(/\b(\d{9,18})\s+(?:REGULAR\s+SB|SAVINGS|CURRENT|SB\s+CHQ)/i)
-	)?.[1];
+		text.match(/\b(\d{9,18})\s+(?:REGULAR\s+SB|SAVINGS|CURRENT|SB\s+CHQ)/i))?.[1];
 	if (!accountNo) return null;
 
 	const ifsc =
-		(
-			text.match(/IFSC\s*(?:Code)?\s*[:\-]?\s*([A-Z]{4}0[A-Z0-9]{6})\b/i) ??
-			text.match(/\b([A-Z]{4}0[A-Z0-9]{6})\b/)
-		)?.[1] ?? null;
+		(text.match(/IFSC\s*(?:Code)?\s*[:\-]?\s*([A-Z]{4}0[A-Z0-9]{6})\b/i) ??
+			text.match(/\b([A-Z]{4}0[A-Z0-9]{6})\b/))?.[1] ?? null;
 
 	const range = text.match(/Statement\s*From\s*:\s*([\d\/-]+)\s*to\s*([\d\/-]+)/i);
 	const periodStart =
@@ -753,7 +771,10 @@ export function parseSbiSavingsStatement(
 			text,
 			/Clear\s*Balance[\s\S]{0,220}?Account\s*open\s*Date\s*:\s*([\d,]+(?:\.\d{1,2})?)\s*(?:CR|DR)?/i
 		) ??
-		extractAmountAfterLabel(text, /Available\s*Balance\s*[:\-]?\s*(?:Rs\.?|₹)?\s*([\d,]+(?:\.\d{1,2})?)/i) ??
+		extractAmountAfterLabel(
+			text,
+			/Available\s*Balance\s*[:\-]?\s*(?:Rs\.?|₹)?\s*([\d,]+(?:\.\d{1,2})?)/i
+		) ??
 		parsed.lastBalance ??
 		0;
 
@@ -809,7 +830,8 @@ export function parseDcbSavingsStatement(
 		institution: 'DCB BANK',
 		accountNo,
 		ifsc: text.match(/IFSC\s*:\s*([A-Z]{4}0[A-Z0-9]{6})\b/i)?.[1] ?? null,
-		balance: extractAmountAfterLabel(text, /Closing Balance\s+([\d,]+\.\d{2})/i) ?? lastBalance ?? 0,
+		balance:
+			extractAmountAfterLabel(text, /Closing Balance\s+([\d,]+\.\d{2})/i) ?? lastBalance ?? 0,
 		creditLimit: null,
 		availableLimit: null,
 		productName: null,

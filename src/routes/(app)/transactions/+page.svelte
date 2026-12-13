@@ -208,7 +208,8 @@
 					<div class="relative grow">
 						<iconify-icon
 							icon="lucide:search"
-							class="text-base opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></iconify-icon>
+							class="text-base opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+						></iconify-icon>
 						<Input
 							class="rounded-xl w-full pl-9"
 							type="text"
@@ -342,9 +343,8 @@
 												</Badge>
 											{/if}
 											{#if t.excludeFromCashflow}
-												<iconify-icon
-													icon="lucide:eye-off"
-													class="text-sm opacity-60 shrink-0"></iconify-icon>
+												<iconify-icon icon="lucide:eye-off" class="text-sm opacity-60 shrink-0"
+												></iconify-icon>
 											{/if}
 											{#if acc}
 												<BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
@@ -440,14 +440,11 @@
 											<Table.Cell class="w-10 text-right">
 												<div class="flex items-center justify-end gap-1 opacity-60">
 													{#if t.excludeFromCashflow}
-														<iconify-icon
-															icon="lucide:eye-off"
-															class="text-base"></iconify-icon>
+														<iconify-icon icon="lucide:eye-off" class="text-base"></iconify-icon>
 													{/if}
 													{#if showDetailsId === t.id}
-														<iconify-icon
-															icon="lucide:arrow-right"
-															class="text-lg opacity-100"></iconify-icon>
+														<iconify-icon icon="lucide:arrow-right" class="text-lg opacity-100"
+														></iconify-icon>
 													{/if}
 												</div>
 											</Table.Cell>
@@ -507,9 +504,7 @@
 							onclick={() => runBulkAction('removeTag')}
 							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
 						>
-							<iconify-icon
-								icon="lucide:tag"
-								class="text-base opacity-70"></iconify-icon>
+							<iconify-icon icon="lucide:tag" class="text-base opacity-70"></iconify-icon>
 							<span>Remove tag</span>
 						</button>
 					</div>
@@ -524,9 +519,7 @@
 							}}
 							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
 						>
-							<iconify-icon
-								icon="lucide:store"
-								class="text-base opacity-70"></iconify-icon>
+							<iconify-icon icon="lucide:store" class="text-base opacity-70"></iconify-icon>
 							<span class="grow">Edit merchant</span>
 							<iconify-icon icon="lucide:chevron-right" class="text-base opacity-40"></iconify-icon>
 						</button>
@@ -548,9 +541,7 @@
 							onclick={() => runBulkAction('exclude')}
 							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
 						>
-							<iconify-icon
-								icon="lucide:eye-off"
-								class="text-base opacity-70"></iconify-icon>
+							<iconify-icon icon="lucide:eye-off" class="text-base opacity-70"></iconify-icon>
 							<span>Exclude from cash flow</span>
 						</button>
 						<button
@@ -559,9 +550,7 @@
 							onclick={() => runBulkAction('include')}
 							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
 						>
-							<iconify-icon
-								icon="lucide:eye"
-								class="text-base opacity-70"></iconify-icon>
+							<iconify-icon icon="lucide:eye" class="text-base opacity-70"></iconify-icon>
 							<span>Include in cash flow</span>
 						</button>
 					</div>
@@ -615,7 +604,8 @@
 					<div class="relative">
 						<iconify-icon
 							icon="lucide:search"
-							class="text-base opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></iconify-icon>
+							class="text-base opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+						></iconify-icon>
 						<Input
 							type="text"
 							placeholder="Search tags..."
