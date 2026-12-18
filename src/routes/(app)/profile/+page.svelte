@@ -236,8 +236,8 @@
 		<Dialog.Header>
 			<Dialog.Title>Profile</Dialog.Title>
 			<Dialog.Description>
-				Completing your name, date of birth, and registered mobile number helps automatically unlock
-				and sync password-protected bank and card statements.
+				Completing your name, date of birth, and registered mobile number helps auto-unlock
+				password-protected statements for most supported banks.
 			</Dialog.Description>
 		</Dialog.Header>
 		<form
