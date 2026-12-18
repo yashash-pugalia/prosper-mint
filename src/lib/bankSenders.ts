@@ -42,3 +42,39 @@ export function statementProviderQuery(institution: string): string {
 	].filter(Boolean);
 	return `from:(${senders.join(' OR ')}) has:attachment filename:pdf newer_than:90d`;
 }
+
+const BANK_LABELS: Record<string, string> = {
+	'HDFC BANK': 'HDFC Bank',
+	'ICICI BANK': 'ICICI Bank',
+	'STATE BANK OF INDIA': 'State Bank of India',
+	'AXIS BANK': 'Axis Bank',
+	'KOTAK MAHINDRA BANK': 'Kotak Mahindra Bank',
+	'IDFC FIRST BANK': 'IDFC FIRST Bank',
+	'FEDERAL BANK': 'Federal Bank',
+	'DCB BANK': 'DCB Bank',
+	'INDUSIND BANK': 'IndusInd Bank'
+};
+
+// Account types still in beta (domain-only senders, parsers untested on real PDFs).
+const BETA_TYPES: Record<string, string[]> = {
+	'STATE BANK OF INDIA': ['credit'],
+	'FEDERAL BANK': ['credit']
+};
+
+/** Add Account banks, derived from the sender maps so a new sender entry shows up automatically. */
+export const STATEMENT_PROVIDERS = [
+	...new Set([
+		...Object.keys(SENDERS.statement.savings),
+		...Object.keys(SENDERS.statement.credit),
+		...Object.keys(STATEMENT_SENDER_DOMAINS)
+	])
+].map((id) => ({
+	id,
+	label: BANK_LABELS[id] ?? id,
+	supports: [
+		...(SENDERS.statement.savings[id] ? ['savings'] : []),
+		...(SENDERS.statement.credit[id] || STATEMENT_SENDER_DOMAINS[id] ? ['credit'] : [])
+	],
+	beta: BETA_TYPES[id] ?? [],
+	query: statementProviderQuery(id)
+}));

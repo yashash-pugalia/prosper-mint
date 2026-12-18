@@ -11,7 +11,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
-	import { statementProviderQuery } from '#lib/bankSenders.ts';
+	import { STATEMENT_PROVIDERS } from '#lib/bankSenders.ts';
 	import { SUPPORT_EMAIL } from '#lib/support.ts';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { onMount, untrack } from 'svelte';
@@ -29,22 +29,6 @@
 	let autoDiscoverForm: HTMLFormElement;
 	let accountTypeFilter = $state<'all' | 'savings' | 'credit' | 'cash'>('all');
 
-	const PROVIDER_LIST = [
-		{ id: 'HDFC BANK', label: 'HDFC Bank', supports: ['credit', 'savings'] },
-		{ id: 'ICICI BANK', label: 'ICICI Bank', supports: ['credit'] },
-		{
-			id: 'STATE BANK OF INDIA',
-			label: 'State Bank of India',
-			supports: ['savings', 'credit'],
-			beta: ['credit']
-		},
-		{ id: 'AXIS BANK', label: 'Axis Bank', supports: ['credit'] },
-		{ id: 'KOTAK MAHINDRA BANK', label: 'Kotak Mahindra Bank', supports: ['credit'] },
-		{ id: 'IDFC FIRST BANK', label: 'IDFC FIRST Bank', supports: ['credit'] },
-		{ id: 'FEDERAL BANK', label: 'Federal Bank', supports: ['credit'], beta: ['credit'] },
-		{ id: 'DCB BANK', label: 'DCB Bank', supports: ['savings'] },
-		{ id: 'INDUSIND BANK', label: 'IndusInd Bank', supports: ['credit'] }
-	] as { id: string; label: string; supports: string[]; beta?: string[] }[];
 	const PROVIDERS = [
 		{
 			id: 'ALL',
@@ -53,13 +37,8 @@
 			beta: [] as string[],
 			query: ''
 		},
-		...PROVIDER_LIST.map((p) => ({
-			beta: [] as string[],
-			...p,
-			query: statementProviderQuery(p.id)
-		}))
+		...STATEMENT_PROVIDERS
 	];
-
 	const selectedProvider = $derived(
 		PROVIDERS.find((p) => p.id === selectedProviderId) ?? PROVIDERS[0]
 	);
