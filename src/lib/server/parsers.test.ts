@@ -918,9 +918,16 @@ test('institution registry: logos exist, inference, senders and Add Account prov
 		/cbssbi\.cas@alerts\.sbi\.bank\.in OR Statements@sbicard\.com/
 	);
 	assert.doesNotMatch(ALL_STATEMENTS_QUERY, /\(bank\.in/);
-	assert.match(
-		ALL_STATEMENTS_QUERY,
-		/Emailstatements\.cards@hdfcbank\.bank\.in.*Statements@sbicard\.com.*fedmail@federal\.bank\.in/
+	for (const sender of [
+		'Emailstatements.cards@hdfcbank.bank.in',
+		'Statements@sbicard.com',
+		'fedmail@federal.bank.in'
+	])
+		assert.ok(ALL_STATEMENTS_QUERY.includes(sender), sender);
+	const labels = STATEMENT_PROVIDERS.map((p) => p.label);
+	assert.deepEqual(
+		labels,
+		[...labels].sort((a, b) => a.localeCompare(b))
 	);
 	const sbi = STATEMENT_PROVIDERS.find((p) => p.id === 'STATE BANK OF INDIA');
 	assert.deepEqual(sbi?.supports, ['savings', 'credit']);

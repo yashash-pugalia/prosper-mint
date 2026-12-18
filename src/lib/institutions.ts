@@ -231,21 +231,23 @@ export function statementProviderQuery(...institutions: string[]): string {
 	return `from:(${senders.filter(Boolean).join(' OR ')}) has:attachment filename:pdf newer_than:90d`;
 }
 
-/** Add Account list: every institution with a statement sender, so a new entry shows up automatically. */
-export const STATEMENT_PROVIDERS = Object.entries(INSTITUTIONS).flatMap(([id, inst]) => {
-	const kinds = (['savings', 'credit'] as const).filter((t) => inst[t]?.statementSender);
-	return kinds.length
-		? [
-				{
-					id,
-					label: inst.name,
-					supports: kinds as string[],
-					beta: kinds.filter((t) => inst[t]?.beta) as string[],
-					query: statementProviderQuery(id)
-				}
-			]
-		: [];
-});
+/** Add Account list (alphabetical): every institution with a statement sender, so a new entry shows up automatically. */
+export const STATEMENT_PROVIDERS = Object.entries(INSTITUTIONS)
+	.flatMap(([id, inst]) => {
+		const kinds = (['savings', 'credit'] as const).filter((t) => inst[t]?.statementSender);
+		return kinds.length
+			? [
+					{
+						id,
+						label: inst.name,
+						supports: kinds as string[],
+						beta: kinds.filter((t) => inst[t]?.beta) as string[],
+						query: statementProviderQuery(id)
+					}
+				]
+			: [];
+	})
+	.sort((a, b) => a.label.localeCompare(b.label));
 
 /** "All" option: every provider's senders, not a loose domain match that catches bounce notices. */
 export const ALL_STATEMENTS_QUERY = statementProviderQuery(...STATEMENT_PROVIDERS.map((p) => p.id));
