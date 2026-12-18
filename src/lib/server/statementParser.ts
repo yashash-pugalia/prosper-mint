@@ -916,7 +916,7 @@ export function parseSbiCreditCardStatement(
 		/^(\d{1,2}\s+[A-Za-z]{3}\s+\d{2,4})\s+(.+?)\s+([\d,]+\.\d{2})\s*(Cr|C|Dr|D)?\s*$/gim;
 	// SBI Card prints a bare C/D; widen to CR/DR so the shared helper's strict CR check holds
 	const transactions = crDrTransactions(
-		text.replace(/(\.\d{2})\s*([CD])\s*$/gim, '$1 $2R'),
+		text.replace(/(\.\d{2})[ \t]*([CD])[ \t]*$/gim, '$1 $2R'),
 		txnRegex
 	);
 
@@ -1071,7 +1071,9 @@ export function parseStatementPdf(input: {
 	filename?: string;
 }): ParsedAccountCandidate | null {
 	const parsed = routeStatement(input);
-	if (parsed && !parsed.dueDate) parsed.dueDate = extractDueDateByLabel(input.text);
+	// Savings statements have no due date; the loose labels could match narration text.
+	if (parsed?.type === 'credit' && !parsed.dueDate)
+		parsed.dueDate = extractDueDateByLabel(input.text);
 	return parsed;
 }
 
