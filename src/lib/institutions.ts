@@ -123,7 +123,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
 			pdfPasswordHint: 'Your date of birth as DDMM or DDMMYYYY.'
 		}
 	},
-	// TODO(#42): Yes Bank has no statement parser or known sender yet, so it is disabled. Re-enable once both exist.
+	// TODO(#42): Yes Bank has no statement parser yet, so it is disabled (old r/CreditCardsIndia thread: estatement@yesbank.in, alerts@yesbank.in; unverified). Re-enable once both exist.
 	// 'YES BANK': {
 	// 	name: 'Yes Bank',
 	// 	match: ['YESBANK', 'YES BANK'],
@@ -167,13 +167,13 @@ export const INSTITUTIONS: Record<string, Institution> = {
 			pdfPasswordHint:
 				'Last 5 digits of your registered mobile + DDMMYY of your date of birth, or DDMMYYYY.'
 		},
-		// TODO: replace the domain with SBI Card's exact statement sender once a real email confirms it
+		// TODO: replace the domain with SBI Card's exact statement sender once a real email confirms it (an old r/CreditCardsIndia thread says Statements@sbicard.com)
 		credit: { statementSenderDomains: ['sbicard.com'], beta: true }
 	},
 	'FEDERAL BANK': {
 		name: 'Federal Bank',
 		match: ['FEDERAL'],
-		// TODO: replace the domains with Federal's exact statement sender once a real email confirms it
+		// TODO: replace the domains with Federal's exact statement sender once a real email confirms it (an old r/CreditCardsIndia thread says fedmail@federalbank.co.in)
 		credit: { statementSenderDomains: ['federalbank.co.in', 'federal.bank.in'], beta: true }
 	}
 };
