@@ -746,7 +746,10 @@ export const actions = {
 							locked: email.subject,
 							lockedId: email.id,
 							lockedInstitution: institution,
-							hint: getPdfPasswordHint(institution)
+							hint: getPdfPasswordHint(
+								institution,
+								inferAccountTypeFromHeader(`${email.from} ${email.subject}`)
+							)
 						};
 					} else {
 						const msg = err instanceof Error ? err.message : String(err);

@@ -12,8 +12,16 @@ export interface PasswordRuleInput {
 }
 
 /** Returns a user-facing PDF password hint for banks that cannot be auto-unlocked. */
-export function getPdfPasswordHint(institution?: string | null): string | null {
-	return getInstitution(institution)?.pdfPasswordHint ?? null;
+export function getPdfPasswordHint(
+	institution?: string | null,
+	type?: 'savings' | 'credit' | null
+): string | null {
+	const inst = getInstitution(institution);
+	return (
+		(type
+			? inst?.[type]?.pdfPasswordHint
+			: (inst?.credit?.pdfPasswordHint ?? inst?.savings?.pdfPasswordHint)) ?? null
+	);
 }
 
 /** Infers statement account type from email headers or filename when unambiguous. */

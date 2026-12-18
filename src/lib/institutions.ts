@@ -24,6 +24,8 @@ export interface KindConfig {
 	beta?: boolean;
 	/** Statement PDF password candidates from the user's name, DOB and phone; null = never auto-unlock (nor guess from DOB). */
 	pdfPassword?: PasswordRule | null;
+	/** Shown when the password can't be derived. */
+	pdfPasswordHint?: string;
 }
 
 export interface Institution {
@@ -32,8 +34,6 @@ export interface Institution {
 	match: string[];
 	/** Public path of the logo image; omit to show initials. */
 	logo?: string;
-	/** Shown when the password can't be derived. */
-	pdfPasswordHint?: string;
 	savings?: KindConfig;
 	credit?: KindConfig;
 }
@@ -68,7 +68,6 @@ export const INSTITUTIONS = {
 		name: 'HDFC Bank',
 		match: ['HDFC'],
 		logo: '/institution-logos/hdfc-bank.png',
-		pdfPasswordHint: 'For credit cards: first 4 letters of your name + DDMM of your date of birth.',
 		savings: {
 			// TODO: not sure this is the correct sender for HDFC savings statements, verify against a real email
 			statementSender: 'hdfcbanksmartstatement@hdfcbank.bank.in',
@@ -78,68 +77,95 @@ export const INSTITUTIONS = {
 		credit: {
 			statementSender: 'Emailstatements.cards@hdfcbank.bank.in',
 			txAlertSender: 'alerts@hdfcbank.bank.in',
-			pdfPassword: nameDobRule
+			pdfPassword: nameDobRule,
+			pdfPasswordHint: 'First 4 letters of your name + DDMM of your date of birth.'
 		}
 	},
 	'ICICI BANK': {
 		name: 'ICICI Bank',
 		match: ['ICICI'],
 		logo: '/institution-logos/icici-bank.png',
-		pdfPasswordHint: 'First 4 letters of your name in lowercase + DDMM of your date of birth.',
-		credit: { statementSender: 'credit_cards@icici.bank.in', pdfPassword: iciciRule }
+		credit: {
+			statementSender: 'credit_cards@icici.bank.in',
+			pdfPassword: iciciRule,
+			pdfPasswordHint: 'First 4 letters of your name in lowercase + DDMM of your date of birth.'
+		}
 	},
 	'AXIS BANK': {
 		name: 'Axis Bank',
 		match: ['AXIS'],
 		logo: '/institution-logos/axis-bank.png',
-		pdfPasswordHint:
-			'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.',
-		credit: { statementSender: 'cc.statements@axis.bank.in', pdfPassword: nameDobYearRule }
+		credit: {
+			statementSender: 'cc.statements@axis.bank.in',
+			pdfPassword: nameDobYearRule,
+			pdfPasswordHint:
+				'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
+		}
 	},
 	'KOTAK MAHINDRA BANK': {
 		name: 'Kotak Mahindra Bank',
 		match: ['KOTAK'],
 		logo: '/institution-logos/kotak-mahindra-bank.png',
-		pdfPasswordHint:
-			'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.',
-		credit: { statementSender: 'cardstatement@kotak.bank.in', pdfPassword: nameDobYearRule }
+		credit: {
+			statementSender: 'cardstatement@kotak.bank.in',
+			pdfPassword: nameDobYearRule,
+			pdfPasswordHint:
+				'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
+		}
 	},
 	'IDFC FIRST BANK': {
 		name: 'IDFC FIRST Bank',
 		match: ['IDFC'],
 		logo: '/institution-logos/idfc-first-bank.png',
-		pdfPasswordHint: 'Your date of birth as DDMM or DDMMYYYY.',
-		credit: { statementSender: 'statement@idfcfirst.bank.in', pdfPassword: idfcRule }
+		credit: {
+			statementSender: 'statement@idfcfirst.bank.in',
+			pdfPassword: idfcRule,
+			pdfPasswordHint: 'Your date of birth as DDMM or DDMMYYYY.'
+		}
 	},
 	'YES BANK': {
 		name: 'Yes Bank',
 		match: ['YESBANK', 'YES BANK'],
 		logo: '/institution-logos/yes-bank.png',
-		pdfPasswordHint:
-			'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.',
-		savings: { pdfPassword: nameDobYearRule },
-		credit: { pdfPassword: nameDobYearRule }
+		savings: {
+			pdfPassword: nameDobYearRule,
+			pdfPasswordHint:
+				'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
+		},
+		credit: {
+			pdfPassword: nameDobYearRule,
+			pdfPasswordHint:
+				'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
+		}
 	},
 	'INDUSIND BANK': {
 		name: 'IndusInd Bank',
 		match: ['INDUSIND'],
 		logo: '/institution-logos/indusind-bank.png',
-		pdfPasswordHint: 'First 4 letters of your name + DDMM of your date of birth.',
-		credit: { statementSender: 'creditcard.estatements@indusind.com', pdfPassword: nameDobRule }
+		credit: {
+			statementSender: 'creditcard.estatements@indusind.com',
+			pdfPassword: nameDobRule,
+			pdfPasswordHint: 'First 4 letters of your name + DDMM of your date of birth.'
+		}
 	},
 	'DCB BANK': {
 		name: 'DCB Bank',
 		match: ['DCB'],
-		pdfPasswordHint: 'Your password is your Customer ID or 10-digit PAN in uppercase.',
-		savings: { statementSender: 'bankstatement@dcb.bank.in' }
+		savings: {
+			statementSender: 'bankstatement@dcb.bank.in',
+			pdfPasswordHint: 'Your password is your Customer ID or 10-digit PAN in uppercase.'
+		}
 	},
 	'STATE BANK OF INDIA': {
 		name: 'State Bank of India',
 		match: ['SBI', 'STATE BANK', 'SBIN0', 'YONO'],
 		logo: '/institution-logos/state-bank-of-india.png',
-		pdfPasswordHint:
-			'Last 5 digits of your registered mobile + DDMMYY of your date of birth, or DDMMYYYY.',
-		savings: { statementSender: 'cbssbi.cas@alerts.sbi.bank.in', pdfPassword: sbiRule },
+		savings: {
+			statementSender: 'cbssbi.cas@alerts.sbi.bank.in',
+			pdfPassword: sbiRule,
+			pdfPasswordHint:
+				'Last 5 digits of your registered mobile + DDMMYY of your date of birth, or DDMMYYYY.'
+		},
 		// TODO: replace the domain with SBI Card's exact statement sender once a real email confirms it
 		credit: { statementSenderDomains: ['sbicard.com'], beta: true }
 	},
