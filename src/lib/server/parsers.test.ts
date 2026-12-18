@@ -884,6 +884,7 @@ test('institution registry: logos exist, inference, senders and Add Account prov
 	const sbi = STATEMENT_PROVIDERS.find((p) => p.id === 'STATE BANK OF INDIA');
 	assert.deepEqual(sbi?.supports, ['savings', 'credit']);
 	assert.deepEqual(sbi?.beta, ['credit']);
+	assert.deepEqual(STATEMENT_PROVIDERS.find((p) => p.id === 'HDFC BANK')?.beta, ['savings']);
 	assert.ok(!STATEMENT_PROVIDERS.some((p) => p.id === 'AMERICAN EXPRESS' || p.id === 'YES BANK'));
 	// No rule (SBI Card, unknown bank) means ask the user, never try other banks' formats
 	const me = { name: 'Jonathan', dob: '1990-02-03', phone: '9876512345' };

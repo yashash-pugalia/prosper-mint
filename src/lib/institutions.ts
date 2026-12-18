@@ -70,6 +70,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
 			// TODO: not sure this is the correct sender for HDFC savings statements, verify against a real email
 			statementSender: 'hdfcbanksmartstatement@hdfcbank.bank.in',
 			txAlertSender: 'alerts@hdfcbank.bank.in',
+			beta: true,
 			pdfPassword: null
 		},
 		credit: {
@@ -133,6 +134,8 @@ export const INSTITUTIONS: Record<string, Institution> = {
 	// 			'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
 	// 	},
 	// 	credit: {
+	// 		statementSender: 'estatement@yes.bank.in',
+	// 		beta: true,
 	// 		pdfPassword: nameDobYearRule,
 	// 		pdfPasswordHint:
 	// 			'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
