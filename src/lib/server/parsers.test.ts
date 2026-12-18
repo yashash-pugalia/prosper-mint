@@ -863,6 +863,47 @@ Pay by 15/12/2026
 	);
 });
 
+test('parses Yes Bank Niyo credit card statement', () => {
+	// Synthetic text copying the layout of one real statement; name, card and amounts are made up.
+	const text = `TEST USER
+Statement for YES BANK Card Number 4780XXXXXXXX1234
+Statement Summary
+Previous Balance :
+Rs. 506.16 Dr
+Statement Period:
+02/11/2026 To 01/12/2026
+Statement Date :   01/12/2026
+Total Amount Due:
+Rs. 1,250.50
+Minimum Amount Due:
+Rs. 125.00
+Payment Due Date:   NO PYMT REQD Registered Mobile Number
+Credit Limit:
+Rs. 63,000.00
+Available Credit Limit:
+Rs. 61,749.50
+Date   Transaction Details   Merchant Category   Amount (Rs.)
+02/11/2026   PAYMENT RECEIVED BBPS - Ref No: 09999999981102003761073   506.16 Cr
+05/11/2026   SWIGGY BANGALORE   1,250.50 Dr
+YES BANK Niyo Credit Card SMS "Help"`;
+	const parsed = parseStatementPdf({ text, subject: 'Statement' });
+	assert.ok(parsed);
+	assert.equal(parsed.institution, 'YES BANK');
+	assert.equal(parsed.type, 'credit');
+	assert.equal(parsed.accountNo, '1234');
+	assert.equal(parsed.balance, 1250.5);
+	assert.equal(parsed.minimumDue, 125);
+	assert.equal(parsed.creditLimit, 63000);
+	assert.equal(parsed.availableLimit, 61749.5);
+	assert.equal(parsed.periodStart, '2026-11-02');
+	assert.equal(parsed.periodEnd, '2026-12-01');
+	assert.equal(parsed.dueDate, null);
+	assert.equal(parsed.productName, 'Yes Niyo');
+	assert.equal(parsed.transactions.length, 2);
+	assert.equal(parsed.transactions[0].amount, 506.16);
+	assert.equal(parsed.transactions[1].amount, -1250.5);
+});
+
 test('institution registry: logos exist, inference, senders and Add Account providers', () => {
 	for (const inst of Object.values(INSTITUTIONS)) {
 		if (inst.logo) assert.ok(existsSync(`static${inst.logo}`), inst.logo);

@@ -1018,6 +1018,55 @@ export function parseFederalCreditCardStatement(
 	};
 }
 
+/** Parses Yes Bank credit card e-statement PDF text (layout from one real Niyo card statement; other variants unverified). */
+export function parseYesCreditCardStatement(
+	text: string,
+	sourceSubject = ''
+): ParsedAccountCandidate | null {
+	const accountNo = text.match(/Card\s+Number\s+\d{4,6}[Xx*]+(\d{4})\b/i)?.[1];
+	if (!accountNo) return null;
+
+	// Amounts sit on the line after their label, as "Rs. 1,234.00 [Cr]".
+	const amt = (label: string) => {
+		const m = text.match(
+			new RegExp(String.raw`${label}\s*:?\s*Rs\.?\s*(-?[\d,]+\.\d{2})\s*(Cr)?`, 'i')
+		);
+		return m ? { value: parseIndianNumber(m[1]), credit: Boolean(m[2]) } : null;
+	};
+	const totalDue = amt(String.raw`Total\s+Amount\s+Due`);
+	const balance = totalDue && !totalDue.credit ? Math.max(0, totalDue.value) : 0;
+
+	const period = text.match(
+		/Statement\s+Period\s*:?\s*(\d{2}\/\d{2}\/\d{4})\s+To\s+(\d{2}\/\d{2}\/\d{4})/i
+	);
+	const periodEnd =
+		parseStatementDate(period?.[2]) ??
+		extractDateAfterLabel(text, /Statement\s+Date\s*:?\s*(\d{2}\/\d{2}\/\d{4})/i);
+
+	// "YES BANK Niyo Credit Card" in the footer names the variant; fall back to the bank name.
+	const variant = text.match(/YES\s+BANK\s+([A-Za-z][A-Za-z ]{1,20}?)\s+Credit\s+Card/i)?.[1];
+	const productName = variant ? `Yes ${variant.trim()}` : 'Yes Bank';
+
+	const txnRegex = /^(\d{2}\/\d{2}\/\d{4})\s+(.+?)\s+([\d,]+\.\d{2})\s+(Cr|Dr)\s*$/gim;
+
+	return {
+		type: 'credit',
+		institution: 'YES BANK',
+		accountNo,
+		balance,
+		creditLimit: amt(String.raw`(?<!Available\s)Credit\s+Limit`)?.value ?? null,
+		availableLimit: amt(String.raw`Available\s+Credit\s+Limit`)?.value ?? null,
+		productName,
+		minimumDue: amt(String.raw`Minimum\s+Amount\s+Due`)?.value ?? null,
+		dueDate: null,
+		periodEnd,
+		periodStart: parseStatementDate(period?.[1]),
+		label: `${productName} Credit Card`.trim(),
+		sourceSubject,
+		transactions: crDrTransactions(text, txnRegex)
+	};
+}
+
 /** Label-anchored due-date fallback for statements whose bank parser found none (labels from burnrate, Apache-2.0). */
 function extractDueDateByLabel(text: string): string | null {
 	const token =
@@ -1055,7 +1104,8 @@ const CREDIT_PARSERS: Partial<Record<InstitutionKey, StatementParser>> = {
 	'KOTAK MAHINDRA BANK': parseKotakCreditCardStatement,
 	'ICICI BANK': parseIciciCreditCardStatement,
 	'STATE BANK OF INDIA': parseSbiCreditCardStatement,
-	'FEDERAL BANK': parseFederalCreditCardStatement
+	'FEDERAL BANK': parseFederalCreditCardStatement,
+	'YES BANK': parseYesCreditCardStatement
 };
 const SAVINGS_PARSERS: Partial<Record<InstitutionKey, StatementParser>> = {
 	'STATE BANK OF INDIA': parseSbiSavingsStatement,
