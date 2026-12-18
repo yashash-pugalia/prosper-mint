@@ -48,6 +48,7 @@
 			label: 'State Bank of India',
 			supports: ['savings', 'credit'],
 			beta: ['credit'],
+			// TODO: replace `sbicard.com` (SBI Card) with its exact statement sender address once a real email confirms it
 			query:
 				'from:(cbssbi.cas@alerts.sbi.bank.in OR sbicard.com) has:attachment filename:pdf newer_than:90d'
 		},
@@ -74,7 +75,7 @@
 			label: 'Federal Bank',
 			supports: ['credit'],
 			beta: ['credit'],
-			// shortcut: domain query, replace with the exact sender address once a real email confirms it
+			// TODO: replace the domain query with Federal's exact statement sender address once a real email confirms it
 			query:
 				'from:(federalbank.co.in OR federal.bank.in) has:attachment filename:pdf newer_than:90d'
 		},

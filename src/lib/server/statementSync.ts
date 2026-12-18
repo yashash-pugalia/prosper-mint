@@ -42,6 +42,7 @@ const SENDERS = {
 			'KOTAK MAHINDRA BANK': 'cardstatement@kotak.bank.in',
 			'IDFC FIRST BANK': 'statement@idfcfirst.bank.in',
 			'INDUSIND BANK': 'creditcard.estatements@indusind.com'
+			// TODO: add exact statement sender addresses for 'STATE BANK OF INDIA' (SBI Card, domain sbicard.com) and 'FEDERAL BANK' once a real email confirms them
 		} as Record<string, string>
 	},
 	txAlert: {
