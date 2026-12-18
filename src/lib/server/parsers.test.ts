@@ -4,7 +4,7 @@ import { inferTransactionMeta } from '../categories';
 import { buildMonthlyCashSeries } from '../monthlyCash';
 import { verifyCronRequest } from './cronAuth';
 import { decryptSecret, encryptSecret } from './crypto';
-import { parseBankAlertEmail } from './emailAlertParser';
+import { parseTxAlertEmail } from './txAlertParser';
 import { calculateNetWorthBreakdown } from './netWorth';
 import {
 	getCandidatePdfPasswords,
@@ -220,34 +220,8 @@ Total Purchases   0.00
 	assert.equal(kotak.transactions.length, 2);
 });
 
-test('parses UPI savings debit and credit card spend email alerts', () => {
-	const upiAlert = parseBankAlertEmail({
-		from: 'alerts@hdfcbank.net',
-		subject: 'Rs. 245.00 debited from A/c **1234',
-		body: 'Rs. 245.00 has been debited from A/c **1234 to VPA swiggy@icici on 05-12-26. Avl Bal is INR 42,100.50'
-	});
-	assert.ok(upiAlert);
-	assert.equal(upiAlert.accountType, 'savings');
-	assert.equal(upiAlert.institution, 'HDFC BANK');
-	assert.equal(upiAlert.last4, '1234');
-	assert.equal(upiAlert.amount, -245);
-	assert.equal(upiAlert.availableBalance, 42100.5);
-	assert.equal(upiAlert.tag, 'Food & Drinks');
-
-	const ccAlert = parseBankAlertEmail({
-		from: 'alerts@icicibank.com',
-		subject: 'Transaction alert on ICICI Bank Credit Card XX5678',
-		body: 'INR 1,499.00 spent on ICICI Bank Credit Card XX5678 at AMAZON on 06-Dec-26. Available Credit Limit: INR 85,000.00'
-	});
-	assert.ok(ccAlert);
-	assert.equal(ccAlert.accountType, 'credit');
-	assert.equal(ccAlert.institution, 'ICICI BANK');
-	assert.equal(ccAlert.last4, '5678');
-	assert.equal(ccAlert.amount, -1499);
-	assert.equal(ccAlert.availableLimit, 85000);
-	assert.equal(ccAlert.tag, 'Shopping');
-
-	const rupayCcUpiAlert = parseBankAlertEmail({
+test('parses HDFC savings/credit and Amex email alerts', () => {
+	const rupayCcUpiAlert = parseTxAlertEmail({
 		from: 'alerts@hdfcbank.bank.in',
 		subject: '❗ You have done a UPI txn. Check details!',
 		body: `We're sharing this alert to help you quickly check a recent UPI transaction made using your RuPay Credit Card.
@@ -265,10 +239,44 @@ UPI Transaction Reference Number: 465310092564`
 	assert.equal(rupayCcUpiAlert.amount, -3936);
 	assert.equal(rupayCcUpiAlert.merchant, '******ITCH@ybl');
 
-	const amexAlert = parseBankAlertEmail({
+	const hdfcSavingsUpi = parseTxAlertEmail({
+		from: 'HDFC Bank InstaAlerts <alerts@hdfcbank.bank.in>',
+		subject: '❗  You have done a UPI txn. Check details!',
+		body: 'Rs.89.00 is debited from your account ending 1601 towards VPA **************.brk@validicici (ZERODHA BROKING LIMITED) on 04-12-26. UPI transaction reference no.: 303036442689.'
+	});
+	assert.ok(hdfcSavingsUpi);
+	assert.equal(hdfcSavingsUpi.accountType, 'savings');
+	assert.equal(hdfcSavingsUpi.last4, '1601');
+	assert.equal(hdfcSavingsUpi.merchant, '**************.brk@validicici');
+	assert.equal(hdfcSavingsUpi.date.toISOString().slice(0, 10), '2026-12-04');
+
+	const hdfcImps = parseTxAlertEmail({
+		from: 'alerts@hdfcbank.bank.in',
+		subject: 'View: Account update for your HDFC Bank A/c',
+		body: 'INR 10000.00 has been debited from your account ending xxxxxxxxxx1601 on 03-12-26 and credited to the account ending xxxxxxxxxx7860 via IMPS.'
+	});
+	assert.ok(hdfcImps);
+	assert.equal(hdfcImps.amount, -10000);
+	assert.equal(hdfcImps.merchant, 'IMPS to a/c 7860');
+
+	for (const body of [
+		'588 is your verification code generated on HDFCBank.com.',
+		'You have successfully reset your NetBanking password.'
+	])
+		assert.equal(parseTxAlertEmail({ from: 'alerts@hdfcbank.bank.in', subject: 's', body }), null);
+	assert.equal(
+		parseTxAlertEmail({
+			from: 'alerts@icicibank.com',
+			subject: 's',
+			body: 'INR 1,499.00 spent on Credit Card XX5678'
+		}),
+		null
+	);
+
+	const amexAlert = parseTxAlertEmail({
 		from: 'American Express <donotreply@communication.americanexpress.co.in>',
 		subject: 'Your transaction update',
-		body: 'A transaction has been initiated on your Card. Account ending: 1009. Date: 03-12-2026. Merchant: UBER. Amount: INR 173.69'
+		body: 'A transaction has been initiated on your Card.\nAccount ending:\n1009\nDate:\n03-12-2026\nMerchant:\nUBER\nAmount:\nINR 173.69\nIf you do not recognize this'
 	});
 	assert.ok(amexAlert);
 	assert.equal(amexAlert.institution, 'AMERICAN EXPRESS');

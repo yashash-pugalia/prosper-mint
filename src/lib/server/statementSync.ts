@@ -25,28 +25,46 @@ import {
 } from './schema';
 import { parseStatementPdf, type ParsedAccountCandidate } from './statementParser';
 
-export const DEFAULT_STATEMENT_QUERY =
-	'from:(bank.in OR bankstatement@dcb.bank.in OR cbssbi.cas@alerts.sbi.bank.in OR Emailstatements.cards@hdfcbank.bank.in OR credit_cards@icici.bank.in OR cc.statements@axis.bank.in OR cardstatement@kotak.bank.in OR statement@idfcfirst.bank.in OR creditcard.estatements@indusind.com) has:attachment filename:pdf newer_than:90d';
+export const DEFAULT_STATEMENT_QUERY = 'from:(bank.in) has:attachment filename:pdf newer_than:90d';
 
-const STATEMENT_SENDERS: Record<string, string> = {
-	'DCB BANK': 'bankstatement@dcb.bank.in',
-	'STATE BANK OF INDIA': 'cbssbi.cas@alerts.sbi.bank.in',
-	'HDFC BANK': 'Emailstatements.cards@hdfcbank.bank.in',
-	'ICICI BANK': 'credit_cards@icici.bank.in',
-	'AXIS BANK': 'cc.statements@axis.bank.in',
-	'KOTAK MAHINDRA BANK': 'cardstatement@kotak.bank.in',
-	'IDFC FIRST BANK': 'statement@idfcfirst.bank.in',
-	'INDUSIND BANK': 'creditcard.estatements@indusind.com'
+// Exact sender addresses per bank. Empty = unknown, add the exact "From" address before syncing that bank.
+const SENDERS = {
+	statement: {
+		savings: {
+			'HDFC BANK': 'hdfcbanksmartstatement@hdfcbank.bank.in',
+			'DCB BANK': 'bankstatement@dcb.bank.in',
+			'STATE BANK OF INDIA': 'cbssbi.cas@alerts.sbi.bank.in'
+		} as Record<string, string>,
+		credit: {
+			'HDFC BANK': 'Emailstatements.cards@hdfcbank.bank.in',
+			'ICICI BANK': 'credit_cards@icici.bank.in',
+			'AXIS BANK': 'cc.statements@axis.bank.in',
+			'KOTAK MAHINDRA BANK': 'cardstatement@kotak.bank.in',
+			'IDFC FIRST BANK': 'statement@idfcfirst.bank.in',
+			'INDUSIND BANK': 'creditcard.estatements@indusind.com'
+		} as Record<string, string>
+	},
+	txAlert: {
+		savings: {
+			'HDFC BANK': 'alerts@hdfcbank.bank.in'
+		} as Record<string, string>,
+		credit: {
+			'HDFC BANK': 'alerts@hdfcbank.bank.in',
+			'AMERICAN EXPRESS': 'donotreply@communication.americanexpress.co.in'
+		} as Record<string, string>
+	}
 };
 
-function statementQuery(accounts: AccountRow[], fallback: string): string {
-	const senders = [
-		...new Set(
-			accounts
-				.map((account) => STATEMENT_SENDERS[account.institution.toUpperCase()])
-				.filter(Boolean)
-		)
+/** Exact sender addresses for the accounts' bank + type (savings/credit); unknown ones are skipped. */
+export function senderAddresses(accounts: AccountRow[], kind: 'statement' | 'txAlert'): string[] {
+	const maps: Record<string, Record<string, string>> = SENDERS[kind];
+	return [
+		...new Set(accounts.map((a) => maps[a.type]?.[a.institution.toUpperCase()]).filter(Boolean))
 	];
+}
+
+function statementQuery(accounts: AccountRow[], fallback: string): string {
+	const senders = senderAddresses(accounts, 'statement');
 	if (!senders.length) return '';
 	const suffix = fallback.replace(/^from:\([^)]+\)\s*/, '');
 	return `from:(${senders.join(' OR ')}) ${suffix}`;

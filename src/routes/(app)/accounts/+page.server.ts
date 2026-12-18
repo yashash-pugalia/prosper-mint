@@ -3,7 +3,7 @@ import { db } from '#lib/server/db.ts';
 import { syncStatementPaid } from '#lib/server/statementPaid.ts';
 import {
 	extractPdfText,
-	fetchBankAlertEmails,
+	fetchTxAlertEmails,
 	fetchPdfAttachment,
 	getValidAccessToken,
 	withGmailToken,
@@ -27,6 +27,7 @@ import {
 } from '#lib/server/r2.ts';
 import {
 	DEFAULT_STATEMENT_QUERY,
+	senderAddresses,
 	findOrCreateStatementAccount,
 	latestStatementEnds,
 	persistStatementRecordAndPdf,
@@ -78,7 +79,7 @@ function alertCycleStart(lastStatementEnd: string | undefined, today: string): s
 	return lastStatementEnd ? addDays(lastStatementEnd, 1) : `${today.slice(0, 7)}-01`;
 }
 
-async function syncAlertsForConnection(opts: {
+async function syncTxAlertsForConnection(opts: {
 	connection: typeof gmailConnectionTable.$inferSelect;
 	userId: number;
 	origin: string;
@@ -92,25 +93,7 @@ async function syncAlertsForConnection(opts: {
 		(account) => account.status === 'active' && account.type !== 'cash'
 	);
 	if (!activeAccounts.length) return { insertedCount: 0, unmatched: 0 };
-	const alertSenders: Record<string, string> = {
-		'HDFC BANK': 'hdfcbank.com OR hdfcbank.net',
-		'ICICI BANK': 'icicibank.com',
-		'AXIS BANK': 'axisbank.com',
-		'KOTAK MAHINDRA BANK': 'kotak.com',
-		'IDFC FIRST BANK': 'idfcfirstbank.com OR idfcfirst.bank.in',
-		'INDUSIND BANK': 'indusind.com',
-		'STATE BANK OF INDIA': 'sbi.co.in',
-		'AMERICAN EXPRESS': 'communication.americanexpress.co.in',
-		'DCB BANK': 'dcb.bank.in',
-		'YES BANK': 'yesbank.in'
-	};
-	const senders = [
-		...new Set(
-			activeAccounts
-				.map((account) => alertSenders[account.institution.toUpperCase()])
-				.filter(Boolean)
-		)
-	];
+	const senders = senderAddresses(activeAccounts, 'txAlert');
 	if (!senders.length) return { insertedCount: 0, unmatched: 0 };
 	const statementEnds = await latestStatementEnds(activeAccounts.map((a) => a.id));
 	const cycleStarts = activeAccounts.map((a) => alertCycleStart(statementEnds.get(a.id), today));
@@ -118,7 +101,7 @@ async function syncAlertsForConnection(opts: {
 		? addDays(cycleStarts.sort()[0], -1).replaceAll('-', '/')
 		: `${today.slice(0, 4)}/${today.slice(5, 7)}/01`;
 	const alerts = await withGmailToken(opts.connection, opts.origin, (token) =>
-		fetchBankAlertEmails(
+		fetchTxAlertEmails(
 			token,
 			`from:(${senders.join(' OR ')}) after:${firstSearchDate} -filename:pdf`
 		)
@@ -515,10 +498,10 @@ export const actions = {
 			stmtsErr = e;
 		}
 
-		let alertsRes: Awaited<ReturnType<typeof syncAlertsForConnection>> | null = null;
+		let alertsRes: Awaited<ReturnType<typeof syncTxAlertsForConnection>> | null = null;
 		let alertsErr: unknown = null;
 		try {
-			alertsRes = await syncAlertsForConnection({ connection, userId, origin: url.origin });
+			alertsRes = await syncTxAlertsForConnection({ connection, userId, origin: url.origin });
 		} catch (e) {
 			alertsErr = e;
 		}

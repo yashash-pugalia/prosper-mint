@@ -18,7 +18,7 @@ Icons use the `<iconify-icon>` web component, which fetches each icon from the I
 
 ## Remaining Fold Parity Work
 
-This section tracks gaps that are not covered by the current app. Existing support for accounts, statement discovery and storage, Gmail alert sync, card cycles, transaction categories/splits, cash-flow summaries, net-worth snapshots, and manual investment/custom entries is omitted.
+This section tracks gaps that are not covered by the current app. Existing support for accounts, statement discovery and storage, Gmail transaction-alert (txAlert) sync, card cycles, transaction categories/splits, cash-flow summaries, net-worth snapshots, and manual investment/custom entries is omitted.
 
 ### Accounts and credit cards
 
