@@ -58,7 +58,7 @@ const sbiRule: PasswordRule = (ctx) => [
 	...(ctx.first4.length === 4 && ctx.ddmm ? [`${ctx.first4.toUpperCase()}${ctx.ddmm}`] : [])
 ];
 
-export const INSTITUTIONS = {
+export const INSTITUTIONS: Record<string, Institution> = {
 	'AMERICAN EXPRESS': {
 		name: 'American Express',
 		match: ['AMERICAN EXPRESS', 'AMEX'],
@@ -175,20 +175,19 @@ export const INSTITUTIONS = {
 		// TODO: replace the domains with Federal's exact statement sender once a real email confirms it
 		credit: { statementSenderDomains: ['federalbank.co.in', 'federal.bank.in'], beta: true }
 	}
-} satisfies Record<string, Institution>;
+};
 
-export type InstitutionKey = keyof typeof INSTITUTIONS;
-
-const REGISTRY: Record<string, Institution> = INSTITUTIONS;
+/** Keys are plain strings (the DB values); a typo in a key is not caught by the compiler. */
+export type InstitutionKey = string;
 
 export function getInstitution(key?: string | null): Institution | undefined {
-	return key ? REGISTRY[key.toUpperCase().trim()] : undefined;
+	return key ? INSTITUTIONS[key.toUpperCase().trim()] : undefined;
 }
 
 /** Finds the institution whose `match` text appears in a sender email/name or PDF text. */
 export function inferInstitution(text: string): InstitutionKey | null {
 	const upper = text.toUpperCase();
-	for (const [key, inst] of Object.entries(REGISTRY)) {
+	for (const [key, inst] of Object.entries(INSTITUTIONS)) {
 		if (inst.match.some((m) => upper.includes(m))) return key as InstitutionKey;
 	}
 	return null;
@@ -227,7 +226,7 @@ export function statementProviderQuery(...institutions: string[]): string {
 }
 
 /** Add Account list: every institution with a statement sender, so a new entry shows up automatically. */
-export const STATEMENT_PROVIDERS = Object.entries(REGISTRY).flatMap(([id, inst]) => {
+export const STATEMENT_PROVIDERS = Object.entries(INSTITUTIONS).flatMap(([id, inst]) => {
 	const kinds = (['savings', 'credit'] as const).filter(
 		(t) => inst[t]?.statementSender || inst[t]?.statementSenderDomains
 	);

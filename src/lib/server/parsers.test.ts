@@ -864,7 +864,7 @@ Pay by 15/12/2026
 });
 
 test('institution registry: logos exist, inference, senders and Add Account providers', () => {
-	for (const inst of Object.values(INSTITUTIONS) as { logo?: string }[]) {
+	for (const inst of Object.values(INSTITUTIONS)) {
 		if (inst.logo) assert.ok(existsSync(`static${inst.logo}`), inst.logo);
 	}
 	assert.equal(inferInstitution('Axis Amex offers'), 'AMERICAN EXPRESS');
