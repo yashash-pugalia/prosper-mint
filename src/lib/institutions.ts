@@ -58,8 +58,6 @@ const sbiRule: PasswordRule = (ctx) => [
 	...(ctx.first4.length === 4 && ctx.ddmm ? [`${ctx.first4.toUpperCase()}${ctx.ddmm}`] : [])
 ];
 
-const logo = (key: string) => `/bank-logos/${key}.png`;
-
 export const INSTITUTIONS = {
 	'AMERICAN EXPRESS': {
 		name: 'American Express',
@@ -69,7 +67,7 @@ export const INSTITUTIONS = {
 	'HDFC BANK': {
 		name: 'HDFC Bank',
 		match: ['HDFC'],
-		logo: logo('HDFC BANK'),
+		logo: '/institution-logos/hdfc-bank.png',
 		savings: {
 			// TODO: not sure this is the correct sender for HDFC savings statements, verify against a real email
 			statementSender: 'hdfcbanksmartstatement@hdfcbank.bank.in',
@@ -85,38 +83,38 @@ export const INSTITUTIONS = {
 	'ICICI BANK': {
 		name: 'ICICI Bank',
 		match: ['ICICI'],
-		logo: logo('ICICI BANK'),
+		logo: '/institution-logos/icici-bank.png',
 		credit: { statementSender: 'credit_cards@icici.bank.in', pdfPassword: iciciRule }
 	},
 	'AXIS BANK': {
 		name: 'Axis Bank',
 		match: ['AXIS'],
-		logo: logo('AXIS BANK'),
+		logo: '/institution-logos/axis-bank.png',
 		credit: { statementSender: 'cc.statements@axis.bank.in', pdfPassword: nameDobYearRule }
 	},
 	'KOTAK MAHINDRA BANK': {
 		name: 'Kotak Mahindra Bank',
 		match: ['KOTAK'],
-		logo: logo('KOTAK MAHINDRA BANK'),
+		logo: '/institution-logos/kotak-mahindra-bank.png',
 		credit: { statementSender: 'cardstatement@kotak.bank.in', pdfPassword: nameDobYearRule }
 	},
 	'IDFC FIRST BANK': {
 		name: 'IDFC FIRST Bank',
 		match: ['IDFC'],
-		logo: logo('IDFC FIRST BANK'),
+		logo: '/institution-logos/idfc-first-bank.png',
 		credit: { statementSender: 'statement@idfcfirst.bank.in', pdfPassword: idfcRule }
 	},
 	'YES BANK': {
 		name: 'Yes Bank',
 		match: ['YESBANK', 'YES BANK'],
-		logo: logo('YES BANK'),
+		logo: '/institution-logos/yes-bank.png',
 		savings: { pdfPassword: nameDobYearRule },
 		credit: { pdfPassword: nameDobYearRule }
 	},
 	'INDUSIND BANK': {
 		name: 'IndusInd Bank',
 		match: ['INDUSIND'],
-		logo: logo('INDUSIND BANK'),
+		logo: '/institution-logos/indusind-bank.png',
 		credit: { statementSender: 'creditcard.estatements@indusind.com', pdfPassword: nameDobRule }
 	},
 	'DCB BANK': {
@@ -128,7 +126,7 @@ export const INSTITUTIONS = {
 	'STATE BANK OF INDIA': {
 		name: 'State Bank of India',
 		match: ['SBI', 'STATE BANK', 'SBIN0', 'YONO'],
-		logo: logo('STATE BANK OF INDIA'),
+		logo: '/institution-logos/state-bank-of-india.png',
 		savings: { statementSender: 'cbssbi.cas@alerts.sbi.bank.in', pdfPassword: sbiRule },
 		// TODO: replace the domain with SBI Card's exact statement sender once a real email confirms it
 		credit: { statementSenderDomains: ['sbicard.com'], beta: true, pdfPassword: sbiRule }
