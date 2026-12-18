@@ -922,10 +922,9 @@ export const actions = {
 		}
 
 		// One account per call, so name it: "ICICI Coral credit card" (the bank is skipped when the product name already starts with it).
-		const bank = (getInstitution(selected[0].institution)?.name ?? selected[0].institution).replace(
-			/\s+Bank$/i,
-			''
-		);
+		const inst = getInstitution(selected[0].institution);
+		const bank =
+			inst?.shortName ?? (inst?.name ?? selected[0].institution).replace(/\s+Bank$/i, '');
 		const product = selected[0].productName ?? '';
 		const kind = selected[0].type === 'credit' ? 'credit card' : 'savings account';
 		const name = [product.toLowerCase().startsWith(bank.toLowerCase()) ? '' : bank, product, kind]
