@@ -193,12 +193,9 @@ export const INSTITUTIONS: Record<string, Institution> = {
 	'AU SMALL FINANCE BANK': {
 		name: 'AU Small Finance Bank',
 		match: ['AU SMALL FINANCE BANK'],
-		logo: '/institution-logos/au-small-finance-bank.png',
-		credit: {
-			// TODO: sender from a 2-year-old r/CreditCardsIndia thread and no statement parser yet, verify against a real email
-			statementSender: 'estatements@info.aubank.in',
-			beta: true
-		}
+		logo: '/institution-logos/au-small-finance-bank.png'
+		// TODO: enable once a statement parser exists, otherwise it shows in Add Account as "Unrecognized format". Sender is from a 2-year-old r/CreditCardsIndia thread, verify against a real email.
+		// credit: { statementSender: 'estatements@info.aubank.in', beta: true }
 	},
 	'BANK OF BARODA': {
 		name: 'Bank of Baroda',
@@ -223,12 +220,9 @@ export const INSTITUTIONS: Record<string, Institution> = {
 	'HSBC': {
 		name: 'HSBC',
 		match: ['HSBC'],
-		logo: '/institution-logos/hsbc.png',
-		credit: {
-			// TODO: sender from a 2-year-old r/CreditCardsIndia thread and no statement parser yet, verify against a real email
-			statementSender: 'creditcardstatement@mail.hsbc.co.in',
-			beta: true
-		}
+		logo: '/institution-logos/hsbc.png'
+		// TODO: enable once a statement parser exists, otherwise it shows in Add Account as "Unrecognized format". Sender is from a 2-year-old r/CreditCardsIndia thread, verify against a real email.
+		// credit: { statementSender: 'creditcardstatement@mail.hsbc.co.in', beta: true }
 	},
 	'IDBI BANK': {
 		name: 'IDBI Bank',
@@ -258,12 +252,9 @@ export const INSTITUTIONS: Record<string, Institution> = {
 	'PUNJAB NATIONAL BANK': {
 		name: 'Punjab National Bank',
 		match: ['PUNJAB NATIONAL BANK'],
-		logo: '/institution-logos/punjab-national-bank.png',
-		credit: {
-			// TODO: sender from a 2-year-old r/CreditCardsIndia thread and no statement parser yet, verify against a real email
-			statementSender: 'creditcard@punjabnationalbank.in',
-			beta: true
-		}
+		logo: '/institution-logos/punjab-national-bank.png'
+		// TODO: enable once a statement parser exists, otherwise it shows in Add Account as "Unrecognized format". Sender is from a 2-year-old r/CreditCardsIndia thread, verify against a real email.
+		// credit: { statementSender: 'creditcard@punjabnationalbank.in', beta: true }
 	},
 	'RBL BANK': {
 		name: 'RBL Bank',
@@ -288,12 +279,9 @@ export const INSTITUTIONS: Record<string, Institution> = {
 	'STANDARD CHARTERED': {
 		name: 'Standard Chartered',
 		match: ['STANDARD CHARTERED'],
-		logo: '/institution-logos/standard-chartered.png',
-		credit: {
-			// TODO: sender from a 2-year-old r/CreditCardsIndia thread and no statement parser yet, verify against a real email
-			statementSender: 'Global.E-Statement-IN@sc.com',
-			beta: true
-		}
+		logo: '/institution-logos/standard-chartered.png'
+		// TODO: enable once a statement parser exists, otherwise it shows in Add Account as "Unrecognized format". Sender is from a 2-year-old r/CreditCardsIndia thread, verify against a real email.
+		// credit: { statementSender: 'Global.E-Statement-IN@sc.com', beta: true }
 	},
 	'SURYODAY SMALL FINANCE BANK': {
 		name: 'Suryoday Small Finance Bank',
