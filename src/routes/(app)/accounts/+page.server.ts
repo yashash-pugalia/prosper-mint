@@ -921,10 +921,16 @@ export const actions = {
 			}
 		}
 
-		// One account per call, so name it: "Yes Niyo (Yes Bank)".
-		const bank = getInstitution(selected[0].institution)?.name ?? selected[0].institution;
-		const product = selected[0].productName;
-		const name = product && product !== bank ? `${product} (${bank})` : bank;
+		// One account per call, so name it: "ICICI Coral credit card" (the bank is skipped when the product name already starts with it).
+		const bank = (getInstitution(selected[0].institution)?.name ?? selected[0].institution).replace(
+			/\s+Bank$/i,
+			''
+		);
+		const product = selected[0].productName ?? '';
+		const kind = selected[0].type === 'credit' ? 'credit card' : 'savings account';
+		const name = [product.toLowerCase().startsWith(bank.toLowerCase()) ? '' : bank, product, kind]
+			.filter(Boolean)
+			.join(' ');
 		const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 		return {
 			message: `${added ? 'Added' : 'Updated'} ${name}${savedPdfs ? `, saved ${plural(savedPdfs, 'statement')}` : ''}, imported ${plural(importedTxns, 'transaction')}.`,
