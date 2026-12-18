@@ -122,25 +122,25 @@ export const INSTITUTIONS: Record<string, Institution> = {
 			pdfPasswordHint: 'Your date of birth as DDMM or DDMMYYYY.'
 		}
 	},
-	// TODO(#42): Yes Bank has no statement parser yet, so it is disabled. Re-enable once one exists.
-	// TODO: not sure of these Yes Bank senders (old r/CreditCardsIndia thread said estatement@yesbank.in for statements and alerts@yesbank.in for "statement generated" notices; moved to bank.in by assumption), verify against a real email: estatement@yes.bank.in, alerts@yes.bank.in
-	// 'YES BANK': {
-	// 	name: 'Yes Bank',
-	// 	match: ['YESBANK', 'YES BANK'],
-	// 	logo: '/institution-logos/yes-bank.png',
-	// 	savings: {
-	// 		pdfPassword: nameDobYearRule,
-	// 		pdfPasswordHint:
-	// 			'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
-	// 	},
-	// 	credit: {
-	// 		statementSender: 'estatement@yes.bank.in',
-	// 		beta: true,
-	// 		pdfPassword: nameDobYearRule,
-	// 		pdfPasswordHint:
-	// 			'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
-	// 	}
-	// },
+	// TODO(#42): Yes Bank has no statement parser yet, so every statement found shows "Unrecognized format"; write one from a real PDF.
+	'YES BANK': {
+		name: 'Yes Bank',
+		match: ['YESBANK', 'YES BANK'],
+		logo: '/institution-logos/yes-bank.png',
+		savings: {
+			pdfPassword: nameDobYearRule,
+			pdfPasswordHint:
+				'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
+		},
+		credit: {
+			// TODO: not sure this is the correct sender for Yes Bank statements (an old r/CreditCardsIndia thread said estatement@yesbank.in; moved to bank.in by assumption), verify against a real email
+			statementSender: 'estatement@yes.bank.in',
+			beta: true,
+			pdfPassword: nameDobYearRule,
+			pdfPasswordHint:
+				'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
+		}
+	},
 	'INDUSIND BANK': {
 		name: 'IndusInd Bank',
 		match: ['INDUSIND'],
