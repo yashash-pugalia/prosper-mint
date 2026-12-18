@@ -11,9 +11,9 @@ import {
 import {
 	getCandidatePdfPasswords,
 	getSavedAccountPdfPasswords,
-	inferAccountTypeFromHeader,
-	inferInstitutionFromSender
+	inferAccountTypeFromHeader
 } from './pdfPasswords';
+import { inferInstitution } from '#lib/institutions.ts';
 import { decryptPdfBytes } from './pdfDecrypt';
 import { buildStatementStorageKey, isR2Configured, putPdfObject, sha256Hex } from './r2';
 import {
@@ -23,43 +23,24 @@ import {
 	transactionTable,
 	userTable
 } from './schema';
+import { senderFor, type AccountKind } from '#lib/institutions.ts';
 import { parseStatementPdf, type ParsedAccountCandidate } from './statementParser';
 
 export const DEFAULT_STATEMENT_QUERY = 'from:(bank.in) has:attachment filename:pdf newer_than:90d';
 
-// Exact sender addresses per bank. Empty = unknown, add the exact "From" address before syncing that bank.
-const SENDERS = {
-	statement: {
-		savings: {
-			'HDFC BANK': 'hdfcbanksmartstatement@hdfcbank.bank.in',
-			'DCB BANK': 'bankstatement@dcb.bank.in',
-			'STATE BANK OF INDIA': 'cbssbi.cas@alerts.sbi.bank.in'
-		} as Record<string, string>,
-		credit: {
-			'HDFC BANK': 'Emailstatements.cards@hdfcbank.bank.in',
-			'ICICI BANK': 'credit_cards@icici.bank.in',
-			'AXIS BANK': 'cc.statements@axis.bank.in',
-			'KOTAK MAHINDRA BANK': 'cardstatement@kotak.bank.in',
-			'IDFC FIRST BANK': 'statement@idfcfirst.bank.in',
-			'INDUSIND BANK': 'creditcard.estatements@indusind.com'
-		} as Record<string, string>
-	},
-	txAlert: {
-		savings: {
-			'HDFC BANK': 'alerts@hdfcbank.bank.in'
-		} as Record<string, string>,
-		credit: {
-			'HDFC BANK': 'alerts@hdfcbank.bank.in',
-			'AMERICAN EXPRESS': 'donotreply@communication.americanexpress.co.in'
-		} as Record<string, string>
-	}
-};
-
 /** Exact sender addresses for the accounts' bank + type (savings/credit); unknown ones are skipped. */
 export function senderAddresses(accounts: AccountRow[], kind: 'statement' | 'txAlert'): string[] {
-	const maps: Record<string, Record<string, string>> = SENDERS[kind];
 	return [
-		...new Set(accounts.map((a) => maps[a.type]?.[a.institution.toUpperCase()]).filter(Boolean))
+		...new Set(
+			accounts.flatMap(
+				(a) =>
+					senderFor(
+						a.institution,
+						a.type as AccountKind,
+						kind === 'statement' ? 'statementSender' : 'txAlertSender'
+					) ?? []
+			)
+		)
 	];
 }
 
@@ -101,7 +82,8 @@ function findMatchingStatementAccount(
 		(account) =>
 			account.type === item.type &&
 			account.institution === item.institution.toUpperCase() &&
-			account.accountNo.slice(-4) === item.accountNo.slice(-4)
+			// SBI Card shows only the last 2 digits, so match by suffix
+			account.accountNo.endsWith(item.accountNo.slice(-4))
 	);
 }
 
@@ -315,8 +297,7 @@ export async function persistStatementRecordAndPdf(opts: {
 					.set({
 						amount: t.amount,
 						createdAt: new Date(t.date),
-						merchant: t.merchant,
-						notes: t.description
+						merchant: t.merchant
 					})
 					.where(eq(transactionTable.id, alert.id));
 				continue;
@@ -327,7 +308,6 @@ export async function persistStatementRecordAndPdf(opts: {
 				userId: opts.userId,
 				createdAt: new Date(t.date),
 				merchant: t.merchant,
-				notes: t.description,
 				tag: t.tag ?? null,
 				excludeFromCashflow: Boolean(t.excludeFromCashflow),
 				source: opts.source,
@@ -444,7 +424,7 @@ export async function syncStatementsForConnection(opts: {
 	for (const email of pending) {
 		try {
 			const { filename, bytes } = await fetchPdfAttachment(accessToken, email.id);
-			const institution = inferInstitutionFromSender(email.from);
+			const institution = inferInstitution(email.from);
 			const accountType = inferAccountTypeFromHeader(`${email.from} ${email.subject} ${filename}`);
 			const passwords = getCandidatePdfPasswords({
 				name: opts.user.name,

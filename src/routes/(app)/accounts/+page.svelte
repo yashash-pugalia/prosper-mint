@@ -11,6 +11,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
+	import { ALL_STATEMENTS_QUERY, STATEMENT_PROVIDERS } from '#lib/institutions.ts';
 	import { SUPPORT_EMAIL } from '#lib/support.ts';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { onMount, untrack } from 'svelte';
@@ -29,58 +30,15 @@
 	let accountTypeFilter = $state<'all' | 'savings' | 'credit' | 'cash'>('all');
 
 	const PROVIDERS = [
-		{ id: 'ALL', label: 'All Supported Banks & Cards', supports: [], query: '' },
 		{
-			id: 'HDFC BANK',
-			label: 'HDFC Bank',
-			supports: ['credit', 'savings'],
-			query:
-				'from:Emailstatements.cards@hdfcbank.bank.in has:attachment filename:pdf newer_than:90d'
+			id: 'ALL',
+			label: 'All Supported Banks & Cards',
+			supports: [],
+			beta: [] as string[],
+			query: ALL_STATEMENTS_QUERY
 		},
-		{
-			id: 'ICICI BANK',
-			label: 'ICICI Bank',
-			supports: ['credit'],
-			query: 'from:credit_cards@icici.bank.in has:attachment filename:pdf newer_than:90d'
-		},
-		{
-			id: 'STATE BANK OF INDIA',
-			label: 'State Bank of India',
-			supports: ['savings'],
-			query: 'from:cbssbi.cas@alerts.sbi.bank.in has:attachment filename:pdf newer_than:90d'
-		},
-		{
-			id: 'AXIS BANK',
-			label: 'Axis Bank',
-			supports: ['credit'],
-			query: 'from:cc.statements@axis.bank.in has:attachment filename:pdf newer_than:90d'
-		},
-		{
-			id: 'KOTAK MAHINDRA BANK',
-			label: 'Kotak Mahindra Bank',
-			supports: ['credit'],
-			query: 'from:cardstatement@kotak.bank.in has:attachment filename:pdf newer_than:90d'
-		},
-		{
-			id: 'IDFC FIRST BANK',
-			label: 'IDFC FIRST Bank',
-			supports: ['credit'],
-			query: 'from:statement@idfcfirst.bank.in has:attachment filename:pdf newer_than:90d'
-		},
-		{
-			id: 'DCB BANK',
-			label: 'DCB Bank',
-			supports: ['savings'],
-			query: 'from:bankstatement@dcb.bank.in has:attachment filename:pdf newer_than:90d'
-		},
-		{
-			id: 'INDUSIND BANK',
-			label: 'IndusInd Bank',
-			supports: ['credit'],
-			query: 'from:creditcard.estatements@indusind.com has:attachment filename:pdf newer_than:90d'
-		}
-	] as const;
-
+		...STATEMENT_PROVIDERS
+	];
 	const selectedProvider = $derived(
 		PROVIDERS.find((p) => p.id === selectedProviderId) ?? PROVIDERS[0]
 	);
@@ -1505,7 +1463,9 @@
 						<span class="ml-auto flex gap-1 shrink-0">
 							{#each provider.supports as kind}
 								<Badge variant="outline" class="text-[10px]">
-									{kind === 'credit' ? 'Credit Card' : 'Savings'}
+									{kind === 'credit' ? 'Credit Card' : 'Savings'}{provider.beta.includes(kind)
+										? ' · Beta'
+										: ''}
 								</Badge>
 							{/each}
 						</span>
@@ -1757,8 +1717,7 @@
 					<p class="w-full text-[11px] text-muted-foreground">
 						Tip: Adding your DOB and phone number on your
 						<a href="/profile" class="underline hover:text-foreground">Profile page</a>
-						helps auto-unlock statements for supported banks (e.g. HDFC, SBI) — more banks are being added
-						case by case.
+						helps auto-unlock password-protected statements for most supported banks.
 					</p>
 					{#if discovery.lockedSubjects.length > 0}
 						<div

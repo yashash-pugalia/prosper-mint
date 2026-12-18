@@ -13,9 +13,9 @@ import {
 	getCandidatePdfPasswords,
 	getPdfPasswordHint,
 	getSavedAccountPdfPasswords,
-	inferAccountTypeFromHeader,
-	inferInstitutionFromSender
+	inferAccountTypeFromHeader
 } from '#lib/server/pdfPasswords.ts';
+import { ALL_STATEMENTS_QUERY, getInstitution, inferInstitution } from '#lib/institutions.ts';
 import { decryptPdfBytes } from '#lib/server/pdfDecrypt.ts';
 import { parseStatementPdf, type ParsedAccountCandidate } from '#lib/server/statementParser.ts';
 import {
@@ -138,7 +138,6 @@ async function syncTxAlertsForConnection(opts: {
 				amount: alert.amount,
 				createdAt: alert.date,
 				merchant: alert.merchant,
-				notes: alert.notes,
 				tag: alert.tag,
 				excludeFromCashflow: alert.excludeFromCashflow,
 				source: 'email',
@@ -638,7 +637,7 @@ export const actions = {
 		if (!userId) return fail(401, { message: 'Unauthorized' });
 
 		const formData = await request.formData();
-		const query = formData.get('query')?.toString().trim() || DEFAULT_STATEMENT_QUERY;
+		const query = formData.get('query')?.toString().trim() || ALL_STATEMENTS_QUERY;
 		const customPassword = formData.get('customPassword')?.toString() || null;
 		let perEmailPasswords: Record<string, string> = {};
 		try {
@@ -682,7 +681,7 @@ export const actions = {
 						lockedItems: emails.map((e) => ({
 							id: e.id,
 							subject: e.subject,
-							institution: inferInstitutionFromSender(e.from)
+							institution: inferInstitution(e.from)
 						})),
 						lockedHints: [] as string[],
 						errors: [] as string[]
@@ -699,7 +698,7 @@ export const actions = {
 			const scanEmail = async (email: (typeof emails)[number]) => {
 				try {
 					const { filename, bytes } = await fetchPdfAttachment(accessToken, email.id);
-					const institution = inferInstitutionFromSender(email.from);
+					const institution = inferInstitution(email.from);
 					const accountType = inferAccountTypeFromHeader(
 						`${email.from} ${email.subject} ${filename}`
 					);
@@ -741,12 +740,15 @@ export const actions = {
 					};
 				} catch (err) {
 					if (err instanceof Error && err.message === 'PDF_PASSWORD_FAILED') {
-						const institution = inferInstitutionFromSender(email.from);
+						const institution = inferInstitution(email.from);
 						return {
 							locked: email.subject,
 							lockedId: email.id,
 							lockedInstitution: institution,
-							hint: getPdfPasswordHint(institution)
+							hint: getPdfPasswordHint(
+								institution,
+								inferAccountTypeFromHeader(`${email.from} ${email.subject}`)
+							)
 						};
 					} else {
 						const msg = err instanceof Error ? err.message : String(err);
@@ -830,7 +832,6 @@ export const actions = {
 		const r2Enabled = isR2Configured();
 
 		let added = 0;
-		let updated = 0;
 		let importedTxns = 0;
 		let savedPdfs = 0;
 
@@ -844,7 +845,6 @@ export const actions = {
 				pdfPassword: accountPdfPassword
 			});
 			if (created) added++;
-			else updated++;
 
 			const statements = [item, ...(item.extraStatements ?? [])];
 			for (const stmt of statements) {
@@ -921,8 +921,18 @@ export const actions = {
 			}
 		}
 
+		// One account per call, so name it: "ICICI Coral credit card" (the bank is skipped when the product name already starts with it).
+		const inst = getInstitution(selected[0].institution);
+		const bank =
+			inst?.shortName ?? (inst?.name ?? selected[0].institution).replace(/\s+Bank$/i, '');
+		const product = selected[0].productName ?? '';
+		const kind = selected[0].type === 'credit' ? 'credit card' : 'savings account';
+		const name = [product.toLowerCase().startsWith(bank.toLowerCase()) ? '' : bank, product, kind]
+			.filter(Boolean)
+			.join(' ');
+		const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 		return {
-			message: `Added ${added} account(s)${updated ? `, updated ${updated}` : ''}${savedPdfs ? `, saved ${savedPdfs} PDF(s)` : ''}, imported ${importedTxns} transaction(s).`,
+			message: `${added ? 'Added' : 'Updated'} ${name}${savedPdfs ? `, saved ${plural(savedPdfs, 'statement')}` : ''}, imported ${plural(importedTxns, 'transaction')}.`,
 			confirmedAccount: {
 				type: selected[0].type,
 				institution: selected[0].institution,

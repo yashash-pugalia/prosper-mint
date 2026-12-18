@@ -1,12 +1,12 @@
 import { inferTransactionMeta } from '#lib/categories.ts';
+import { senderFor, type InstitutionKey } from '#lib/institutions.ts';
 
 export interface ParsedTxAlert {
 	accountType: 'savings' | 'credit';
-	institution: string;
+	institution: InstitutionKey;
 	last4: string;
 	amount: number; // negative = debit, positive = credit
 	merchant: string;
-	notes: string;
 	tag: string | null;
 	excludeFromCashflow: boolean;
 	availableBalance: number | null;
@@ -46,13 +46,15 @@ function build(
 	const meta = inferTransactionMeta(`${a.merchant} ${input.subject}`, a.amount);
 	return {
 		...a,
-		notes: input.subject,
 		tag: meta.tag,
 		excludeFromCashflow: meta.excludeFromCashflow,
 		availableBalance: null,
 		availableLimit: null
 	};
 }
+
+/** Masked UPI ids come with a bank-chosen run of stars; collapse to two so they read the same everywhere. */
+const maskVpa = (vpa: string) => vpa.replace(/^\*+/, '**');
 
 const AMT = String.raw`(?:Rs\.?|INR)\s*([\d,]+(?:\.\d{1,2})?)`;
 const DMY = /\b(\d{2})-(\d{2})-(\d{2,4})\b/;
@@ -66,7 +68,9 @@ function parseHdfcSavingsTxAlert(input: AlertInput): ParsedTxAlert | null {
 	if (!m) return null;
 	const upi = text.match(/\bVPA\s+(\S+)/i);
 	const imps = text.match(/credited to the account ending\s+[x*]*(\d{4}) via (\w+)/i);
-	const merchant = upi?.[1] ?? (imps ? `${imps[2]} to a/c ${imps[1]}` : input.subject.slice(0, 60));
+	const merchant =
+		(upi && maskVpa(upi[1])) ??
+		(imps ? `${imps[2]} to a/c ${imps[1]}` : input.subject.slice(0, 60));
 	return build(input, {
 		accountType: 'savings',
 		institution: 'HDFC BANK',
@@ -92,7 +96,7 @@ function parseHdfcCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
 		institution: 'HDFC BANK',
 		last4: m[2],
 		amount: -num(m[1]),
-		merchant: text.match(/\bPaid to\s+(\S+)/i)?.[1] ?? input.subject.slice(0, 60),
+		merchant: maskVpa(text.match(/\bPaid to\s+(\S+)/i)?.[1] ?? input.subject.slice(0, 60)),
 		date: alertDate(text.match(new RegExp(`\\bDate:\\s*${DMY.source}`)), input.dateHeader)
 	});
 }
@@ -114,15 +118,19 @@ function parseAmexCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
 	});
 }
 
-/** Routes by exact sender address; a sender with no parser here yields null (not synced). */
+const isFrom = (from: string, address?: string) =>
+	!!address &&
+	(from.trim() === address.toLowerCase() || from.includes(`<${address.toLowerCase()}>`));
+
+/** Routes by exact sender address (from the institutions registry); a sender with no parser here yields null (not synced). */
 export function parseTxAlertEmail(input: AlertInput): ParsedTxAlert | null {
 	const from = input.from.toLowerCase();
-	if (from.includes('<alerts@hdfcbank.bank.in>') || from.trim() === 'alerts@hdfcbank.bank.in') {
+	if (isFrom(from, senderFor('HDFC BANK', 'credit', 'txAlertSender'))) {
 		return /credit card/i.test(input.body)
 			? parseHdfcCreditTxAlert(input)
 			: parseHdfcSavingsTxAlert(input);
 	}
-	if (from.includes('donotreply@communication.americanexpress.co.in')) {
+	if (isFrom(from, senderFor('AMERICAN EXPRESS', 'credit', 'txAlertSender'))) {
 		return parseAmexCreditTxAlert(input);
 	}
 	return null;
