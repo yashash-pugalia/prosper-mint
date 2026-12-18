@@ -928,6 +928,15 @@ test('institution registry: logos exist, inference, senders and Add Account prov
 	assert.deepEqual(STATEMENT_PROVIDERS.find((p) => p.id === 'HDFC BANK')?.beta, ['savings']);
 	assert.ok(!STATEMENT_PROVIDERS.some((p) => p.id === 'AMERICAN EXPRESS'));
 	assert.deepEqual(STATEMENT_PROVIDERS.find((p) => p.id === 'YES BANK')?.beta, ['credit']);
+	// Yes Bank credit cards unlock with the DOB as DDMMYYYY only
+	assert.deepEqual(
+		getCandidatePdfPasswords({
+			...{ name: 'Jonathan', dob: '1990-02-03' },
+			institution: 'YES BANK',
+			accountType: 'credit'
+		}),
+		['03021990']
+	);
 	// No rule (SBI Card, unknown bank) means ask the user, never try other banks' formats
 	const me = { name: 'Jonathan', dob: '1990-02-03', phone: '9876512345' };
 	assert.deepEqual(getCandidatePdfPasswords({ ...me, institution: 'FEDERAL BANK' }), []);

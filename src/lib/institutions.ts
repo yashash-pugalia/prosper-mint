@@ -49,6 +49,7 @@ const iciciRule: PasswordRule = ({ first4, ddmm }) =>
 	first4.length === 4 && ddmm
 		? [`${first4.toLowerCase()}${ddmm}`, `${first4.toUpperCase()}${ddmm}`]
 		: [];
+const dobYearRule: PasswordRule = ({ ddmmyyyy }) => (ddmmyyyy ? [ddmmyyyy] : []);
 const idfcRule: PasswordRule = ({ ddmm, ddmmyyyy }) => (ddmm ? [ddmm, ddmmyyyy] : []);
 const sbiRule: PasswordRule = (ctx) => [
 	...(ctx.mobileLast5 && ctx.ddmmyy ? [`${ctx.mobileLast5}${ctx.ddmmyy}`] : []),
@@ -136,9 +137,8 @@ export const INSTITUTIONS: Record<string, Institution> = {
 			// TODO: not sure this is the correct sender for Yes Bank statements (an old r/CreditCardsIndia thread said estatement@yesbank.in; moved to bank.in by assumption), verify against a real email
 			statementSender: 'estatement@yes.bank.in',
 			beta: true,
-			pdfPassword: nameDobYearRule,
-			pdfPasswordHint:
-				'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
+			pdfPassword: dobYearRule,
+			pdfPasswordHint: 'Your date of birth as DDMMYYYY.'
 		}
 	},
 	'INDUSIND BANK': {
