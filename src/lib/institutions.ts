@@ -196,17 +196,17 @@ export const INSTITUTIONS: Record<string, Institution> = {
 		logo: '/institution-logos/au-small-finance-bank.png'
 	},
 	'BANK OF BARODA': {
-		name: 'Bank Of Baroda',
+		name: 'Bank of Baroda',
 		match: ['BANK OF BARODA'],
 		logo: '/institution-logos/bank-of-baroda.png'
 	},
 	'BANK OF INDIA': {
-		name: 'Bank Of India',
+		name: 'Bank of India',
 		match: ['BANK OF INDIA'],
 		logo: '/institution-logos/bank-of-india.png'
 	},
 	'BANK OF MAHARASHTRA': {
-		name: 'Bank Of Maharashtra',
+		name: 'Bank of Maharashtra',
 		match: ['BANK OF MAHARASHTRA'],
 		logo: '/institution-logos/bank-of-maharashtra.png'
 	},
@@ -286,7 +286,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
 		logo: '/institution-logos/uco-bank.png'
 	},
 	'UNION BANK OF INDIA': {
-		name: 'Union Bank Of India',
+		name: 'Union Bank of India',
 		match: ['UNION BANK OF INDIA'],
 		logo: '/institution-logos/union-bank-of-india.png'
 	}
