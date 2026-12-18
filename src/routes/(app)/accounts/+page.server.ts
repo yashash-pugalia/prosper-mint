@@ -15,7 +15,7 @@ import {
 	getSavedAccountPdfPasswords,
 	inferAccountTypeFromHeader
 } from '#lib/server/pdfPasswords.ts';
-import { ALL_STATEMENTS_QUERY, inferInstitution } from '#lib/institutions.ts';
+import { ALL_STATEMENTS_QUERY, getInstitution, inferInstitution } from '#lib/institutions.ts';
 import { decryptPdfBytes } from '#lib/server/pdfDecrypt.ts';
 import { parseStatementPdf, type ParsedAccountCandidate } from '#lib/server/statementParser.ts';
 import {
@@ -832,7 +832,6 @@ export const actions = {
 		const r2Enabled = isR2Configured();
 
 		let added = 0;
-		let updated = 0;
 		let importedTxns = 0;
 		let savedPdfs = 0;
 
@@ -846,7 +845,6 @@ export const actions = {
 				pdfPassword: accountPdfPassword
 			});
 			if (created) added++;
-			else updated++;
 
 			const statements = [item, ...(item.extraStatements ?? [])];
 			for (const stmt of statements) {
@@ -923,8 +921,13 @@ export const actions = {
 			}
 		}
 
+		// One account per call, so name it: "Yes Niyo (Yes Bank)".
+		const bank = getInstitution(selected[0].institution)?.name ?? selected[0].institution;
+		const product = selected[0].productName;
+		const name = product && product !== bank ? `${product} (${bank})` : bank;
+		const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 		return {
-			message: `Added ${added} account(s)${updated ? `, updated ${updated}` : ''}${savedPdfs ? `, saved ${savedPdfs} PDF(s)` : ''}, imported ${importedTxns} transaction(s).`,
+			message: `${added ? 'Added' : 'Updated'} ${name}${savedPdfs ? `, saved ${plural(savedPdfs, 'statement')}` : ''}, imported ${plural(importedTxns, 'transaction')}.`,
 			confirmedAccount: {
 				type: selected[0].type,
 				institution: selected[0].institution,
