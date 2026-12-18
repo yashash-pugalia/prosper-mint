@@ -951,7 +951,8 @@ test('institution registry: logos exist, inference, senders and Add Account prov
 		getCandidatePdfPasswords({ ...me, institution: 'STATE BANK OF INDIA', accountType: 'credit' }),
 		[]
 	);
-	assert.deepEqual(getCandidatePdfPasswords({ ...me, institution: null }), []);
+	// Unknown bank (manual upload): every rule's profile-derived candidates, including Yes Bank's DDMMYYYY
+	assert.ok(getCandidatePdfPasswords({ ...me, institution: null }).includes('03021990'));
 	// HDFC savings never auto-unlocks or guesses from DOB
 	assert.deepEqual(
 		getCandidatePdfPasswords({
