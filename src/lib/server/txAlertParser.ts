@@ -47,13 +47,17 @@ function build(
 	const meta = inferTransactionMeta(`${a.merchant} ${input.subject}`, a.amount);
 	return {
 		...a,
-		notes: input.subject,
+		// Alert subjects are generic boilerplate ("You have done a UPI txn"), so they make poor notes.
+		notes: '',
 		tag: meta.tag,
 		excludeFromCashflow: meta.excludeFromCashflow,
 		availableBalance: null,
 		availableLimit: null
 	};
 }
+
+/** Masked UPI ids come with a bank-chosen run of stars; collapse to two so they read the same everywhere. */
+const maskVpa = (vpa: string) => vpa.replace(/^\*+/, '**');
 
 const AMT = String.raw`(?:Rs\.?|INR)\s*([\d,]+(?:\.\d{1,2})?)`;
 const DMY = /\b(\d{2})-(\d{2})-(\d{2,4})\b/;
@@ -67,7 +71,9 @@ function parseHdfcSavingsTxAlert(input: AlertInput): ParsedTxAlert | null {
 	if (!m) return null;
 	const upi = text.match(/\bVPA\s+(\S+)/i);
 	const imps = text.match(/credited to the account ending\s+[x*]*(\d{4}) via (\w+)/i);
-	const merchant = upi?.[1] ?? (imps ? `${imps[2]} to a/c ${imps[1]}` : input.subject.slice(0, 60));
+	const merchant =
+		(upi && maskVpa(upi[1])) ??
+		(imps ? `${imps[2]} to a/c ${imps[1]}` : input.subject.slice(0, 60));
 	return build(input, {
 		accountType: 'savings',
 		institution: 'HDFC BANK',
@@ -93,7 +99,7 @@ function parseHdfcCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
 		institution: 'HDFC BANK',
 		last4: m[2],
 		amount: -num(m[1]),
-		merchant: text.match(/\bPaid to\s+(\S+)/i)?.[1] ?? input.subject.slice(0, 60),
+		merchant: maskVpa(text.match(/\bPaid to\s+(\S+)/i)?.[1] ?? input.subject.slice(0, 60)),
 		date: alertDate(text.match(new RegExp(`\\bDate:\\s*${DMY.source}`)), input.dateHeader)
 	});
 }

@@ -246,7 +246,8 @@ UPI Transaction Reference Number: 465310092564`
 	assert.equal(rupayCcUpiAlert.institution, 'HDFC BANK');
 	assert.equal(rupayCcUpiAlert.last4, '5121');
 	assert.equal(rupayCcUpiAlert.amount, -3936);
-	assert.equal(rupayCcUpiAlert.merchant, '******ITCH@ybl');
+	assert.equal(rupayCcUpiAlert.merchant, '**ITCH@ybl');
+	assert.equal(rupayCcUpiAlert.notes, '');
 
 	const hdfcSavingsUpi = parseTxAlertEmail({
 		from: 'HDFC Bank InstaAlerts <alerts@hdfcbank.bank.in>',
@@ -256,7 +257,7 @@ UPI Transaction Reference Number: 465310092564`
 	assert.ok(hdfcSavingsUpi);
 	assert.equal(hdfcSavingsUpi.accountType, 'savings');
 	assert.equal(hdfcSavingsUpi.last4, '1601');
-	assert.equal(hdfcSavingsUpi.merchant, '**************.brk@validicici');
+	assert.equal(hdfcSavingsUpi.merchant, '**.brk@validicici');
 	assert.equal(hdfcSavingsUpi.date.toISOString().slice(0, 10), '2026-12-04');
 
 	const hdfcImps = parseTxAlertEmail({
