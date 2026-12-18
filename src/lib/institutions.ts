@@ -16,8 +16,6 @@ export type PasswordRule = (ctx: PasswordContext) => string[];
 export interface KindConfig {
 	/** Exact "From" address of statement emails. */
 	statementSender?: string;
-	/** Domain-wide fallback until a real email confirms the exact statementSender. */
-	statementSenderDomains?: string[];
 	/** Exact "From" address of transaction alert emails. */
 	txAlertSender?: string;
 	/** Parser exists but is not validated on real PDFs. */
@@ -123,7 +121,8 @@ export const INSTITUTIONS: Record<string, Institution> = {
 			pdfPasswordHint: 'Your date of birth as DDMM or DDMMYYYY.'
 		}
 	},
-	// TODO(#42): Yes Bank has no statement parser yet, so it is disabled (old r/CreditCardsIndia thread: estatement@yesbank.in, alerts@yesbank.in; unverified). Re-enable once both exist.
+	// TODO(#42): Yes Bank has no statement parser yet, so it is disabled. Re-enable once one exists.
+	// TODO: not sure of these Yes Bank senders (old r/CreditCardsIndia thread said estatement@yesbank.in for statements and alerts@yesbank.in for "statement generated" notices; moved to bank.in by assumption), verify against a real email: estatement@yes.bank.in, alerts@yes.bank.in
 	// 'YES BANK': {
 	// 	name: 'Yes Bank',
 	// 	match: ['YESBANK', 'YES BANK'],
@@ -167,14 +166,20 @@ export const INSTITUTIONS: Record<string, Institution> = {
 			pdfPasswordHint:
 				'Last 5 digits of your registered mobile + DDMMYY of your date of birth, or DDMMYYYY.'
 		},
-		// TODO: replace the domain with SBI Card's exact statement sender once a real email confirms it (an old r/CreditCardsIndia thread says Statements@sbicard.com)
-		credit: { statementSenderDomains: ['sbicard.com'], beta: true }
+		credit: {
+			// TODO: not sure this is the correct sender for SBI Card statements (from an old r/CreditCardsIndia thread), verify against a real email
+			statementSender: 'Statements@sbicard.com',
+			beta: true
+		}
 	},
 	'FEDERAL BANK': {
 		name: 'Federal Bank',
 		match: ['FEDERAL'],
-		// TODO: replace the domains with Federal's exact statement sender once a real email confirms it (an old r/CreditCardsIndia thread says fedmail@federalbank.co.in)
-		credit: { statementSenderDomains: ['federalbank.co.in', 'federal.bank.in'], beta: true }
+		credit: {
+			// TODO: not sure this is the correct sender for Federal statements (the thread says fedmail@federalbank.co.in; moved to the new bank.in domain by assumption), verify against a real email
+			statementSender: 'fedmail@federal.bank.in',
+			beta: true
+		}
 	}
 };
 
@@ -215,27 +220,17 @@ export function passwordRuleFor(
 	return rules.includes(null) ? null : undefined;
 }
 
-/** Statement senders for an institution + type: the exact address plus any fallback domains. Shared by Add Account and background sync. */
-export function statementSendersFor(institution: string, type: AccountKind): string[] {
-	const cfg = getInstitution(institution)?.[type];
-	return [cfg?.statementSender, ...(cfg?.statementSenderDomains ?? [])].filter(
-		(s): s is string => !!s
-	);
-}
-
 /** Gmail query for the statement PDFs of the given institutions (both account types). */
 export function statementProviderQuery(...institutions: string[]): string {
 	const senders = institutions.flatMap((i) =>
-		(['savings', 'credit'] as const).flatMap((t) => statementSendersFor(i, t))
+		(['savings', 'credit'] as const).map((t) => senderFor(i, t, 'statementSender'))
 	);
-	return `from:(${senders.join(' OR ')}) has:attachment filename:pdf newer_than:90d`;
+	return `from:(${senders.filter(Boolean).join(' OR ')}) has:attachment filename:pdf newer_than:90d`;
 }
 
 /** Add Account list: every institution with a statement sender, so a new entry shows up automatically. */
 export const STATEMENT_PROVIDERS = Object.entries(INSTITUTIONS).flatMap(([id, inst]) => {
-	const kinds = (['savings', 'credit'] as const).filter(
-		(t) => inst[t]?.statementSender || inst[t]?.statementSenderDomains
-	);
+	const kinds = (['savings', 'credit'] as const).filter((t) => inst[t]?.statementSender);
 	return kinds.length
 		? [
 				{

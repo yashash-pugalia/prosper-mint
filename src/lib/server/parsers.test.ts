@@ -6,8 +6,7 @@ import {
 	STATEMENT_PROVIDERS,
 	inferInstitution,
 	senderFor,
-	statementProviderQuery,
-	statementSendersFor
+	statementProviderQuery
 } from '#lib/institutions.ts';
 import test from 'node:test';
 import { inferTransactionMeta } from '../categories';
@@ -875,10 +874,13 @@ test('institution registry: logos exist, inference, senders and Add Account prov
 	assert.equal(senderFor('ICICI BANK', 'savings', 'statementSender'), undefined);
 	assert.match(
 		statementProviderQuery('STATE BANK OF INDIA'),
-		/cbssbi\.cas@alerts\.sbi\.bank\.in OR sbicard\.com/
+		/cbssbi\.cas@alerts\.sbi\.bank\.in OR Statements@sbicard\.com/
 	);
 	assert.doesNotMatch(ALL_STATEMENTS_QUERY, /\(bank\.in/);
-	assert.match(ALL_STATEMENTS_QUERY, /Emailstatements\.cards@hdfcbank\.bank\.in.*sbicard\.com/);
+	assert.match(
+		ALL_STATEMENTS_QUERY,
+		/Emailstatements\.cards@hdfcbank\.bank\.in.*Statements@sbicard\.com.*fedmail@federal\.bank\.in/
+	);
 	const sbi = STATEMENT_PROVIDERS.find((p) => p.id === 'STATE BANK OF INDIA');
 	assert.deepEqual(sbi?.supports, ['savings', 'credit']);
 	assert.deepEqual(sbi?.beta, ['credit']);
@@ -891,10 +893,6 @@ test('institution registry: logos exist, inference, senders and Add Account prov
 		[]
 	);
 	assert.deepEqual(getCandidatePdfPasswords({ ...me, institution: null }), []);
-	assert.deepEqual(statementSendersFor('FEDERAL BANK', 'credit'), [
-		'federalbank.co.in',
-		'federal.bank.in'
-	]);
 	// HDFC savings never auto-unlocks or guesses from DOB
 	assert.deepEqual(
 		getCandidatePdfPasswords({
