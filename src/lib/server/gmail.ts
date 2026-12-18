@@ -3,7 +3,7 @@ import { Google } from 'arctic';
 import { eq } from 'drizzle-orm';
 import { decryptSecret, encryptSecret } from './crypto';
 import { db } from './db';
-import { parseBankAlertEmail, type ParsedEmailAlert } from './emailAlertParser';
+import { parseTxAlertEmail, type ParsedTxAlert } from './txAlertParser';
 import { gmailConnectionTable } from './schema';
 
 export { extractPdfText } from './pdfText';
@@ -242,21 +242,21 @@ function extractBodyText(part?: FullGmailPart): string {
 	return '';
 }
 
-export interface SyncedGmailAlert {
+export interface SyncedTxAlert {
 	messageId: string;
 	receivedAt: Date;
-	alert: ParsedEmailAlert;
+	alert: ParsedTxAlert;
 }
 
 /** Searches and parses bank alert emails in the requested date window. */
 // shortcut: 500 candidate alerts per sync, raise the cap if an active cycle exceeds this volume.
-export async function fetchBankAlertEmails(
+export async function fetchTxAlertEmails(
 	accessToken: string,
 	query: string,
 	maxResults = 500
-): Promise<SyncedGmailAlert[]> {
+): Promise<SyncedTxAlert[]> {
 	const emails = await searchGmailMessages(accessToken, query, maxResults);
-	const alerts: SyncedGmailAlert[] = [];
+	const alerts: SyncedTxAlert[] = [];
 	for (let i = 0; i < emails.length; i += 10) {
 		const parsedAlerts = await Promise.all(
 			emails.slice(i, i + 10).map(async ({ id, date }) => {
@@ -272,7 +272,7 @@ export async function fetchBankAlertEmails(
 				const getHeader = (name: string) =>
 					headers.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value ?? '';
 
-				const alert = parseBankAlertEmail({
+				const alert = parseTxAlertEmail({
 					subject: getHeader('Subject'),
 					from: getHeader('From'),
 					dateHeader: getHeader('Date'),
@@ -288,7 +288,7 @@ export async function fetchBankAlertEmails(
 					: null;
 			})
 		);
-		alerts.push(...parsedAlerts.filter((alert): alert is SyncedGmailAlert => Boolean(alert)));
+		alerts.push(...parsedAlerts.filter((alert): alert is SyncedTxAlert => Boolean(alert)));
 	}
 	return alerts;
 }
