@@ -217,7 +217,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
 		match: ['CANARA BANK'],
 		logo: '/institution-logos/canara-bank.png'
 	},
-	'HSBC': {
+	HSBC: {
 		name: 'HSBC',
 		match: ['HSBC'],
 		logo: '/institution-logos/hsbc.png'
