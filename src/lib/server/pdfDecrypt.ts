@@ -1,6 +1,6 @@
 import createQpdf from '@neslinesli93/qpdf-wasm';
-import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 interface QpdfRuntime {
 	callMain: (args: string[]) => number;
@@ -15,16 +15,15 @@ let qpdfPromise: Promise<QpdfRuntime> | null = null;
 let qpdfQueue: Promise<void> = Promise.resolve();
 let tempSeq = 0;
 
-function resolveQpdfWasmPath(): string {
-	// Fallback lets esbuild CJS test bundles resolve without import.meta.url.
-	const baseUrl = import.meta.url || pathToFileURL(`${process.cwd()}/package.json`).href;
-	return createRequire(baseUrl).resolve('@neslinesli93/qpdf-wasm/dist/qpdf.wasm');
-}
-
 function getQpdf(): Promise<QpdfRuntime> {
 	if (!qpdfPromise) {
-		const wasmPath = resolveQpdfWasmPath();
-		qpdfPromise = createQpdf({ locateFile: () => wasmPath }) as unknown as Promise<QpdfRuntime>;
+		// Literal cwd-relative path so Vercel's file tracer ships the wasm; a require.resolve() is invisible to it.
+		const wasmBinary = readFileSync(
+			join(process.cwd(), 'node_modules/@neslinesli93/qpdf-wasm/dist/qpdf.wasm')
+		);
+		qpdfPromise = (createQpdf as unknown as (o: { wasmBinary: Buffer }) => Promise<QpdfRuntime>)({
+			wasmBinary
+		});
 	}
 	return qpdfPromise;
 }
