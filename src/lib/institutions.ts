@@ -22,7 +22,7 @@ export interface KindConfig {
 	txAlertSender?: string;
 	/** Parser exists but is not validated on real PDFs. */
 	beta?: boolean;
-	/** Overrides the institution's pdfPassword for this account kind; null = no auto-unlock (and no DOB guessing). */
+	/** Statement PDF password candidates from the user's name, DOB and phone; null = never auto-unlock (nor guess from DOB). */
 	pdfPassword?: PasswordRule | null;
 }
 
@@ -32,8 +32,6 @@ export interface Institution {
 	match: string[];
 	/** Public path of the logo image; omit to show initials. */
 	logo?: string;
-	/** Statement PDF password candidates, derived from the user's name, DOB and phone. */
-	pdfPassword?: PasswordRule;
 	/** Shown when the password can't be derived. */
 	pdfPasswordHint?: string;
 	savings?: KindConfig;
@@ -49,6 +47,17 @@ const nameDobYearRule: PasswordRule = (ctx) => [
 	...(ctx.ddmmyyyy ? [ctx.ddmmyyyy] : [])
 ];
 
+const iciciRule: PasswordRule = ({ first4, ddmm }) =>
+	first4.length === 4 && ddmm
+		? [`${first4.toLowerCase()}${ddmm}`, `${first4.toUpperCase()}${ddmm}`]
+		: [];
+const idfcRule: PasswordRule = ({ ddmm, ddmmyyyy }) => (ddmm ? [ddmm, ddmmyyyy] : []);
+const sbiRule: PasswordRule = (ctx) => [
+	...(ctx.mobileLast5 && ctx.ddmmyy ? [`${ctx.mobileLast5}${ctx.ddmmyy}`] : []),
+	...(ctx.ddmmyyyy ? [ctx.ddmmyyyy] : []),
+	...(ctx.first4.length === 4 && ctx.ddmm ? [`${ctx.first4.toUpperCase()}${ctx.ddmm}`] : [])
+];
+
 const logo = (key: string) => `/bank-logos/${key}.png`;
 
 export const INSTITUTIONS = {
@@ -61,7 +70,6 @@ export const INSTITUTIONS = {
 		name: 'HDFC Bank',
 		match: ['HDFC'],
 		logo: logo('HDFC BANK'),
-		pdfPassword: nameDobRule,
 		savings: {
 			// TODO: not sure this is the correct sender for HDFC savings statements, verify against a real email
 			statementSender: 'hdfcbanksmartstatement@hdfcbank.bank.in',
@@ -70,52 +78,46 @@ export const INSTITUTIONS = {
 		},
 		credit: {
 			statementSender: 'Emailstatements.cards@hdfcbank.bank.in',
-			txAlertSender: 'alerts@hdfcbank.bank.in'
+			txAlertSender: 'alerts@hdfcbank.bank.in',
+			pdfPassword: nameDobRule
 		}
 	},
 	'ICICI BANK': {
 		name: 'ICICI Bank',
 		match: ['ICICI'],
 		logo: logo('ICICI BANK'),
-		pdfPassword: ({ first4, ddmm }) =>
-			first4.length === 4 && ddmm
-				? [`${first4.toLowerCase()}${ddmm}`, `${first4.toUpperCase()}${ddmm}`]
-				: [],
-		credit: { statementSender: 'credit_cards@icici.bank.in' }
+		credit: { statementSender: 'credit_cards@icici.bank.in', pdfPassword: iciciRule }
 	},
 	'AXIS BANK': {
 		name: 'Axis Bank',
 		match: ['AXIS'],
 		logo: logo('AXIS BANK'),
-		pdfPassword: nameDobYearRule,
-		credit: { statementSender: 'cc.statements@axis.bank.in' }
+		credit: { statementSender: 'cc.statements@axis.bank.in', pdfPassword: nameDobYearRule }
 	},
 	'KOTAK MAHINDRA BANK': {
 		name: 'Kotak Mahindra Bank',
 		match: ['KOTAK'],
 		logo: logo('KOTAK MAHINDRA BANK'),
-		pdfPassword: nameDobYearRule,
-		credit: { statementSender: 'cardstatement@kotak.bank.in' }
+		credit: { statementSender: 'cardstatement@kotak.bank.in', pdfPassword: nameDobYearRule }
 	},
 	'IDFC FIRST BANK': {
 		name: 'IDFC FIRST Bank',
 		match: ['IDFC'],
 		logo: logo('IDFC FIRST BANK'),
-		pdfPassword: ({ ddmm, ddmmyyyy }) => (ddmm ? [ddmm, ddmmyyyy] : []),
-		credit: { statementSender: 'statement@idfcfirst.bank.in' }
+		credit: { statementSender: 'statement@idfcfirst.bank.in', pdfPassword: idfcRule }
 	},
 	'YES BANK': {
 		name: 'Yes Bank',
 		match: ['YESBANK', 'YES BANK'],
 		logo: logo('YES BANK'),
-		pdfPassword: nameDobYearRule
+		savings: { pdfPassword: nameDobYearRule },
+		credit: { pdfPassword: nameDobYearRule }
 	},
 	'INDUSIND BANK': {
 		name: 'IndusInd Bank',
 		match: ['INDUSIND'],
 		logo: logo('INDUSIND BANK'),
-		pdfPassword: nameDobRule,
-		credit: { statementSender: 'creditcard.estatements@indusind.com' }
+		credit: { statementSender: 'creditcard.estatements@indusind.com', pdfPassword: nameDobRule }
 	},
 	'DCB BANK': {
 		name: 'DCB Bank',
@@ -127,14 +129,9 @@ export const INSTITUTIONS = {
 		name: 'State Bank of India',
 		match: ['SBI', 'STATE BANK', 'SBIN0', 'YONO'],
 		logo: logo('STATE BANK OF INDIA'),
-		pdfPassword: (ctx) => [
-			...(ctx.mobileLast5 && ctx.ddmmyy ? [`${ctx.mobileLast5}${ctx.ddmmyy}`] : []),
-			...(ctx.ddmmyyyy ? [ctx.ddmmyyyy] : []),
-			...(ctx.first4.length === 4 && ctx.ddmm ? [`${ctx.first4.toUpperCase()}${ctx.ddmm}`] : [])
-		],
-		savings: { statementSender: 'cbssbi.cas@alerts.sbi.bank.in' },
+		savings: { statementSender: 'cbssbi.cas@alerts.sbi.bank.in', pdfPassword: sbiRule },
 		// TODO: replace the domain with SBI Card's exact statement sender once a real email confirms it
-		credit: { statementSenderDomains: ['sbicard.com'], beta: true }
+		credit: { statementSenderDomains: ['sbicard.com'], beta: true, pdfPassword: sbiRule }
 	},
 	'FEDERAL BANK': {
 		name: 'Federal Bank',
@@ -170,13 +167,16 @@ export function senderFor(
 	return getInstitution(institution)?.[type]?.[email];
 }
 
-/** Password rule for an institution + type: undefined = use institution-less guessing, null = never auto-unlock. */
+/** Password rule for an institution + type (type unknown = both types combined). undefined = no rule, null = never auto-unlock. */
 export function passwordRuleFor(
 	inst: Institution,
 	type: AccountKind | null
 ): PasswordRule | null | undefined {
-	const kind = type ? inst[type] : undefined;
-	return kind && 'pdfPassword' in kind ? kind.pdfPassword : inst.pdfPassword;
+	if (type) return inst[type]?.pdfPassword;
+	const rules = [inst.savings?.pdfPassword, inst.credit?.pdfPassword];
+	const fns = rules.filter((r): r is PasswordRule => typeof r === 'function');
+	if (fns.length) return (ctx) => fns.flatMap((fn) => fn(ctx));
+	return rules.includes(null) ? null : undefined;
 }
 
 /** Gmail query for an institution's statement PDFs: exact senders plus any fallback domains. */
