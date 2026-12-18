@@ -294,8 +294,7 @@ export async function persistStatementRecordAndPdf(opts: {
 					.set({
 						amount: t.amount,
 						createdAt: new Date(t.date),
-						merchant: t.merchant,
-						notes: t.description
+						merchant: t.merchant
 					})
 					.where(eq(transactionTable.id, alert.id));
 				continue;
@@ -306,7 +305,6 @@ export async function persistStatementRecordAndPdf(opts: {
 				userId: opts.userId,
 				createdAt: new Date(t.date),
 				merchant: t.merchant,
-				notes: t.description,
 				tag: t.tag ?? null,
 				excludeFromCashflow: Boolean(t.excludeFromCashflow),
 				source: opts.source,

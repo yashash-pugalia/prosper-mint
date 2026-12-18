@@ -7,7 +7,6 @@ export interface ParsedTxAlert {
 	last4: string;
 	amount: number; // negative = debit, positive = credit
 	merchant: string;
-	notes: string;
 	tag: string | null;
 	excludeFromCashflow: boolean;
 	availableBalance: number | null;
@@ -47,8 +46,6 @@ function build(
 	const meta = inferTransactionMeta(`${a.merchant} ${input.subject}`, a.amount);
 	return {
 		...a,
-		// Alert subjects are generic boilerplate ("You have done a UPI txn"), so they make poor notes.
-		notes: '',
 		tag: meta.tag,
 		excludeFromCashflow: meta.excludeFromCashflow,
 		availableBalance: null,

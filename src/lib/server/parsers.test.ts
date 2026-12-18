@@ -248,7 +248,6 @@ UPI Transaction Reference Number: 465310092564`
 	assert.equal(rupayCcUpiAlert.last4, '5121');
 	assert.equal(rupayCcUpiAlert.amount, -3936);
 	assert.equal(rupayCcUpiAlert.merchant, '**ITCH@ybl');
-	assert.equal(rupayCcUpiAlert.notes, '');
 
 	const hdfcSavingsUpi = parseTxAlertEmail({
 		from: 'HDFC Bank InstaAlerts <alerts@hdfcbank.bank.in>',

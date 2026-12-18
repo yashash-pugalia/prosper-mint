@@ -138,7 +138,6 @@ async function syncTxAlertsForConnection(opts: {
 				amount: alert.amount,
 				createdAt: alert.date,
 				merchant: alert.merchant,
-				notes: alert.notes,
 				tag: alert.tag,
 				excludeFromCashflow: alert.excludeFromCashflow,
 				source: 'email',
