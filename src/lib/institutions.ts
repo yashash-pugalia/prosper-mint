@@ -1,0 +1,208 @@
+// Single registry of every institution (bank or card issuer) the app knows about.
+// Keys are the `institution` strings stored in the DB, so never rename them.
+// Order matters for `inferInstitution`: earlier entries win when several `match` the same text.
+
+export type AccountKind = 'savings' | 'credit';
+
+export interface PasswordContext {
+	first4: string;
+	ddmm: string;
+	ddmmyy: string;
+	ddmmyyyy: string;
+	mobileLast5: string;
+}
+export type PasswordRule = (ctx: PasswordContext) => string[];
+
+export interface KindConfig {
+	/** Exact "From" address of statement emails. */
+	statementSender?: string;
+	/** Domain-wide fallback until a real email confirms the exact statementSender. */
+	statementSenderDomains?: string[];
+	/** Exact "From" address of transaction alert emails. */
+	txAlertSender?: string;
+	/** Parser exists but is not validated on real PDFs. */
+	beta?: boolean;
+	/** Overrides the institution's pdfPassword for this account kind; null = no auto-unlock (and no DOB guessing). */
+	pdfPassword?: PasswordRule | null;
+}
+
+export interface Institution {
+	name: string;
+	/** Uppercase substrings that identify this institution in a sender, subject or PDF text. */
+	match: string[];
+	/** Public path of the logo image; omit to show initials. */
+	logo?: string;
+	/** Statement PDF password candidates, derived from the user's name, DOB and phone. */
+	pdfPassword?: PasswordRule;
+	/** Shown when the password can't be derived. */
+	pdfPasswordHint?: string;
+	savings?: KindConfig;
+	credit?: KindConfig;
+}
+
+const nameDobRule: PasswordRule = ({ first4, ddmm }) =>
+	first4.length === 4 && ddmm
+		? [`${first4.toUpperCase()}${ddmm}`, `${first4.toLowerCase()}${ddmm}`]
+		: [];
+const nameDobYearRule: PasswordRule = (ctx) => [
+	...nameDobRule(ctx),
+	...(ctx.ddmmyyyy ? [ctx.ddmmyyyy] : [])
+];
+
+const logo = (key: string) => `/bank-logos/${key}.png`;
+
+export const INSTITUTIONS = {
+	'AMERICAN EXPRESS': {
+		name: 'American Express',
+		match: ['AMERICAN EXPRESS', 'AMEX'],
+		credit: { txAlertSender: 'donotreply@communication.americanexpress.co.in' }
+	},
+	'HDFC BANK': {
+		name: 'HDFC Bank',
+		match: ['HDFC'],
+		logo: logo('HDFC BANK'),
+		pdfPassword: nameDobRule,
+		savings: {
+			// TODO: not sure this is the correct sender for HDFC savings statements, verify against a real email
+			statementSender: 'hdfcbanksmartstatement@hdfcbank.bank.in',
+			txAlertSender: 'alerts@hdfcbank.bank.in',
+			pdfPassword: null
+		},
+		credit: {
+			statementSender: 'Emailstatements.cards@hdfcbank.bank.in',
+			txAlertSender: 'alerts@hdfcbank.bank.in'
+		}
+	},
+	'ICICI BANK': {
+		name: 'ICICI Bank',
+		match: ['ICICI'],
+		logo: logo('ICICI BANK'),
+		pdfPassword: ({ first4, ddmm }) =>
+			first4.length === 4 && ddmm
+				? [`${first4.toLowerCase()}${ddmm}`, `${first4.toUpperCase()}${ddmm}`]
+				: [],
+		credit: { statementSender: 'credit_cards@icici.bank.in' }
+	},
+	'AXIS BANK': {
+		name: 'Axis Bank',
+		match: ['AXIS'],
+		logo: logo('AXIS BANK'),
+		pdfPassword: nameDobYearRule,
+		credit: { statementSender: 'cc.statements@axis.bank.in' }
+	},
+	'KOTAK MAHINDRA BANK': {
+		name: 'Kotak Mahindra Bank',
+		match: ['KOTAK'],
+		logo: logo('KOTAK MAHINDRA BANK'),
+		pdfPassword: nameDobYearRule,
+		credit: { statementSender: 'cardstatement@kotak.bank.in' }
+	},
+	'IDFC FIRST BANK': {
+		name: 'IDFC FIRST Bank',
+		match: ['IDFC'],
+		logo: logo('IDFC FIRST BANK'),
+		pdfPassword: ({ ddmm, ddmmyyyy }) => (ddmm ? [ddmm, ddmmyyyy] : []),
+		credit: { statementSender: 'statement@idfcfirst.bank.in' }
+	},
+	'YES BANK': {
+		name: 'Yes Bank',
+		match: ['YESBANK', 'YES BANK'],
+		logo: logo('YES BANK'),
+		pdfPassword: nameDobYearRule
+	},
+	'INDUSIND BANK': {
+		name: 'IndusInd Bank',
+		match: ['INDUSIND'],
+		logo: logo('INDUSIND BANK'),
+		pdfPassword: nameDobRule,
+		credit: { statementSender: 'creditcard.estatements@indusind.com' }
+	},
+	'DCB BANK': {
+		name: 'DCB Bank',
+		match: ['DCB'],
+		pdfPasswordHint: 'Your password is your Customer ID or 10-digit PAN in uppercase.',
+		savings: { statementSender: 'bankstatement@dcb.bank.in' }
+	},
+	'STATE BANK OF INDIA': {
+		name: 'State Bank of India',
+		match: ['SBI', 'STATE BANK', 'SBIN0', 'YONO'],
+		logo: logo('STATE BANK OF INDIA'),
+		pdfPassword: (ctx) => [
+			...(ctx.mobileLast5 && ctx.ddmmyy ? [`${ctx.mobileLast5}${ctx.ddmmyy}`] : []),
+			...(ctx.ddmmyyyy ? [ctx.ddmmyyyy] : []),
+			...(ctx.first4.length === 4 && ctx.ddmm ? [`${ctx.first4.toUpperCase()}${ctx.ddmm}`] : [])
+		],
+		savings: { statementSender: 'cbssbi.cas@alerts.sbi.bank.in' },
+		// TODO: replace the domain with SBI Card's exact statement sender once a real email confirms it
+		credit: { statementSenderDomains: ['sbicard.com'], beta: true }
+	},
+	'FEDERAL BANK': {
+		name: 'Federal Bank',
+		match: ['FEDERAL'],
+		// TODO: replace the domains with Federal's exact statement sender once a real email confirms it
+		credit: { statementSenderDomains: ['federalbank.co.in', 'federal.bank.in'], beta: true }
+	}
+} satisfies Record<string, Institution>;
+
+export type InstitutionKey = keyof typeof INSTITUTIONS;
+
+const REGISTRY: Record<string, Institution> = INSTITUTIONS;
+
+export function getInstitution(key?: string | null): Institution | undefined {
+	return key ? REGISTRY[key.toUpperCase().trim()] : undefined;
+}
+
+/** Finds the institution whose `match` text appears in a sender email/name or PDF text. */
+export function inferInstitution(text: string): InstitutionKey | null {
+	const upper = text.toUpperCase();
+	for (const [key, inst] of Object.entries(REGISTRY)) {
+		if (inst.match.some((m) => upper.includes(m))) return key as InstitutionKey;
+	}
+	return null;
+}
+
+/** Exact sender address for an institution + account type, or undefined while unknown. */
+export function senderFor(
+	institution: string,
+	type: AccountKind,
+	email: 'statementSender' | 'txAlertSender'
+): string | undefined {
+	return getInstitution(institution)?.[type]?.[email];
+}
+
+/** Password rule for an institution + type: undefined = use institution-less guessing, null = never auto-unlock. */
+export function passwordRuleFor(
+	inst: Institution,
+	type: AccountKind | null
+): PasswordRule | null | undefined {
+	const kind = type ? inst[type] : undefined;
+	return kind && 'pdfPassword' in kind ? kind.pdfPassword : inst.pdfPassword;
+}
+
+/** Gmail query for an institution's statement PDFs: exact senders plus any fallback domains. */
+export function statementProviderQuery(institution: string): string {
+	const inst = getInstitution(institution);
+	const senders = (['savings', 'credit'] as const).flatMap((t) => [
+		inst?.[t]?.statementSender,
+		...(inst?.[t]?.statementSenderDomains ?? [])
+	]);
+	return `from:(${senders.filter(Boolean).join(' OR ')}) has:attachment filename:pdf newer_than:90d`;
+}
+
+/** Add Account list: every institution with a statement sender, so a new entry shows up automatically. */
+export const STATEMENT_PROVIDERS = Object.entries(REGISTRY).flatMap(([id, inst]) => {
+	const kinds = (['savings', 'credit'] as const).filter(
+		(t) => inst[t]?.statementSender || inst[t]?.statementSenderDomains
+	);
+	return kinds.length
+		? [
+				{
+					id,
+					label: inst.name,
+					supports: kinds as string[],
+					beta: kinds.filter((t) => inst[t]?.beta) as string[],
+					query: statementProviderQuery(id)
+				}
+			]
+		: [];
+});

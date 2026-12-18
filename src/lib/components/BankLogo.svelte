@@ -1,24 +1,14 @@
 <script lang="ts">
+	import { getInstitution } from '#lib/institutions.ts';
 	let { institution, sizeClass = 'w-6 h-6' }: { institution: string; sizeClass?: string } =
 		$props();
-
-	const pngLogos = new Set([
-		'HDFC BANK',
-		'ICICI BANK',
-		'STATE BANK OF INDIA',
-		'AXIS BANK',
-		'KOTAK MAHINDRA BANK',
-		'IDFC FIRST BANK',
-		'YES BANK',
-		'INDUSIND BANK'
-	]);
 
 	const colors: Record<string, string> = {
 		CASH: 'bg-emerald-700 text-white'
 	};
 
 	const upper = $derived((institution || '').toUpperCase().trim());
-	const hasPng = $derived(pngLogos.has(upper));
+	const logoSrc = $derived(getInstitution(upper)?.logo);
 	const initials = $derived(
 		upper
 			.replace(/\bBANK\b/g, '')
@@ -31,10 +21,10 @@
 	);
 </script>
 
-{#if hasPng}
+{#if logoSrc}
 	<img
 		class="{sizeClass} rounded object-contain shrink-0 bg-white"
-		src="/bank-logos/{upper}.png"
+		src={logoSrc}
 		alt={institution}
 	/>
 {:else}

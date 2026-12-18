@@ -1,4 +1,5 @@
 import { inferTransactionMeta } from '#lib/categories.ts';
+import type { InstitutionKey } from '#lib/institutions.ts';
 import { inferInstitutionFromSender } from './pdfPasswords';
 
 export interface ParsedTransaction {
@@ -12,7 +13,7 @@ export interface ParsedTransaction {
 
 export interface ParsedAccountCandidate {
 	type: 'savings' | 'credit';
-	institution: string;
+	institution: InstitutionKey;
 	accountNo: string; // last 4 digits for cards / masked accounts
 	ifsc?: string | null;
 	balance: number;

@@ -1,4 +1,12 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import {
+	INSTITUTIONS,
+	STATEMENT_PROVIDERS,
+	inferInstitution,
+	senderFor,
+	statementProviderQuery
+} from '#lib/institutions.ts';
 import test from 'node:test';
 import { inferTransactionMeta } from '../categories';
 import { buildMonthlyCashSeries } from '../monthlyCash';
@@ -851,5 +859,34 @@ Pay by 15/12/2026
 	assert.deepEqual(
 		parsed.transactions.map((t) => t.amount),
 		[-1200, 2000]
+	);
+});
+
+test('institution registry: logos exist, inference, senders and Add Account providers', () => {
+	for (const inst of Object.values(INSTITUTIONS) as { logo?: string }[]) {
+		if (inst.logo) assert.ok(existsSync(`static${inst.logo}`), inst.logo);
+	}
+	assert.equal(inferInstitution('Axis Amex offers'), 'AMERICAN EXPRESS');
+	assert.equal(inferInstitution('statements@federalbank.co.in'), 'FEDERAL BANK');
+	assert.equal(inferInstitution('nothing here'), null);
+	assert.equal(senderFor('ICICI BANK', 'credit', 'statementSender'), 'credit_cards@icici.bank.in');
+	assert.equal(senderFor('ICICI BANK', 'savings', 'statementSender'), undefined);
+	assert.match(
+		statementProviderQuery('STATE BANK OF INDIA'),
+		/cbssbi\.cas@alerts\.sbi\.bank\.in OR sbicard\.com/
+	);
+	const sbi = STATEMENT_PROVIDERS.find((p) => p.id === 'STATE BANK OF INDIA');
+	assert.deepEqual(sbi?.supports, ['savings', 'credit']);
+	assert.deepEqual(sbi?.beta, ['credit']);
+	assert.ok(!STATEMENT_PROVIDERS.some((p) => p.id === 'AMERICAN EXPRESS' || p.id === 'YES BANK'));
+	// HDFC savings never auto-unlocks or guesses from DOB
+	assert.deepEqual(
+		getCandidatePdfPasswords({
+			institution: 'HDFC BANK',
+			accountType: 'savings',
+			name: 'Jo',
+			dob: '1990-02-03'
+		}),
+		[]
 	);
 });
