@@ -63,6 +63,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
 	'AMERICAN EXPRESS': {
 		name: 'American Express',
 		match: ['AMERICAN EXPRESS', 'AMEX'],
+		logo: '/institution-logos/american-express.png',
 		credit: { txAlertSender: 'donotreply@communication.americanexpress.co.in' }
 	},
 	'HDFC BANK': {
@@ -182,11 +183,120 @@ export const INSTITUTIONS: Record<string, Institution> = {
 	'FEDERAL BANK': {
 		name: 'Federal Bank',
 		match: ['FEDERAL'],
+		logo: '/institution-logos/federal-bank.png',
 		credit: {
 			// TODO: not sure this is the correct sender for Federal statements (the thread says fedmail@federalbank.co.in; moved to the new bank.in domain by assumption), verify against a real email
 			statementSender: 'fedmail@federal.bank.in',
 			beta: true
 		}
+	},
+	'AU SMALL FINANCE BANK': {
+		name: 'AU Small Finance Bank',
+		match: ['AU SMALL FINANCE BANK'],
+		logo: '/institution-logos/au-small-finance-bank.png'
+		// TODO: enable once a statement parser exists, otherwise it shows in Add Account as "Unrecognized format". Sender is from a 2-year-old r/CreditCardsIndia thread, verify against a real email.
+		// credit: { statementSender: 'estatements@info.aubank.in', beta: true }
+	},
+	'BANK OF BARODA': {
+		name: 'Bank of Baroda',
+		match: ['BANK OF BARODA'],
+		logo: '/institution-logos/bank-of-baroda.png'
+	},
+	'BANK OF INDIA': {
+		name: 'Bank of India',
+		match: ['BANK OF INDIA'],
+		logo: '/institution-logos/bank-of-india.png'
+	},
+	'BANK OF MAHARASHTRA': {
+		name: 'Bank of Maharashtra',
+		match: ['BANK OF MAHARASHTRA'],
+		logo: '/institution-logos/bank-of-maharashtra.png'
+	},
+	'CANARA BANK': {
+		name: 'Canara Bank',
+		match: ['CANARA BANK'],
+		logo: '/institution-logos/canara-bank.png'
+	},
+	HSBC: {
+		name: 'HSBC',
+		match: ['HSBC'],
+		logo: '/institution-logos/hsbc.png'
+		// TODO: enable once a statement parser exists, otherwise it shows in Add Account as "Unrecognized format". Sender is from a 2-year-old r/CreditCardsIndia thread, verify against a real email.
+		// credit: { statementSender: 'creditcardstatement@mail.hsbc.co.in', beta: true }
+	},
+	'IDBI BANK': {
+		name: 'IDBI Bank',
+		match: ['IDBI BANK'],
+		logo: '/institution-logos/idbi-bank.png'
+	},
+	'INDIAN OVERSEAS BANK': {
+		name: 'Indian Overseas Bank',
+		match: ['INDIAN OVERSEAS BANK'],
+		logo: '/institution-logos/indian-overseas-bank.png'
+	},
+	'KARNATAKA BANK': {
+		name: 'Karnataka Bank',
+		match: ['KARNATAKA BANK'],
+		logo: '/institution-logos/karnataka-bank.png'
+	},
+	'KARUR VYSYA BANK': {
+		name: 'Karur Vysya Bank',
+		match: ['KARUR VYSYA BANK'],
+		logo: '/institution-logos/karur-vysya-bank.png'
+	},
+	'PUNJAB AND SIND BANK': {
+		name: 'Punjab and Sind Bank',
+		match: ['PUNJAB AND SIND BANK'],
+		logo: '/institution-logos/punjab-and-sind-bank.png'
+	},
+	'PUNJAB NATIONAL BANK': {
+		name: 'Punjab National Bank',
+		match: ['PUNJAB NATIONAL BANK'],
+		logo: '/institution-logos/punjab-national-bank.png'
+		// TODO: enable once a statement parser exists, otherwise it shows in Add Account as "Unrecognized format". Sender is from a 2-year-old r/CreditCardsIndia thread, verify against a real email.
+		// credit: { statementSender: 'creditcard@punjabnationalbank.in', beta: true }
+	},
+	'RBL BANK': {
+		name: 'RBL Bank',
+		match: ['RBL BANK'],
+		logo: '/institution-logos/rbl-bank.png'
+	},
+	'SBM BANK': {
+		name: 'SBM Bank',
+		match: ['SBM BANK'],
+		logo: '/institution-logos/sbm-bank.png'
+	},
+	'SLICE SMALL FINANCE BANK': {
+		name: 'Slice Small Finance Bank',
+		match: ['SLICE SMALL FINANCE BANK'],
+		logo: '/institution-logos/slice-small-finance-bank.png'
+	},
+	'SOUTH INDIAN BANK': {
+		name: 'South Indian Bank',
+		match: ['SOUTH INDIAN BANK'],
+		logo: '/institution-logos/south-indian-bank.png'
+	},
+	'STANDARD CHARTERED': {
+		name: 'Standard Chartered',
+		match: ['STANDARD CHARTERED'],
+		logo: '/institution-logos/standard-chartered.png'
+		// TODO: enable once a statement parser exists, otherwise it shows in Add Account as "Unrecognized format". Sender is from a 2-year-old r/CreditCardsIndia thread, verify against a real email.
+		// credit: { statementSender: 'Global.E-Statement-IN@sc.com', beta: true }
+	},
+	'SURYODAY SMALL FINANCE BANK': {
+		name: 'Suryoday Small Finance Bank',
+		match: ['SURYODAY SMALL FINANCE BANK'],
+		logo: '/institution-logos/suryoday-small-finance-bank.png'
+	},
+	'UCO BANK': {
+		name: 'UCO Bank',
+		match: ['UCO BANK'],
+		logo: '/institution-logos/uco-bank.png'
+	},
+	'UNION BANK OF INDIA': {
+		name: 'Union Bank of India',
+		match: ['UNION BANK OF INDIA'],
+		logo: '/institution-logos/union-bank-of-india.png'
 	}
 };
 
