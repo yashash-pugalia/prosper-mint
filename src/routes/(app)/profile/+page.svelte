@@ -100,7 +100,7 @@
 				<div class="min-w-0">
 					<div class="text-sm font-medium">Profile</div>
 					<div class="text-[11px] text-muted-foreground truncate">
-						Complete DOB & mobile to auto-unlock and sync statements
+						Complete DOB & mobile to auto-unlock password-protected statements
 					</div>
 				</div>
 			</div>
@@ -264,7 +264,7 @@
 				<Label for="profile-dob" class="text-xs">Date of Birth</Label>
 				<Input id="profile-dob" type="date" name="dob" value={data.user?.dob ?? ''} />
 				<span class="text-[11px] text-muted-foreground">
-					Used to auto-unlock bank & card statement PDFs
+					Helps auto-unlock password-protected statements for most supported banks.
 				</span>
 			</div>
 

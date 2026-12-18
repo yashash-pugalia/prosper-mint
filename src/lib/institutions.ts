@@ -68,6 +68,7 @@ export const INSTITUTIONS = {
 		name: 'HDFC Bank',
 		match: ['HDFC'],
 		logo: '/institution-logos/hdfc-bank.png',
+		pdfPasswordHint: 'For credit cards: first 4 letters of your name + DDMM of your date of birth.',
 		savings: {
 			// TODO: not sure this is the correct sender for HDFC savings statements, verify against a real email
 			statementSender: 'hdfcbanksmartstatement@hdfcbank.bank.in',
@@ -84,30 +85,38 @@ export const INSTITUTIONS = {
 		name: 'ICICI Bank',
 		match: ['ICICI'],
 		logo: '/institution-logos/icici-bank.png',
+		pdfPasswordHint: 'First 4 letters of your name in lowercase + DDMM of your date of birth.',
 		credit: { statementSender: 'credit_cards@icici.bank.in', pdfPassword: iciciRule }
 	},
 	'AXIS BANK': {
 		name: 'Axis Bank',
 		match: ['AXIS'],
 		logo: '/institution-logos/axis-bank.png',
+		pdfPasswordHint:
+			'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.',
 		credit: { statementSender: 'cc.statements@axis.bank.in', pdfPassword: nameDobYearRule }
 	},
 	'KOTAK MAHINDRA BANK': {
 		name: 'Kotak Mahindra Bank',
 		match: ['KOTAK'],
 		logo: '/institution-logos/kotak-mahindra-bank.png',
+		pdfPasswordHint:
+			'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.',
 		credit: { statementSender: 'cardstatement@kotak.bank.in', pdfPassword: nameDobYearRule }
 	},
 	'IDFC FIRST BANK': {
 		name: 'IDFC FIRST Bank',
 		match: ['IDFC'],
 		logo: '/institution-logos/idfc-first-bank.png',
+		pdfPasswordHint: 'Your date of birth as DDMM or DDMMYYYY.',
 		credit: { statementSender: 'statement@idfcfirst.bank.in', pdfPassword: idfcRule }
 	},
 	'YES BANK': {
 		name: 'Yes Bank',
 		match: ['YESBANK', 'YES BANK'],
 		logo: '/institution-logos/yes-bank.png',
+		pdfPasswordHint:
+			'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.',
 		savings: { pdfPassword: nameDobYearRule },
 		credit: { pdfPassword: nameDobYearRule }
 	},
@@ -115,6 +124,7 @@ export const INSTITUTIONS = {
 		name: 'IndusInd Bank',
 		match: ['INDUSIND'],
 		logo: '/institution-logos/indusind-bank.png',
+		pdfPasswordHint: 'First 4 letters of your name + DDMM of your date of birth.',
 		credit: { statementSender: 'creditcard.estatements@indusind.com', pdfPassword: nameDobRule }
 	},
 	'DCB BANK': {
@@ -127,6 +137,8 @@ export const INSTITUTIONS = {
 		name: 'State Bank of India',
 		match: ['SBI', 'STATE BANK', 'SBIN0', 'YONO'],
 		logo: '/institution-logos/state-bank-of-india.png',
+		pdfPasswordHint:
+			'Last 5 digits of your registered mobile + DDMMYY of your date of birth, or DDMMYYYY.',
 		savings: { statementSender: 'cbssbi.cas@alerts.sbi.bank.in', pdfPassword: sbiRule },
 		// TODO: replace the domain with SBI Card's exact statement sender once a real email confirms it
 		credit: { statementSenderDomains: ['sbicard.com'], beta: true }
