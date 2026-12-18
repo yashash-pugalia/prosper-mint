@@ -204,8 +204,3 @@ export const STATEMENT_PROVIDERS = Object.entries(REGISTRY).flatMap(([id, inst])
 			]
 		: [];
 });
-
-/** Display names of institutions whose statement PDFs can be auto-unlocked. */
-export const PDF_UNLOCK_NAMES = Object.values(REGISTRY)
-	.filter((i) => i.savings?.pdfPassword || i.credit?.pdfPassword)
-	.map((i) => i.name);
