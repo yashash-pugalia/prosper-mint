@@ -46,8 +46,10 @@
 		{
 			id: 'STATE BANK OF INDIA',
 			label: 'State Bank of India',
-			supports: ['savings'],
-			query: 'from:cbssbi.cas@alerts.sbi.bank.in has:attachment filename:pdf newer_than:90d'
+			supports: ['savings', 'credit'],
+			beta: ['credit'],
+			query:
+				'from:(cbssbi.cas@alerts.sbi.bank.in OR sbicard.com) has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'AXIS BANK',
@@ -66,6 +68,15 @@
 			label: 'IDFC FIRST Bank',
 			supports: ['credit'],
 			query: 'from:statement@idfcfirst.bank.in has:attachment filename:pdf newer_than:90d'
+		},
+		{
+			id: 'FEDERAL BANK',
+			label: 'Federal Bank',
+			supports: ['credit'],
+			beta: ['credit'],
+			// shortcut: domain query, replace with the exact sender address once a real email confirms it
+			query:
+				'from:(federalbank.co.in OR federal.bank.in) has:attachment filename:pdf newer_than:90d'
 		},
 		{
 			id: 'DCB BANK',
@@ -1507,6 +1518,9 @@
 								<Badge variant="outline" class="text-[10px]">
 									{kind === 'credit' ? 'Credit Card' : 'Savings'}
 								</Badge>
+								{#if (provider as { beta?: readonly string[] }).beta?.includes(kind)}
+									<Badge variant="secondary" class="text-[10px]">Beta</Badge>
+								{/if}
 							{/each}
 						</span>
 					</button>
