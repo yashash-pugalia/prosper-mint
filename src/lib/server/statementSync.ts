@@ -23,38 +23,10 @@ import {
 	transactionTable,
 	userTable
 } from './schema';
+import { SENDERS } from '#lib/bankSenders.ts';
 import { parseStatementPdf, type ParsedAccountCandidate } from './statementParser';
 
 export const DEFAULT_STATEMENT_QUERY = 'from:(bank.in) has:attachment filename:pdf newer_than:90d';
-
-// Exact sender addresses per bank. Empty = unknown, add the exact "From" address before syncing that bank.
-const SENDERS = {
-	statement: {
-		savings: {
-			'HDFC BANK': 'hdfcbanksmartstatement@hdfcbank.bank.in',
-			'DCB BANK': 'bankstatement@dcb.bank.in',
-			'STATE BANK OF INDIA': 'cbssbi.cas@alerts.sbi.bank.in'
-		} as Record<string, string>,
-		credit: {
-			'HDFC BANK': 'Emailstatements.cards@hdfcbank.bank.in',
-			'ICICI BANK': 'credit_cards@icici.bank.in',
-			'AXIS BANK': 'cc.statements@axis.bank.in',
-			'KOTAK MAHINDRA BANK': 'cardstatement@kotak.bank.in',
-			'IDFC FIRST BANK': 'statement@idfcfirst.bank.in',
-			'INDUSIND BANK': 'creditcard.estatements@indusind.com'
-			// TODO: add exact statement sender addresses for 'STATE BANK OF INDIA' (SBI Card, domain sbicard.com) and 'FEDERAL BANK' once a real email confirms them
-		} as Record<string, string>
-	},
-	txAlert: {
-		savings: {
-			'HDFC BANK': 'alerts@hdfcbank.bank.in'
-		} as Record<string, string>,
-		credit: {
-			'HDFC BANK': 'alerts@hdfcbank.bank.in',
-			'AMERICAN EXPRESS': 'donotreply@communication.americanexpress.co.in'
-		} as Record<string, string>
-	}
-};
 
 /** Exact sender addresses for the accounts' bank + type (savings/credit); unknown ones are skipped. */
 export function senderAddresses(accounts: AccountRow[], kind: 'statement' | 'txAlert'): string[] {

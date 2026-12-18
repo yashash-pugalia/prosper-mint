@@ -11,6 +11,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
+	import { statementProviderQuery } from '#lib/bankSenders.ts';
 	import { SUPPORT_EMAIL } from '#lib/support.ts';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { onMount, untrack } from 'svelte';
@@ -28,70 +29,36 @@
 	let autoDiscoverForm: HTMLFormElement;
 	let accountTypeFilter = $state<'all' | 'savings' | 'credit' | 'cash'>('all');
 
-	const PROVIDERS = [
-		{ id: 'ALL', label: 'All Supported Banks & Cards', supports: [], query: '' },
-		{
-			id: 'HDFC BANK',
-			label: 'HDFC Bank',
-			supports: ['credit', 'savings'],
-			query:
-				'from:Emailstatements.cards@hdfcbank.bank.in has:attachment filename:pdf newer_than:90d'
-		},
-		{
-			id: 'ICICI BANK',
-			label: 'ICICI Bank',
-			supports: ['credit'],
-			query: 'from:credit_cards@icici.bank.in has:attachment filename:pdf newer_than:90d'
-		},
+	const PROVIDER_LIST = [
+		{ id: 'HDFC BANK', label: 'HDFC Bank', supports: ['credit', 'savings'] },
+		{ id: 'ICICI BANK', label: 'ICICI Bank', supports: ['credit'] },
 		{
 			id: 'STATE BANK OF INDIA',
 			label: 'State Bank of India',
 			supports: ['savings', 'credit'],
-			beta: ['credit'],
-			// TODO: replace `sbicard.com` (SBI Card) with its exact statement sender address once a real email confirms it
-			query:
-				'from:(cbssbi.cas@alerts.sbi.bank.in OR sbicard.com) has:attachment filename:pdf newer_than:90d'
+			beta: ['credit']
 		},
+		{ id: 'AXIS BANK', label: 'Axis Bank', supports: ['credit'] },
+		{ id: 'KOTAK MAHINDRA BANK', label: 'Kotak Mahindra Bank', supports: ['credit'] },
+		{ id: 'IDFC FIRST BANK', label: 'IDFC FIRST Bank', supports: ['credit'] },
+		{ id: 'FEDERAL BANK', label: 'Federal Bank', supports: ['credit'], beta: ['credit'] },
+		{ id: 'DCB BANK', label: 'DCB Bank', supports: ['savings'] },
+		{ id: 'INDUSIND BANK', label: 'IndusInd Bank', supports: ['credit'] }
+	] as { id: string; label: string; supports: string[]; beta?: string[] }[];
+	const PROVIDERS = [
 		{
-			id: 'AXIS BANK',
-			label: 'Axis Bank',
-			supports: ['credit'],
-			query: 'from:cc.statements@axis.bank.in has:attachment filename:pdf newer_than:90d'
+			id: 'ALL',
+			label: 'All Supported Banks & Cards',
+			supports: [],
+			beta: [] as string[],
+			query: ''
 		},
-		{
-			id: 'KOTAK MAHINDRA BANK',
-			label: 'Kotak Mahindra Bank',
-			supports: ['credit'],
-			query: 'from:cardstatement@kotak.bank.in has:attachment filename:pdf newer_than:90d'
-		},
-		{
-			id: 'IDFC FIRST BANK',
-			label: 'IDFC FIRST Bank',
-			supports: ['credit'],
-			query: 'from:statement@idfcfirst.bank.in has:attachment filename:pdf newer_than:90d'
-		},
-		{
-			id: 'FEDERAL BANK',
-			label: 'Federal Bank',
-			supports: ['credit'],
-			beta: ['credit'],
-			// TODO: replace the domain query with Federal's exact statement sender address once a real email confirms it
-			query:
-				'from:(federalbank.co.in OR federal.bank.in) has:attachment filename:pdf newer_than:90d'
-		},
-		{
-			id: 'DCB BANK',
-			label: 'DCB Bank',
-			supports: ['savings'],
-			query: 'from:bankstatement@dcb.bank.in has:attachment filename:pdf newer_than:90d'
-		},
-		{
-			id: 'INDUSIND BANK',
-			label: 'IndusInd Bank',
-			supports: ['credit'],
-			query: 'from:creditcard.estatements@indusind.com has:attachment filename:pdf newer_than:90d'
-		}
-	] as const;
+		...PROVIDER_LIST.map((p) => ({
+			beta: [] as string[],
+			...p,
+			query: statementProviderQuery(p.id)
+		}))
+	];
 
 	const selectedProvider = $derived(
 		PROVIDERS.find((p) => p.id === selectedProviderId) ?? PROVIDERS[0]
@@ -1517,11 +1484,10 @@
 						<span class="ml-auto flex gap-1 shrink-0">
 							{#each provider.supports as kind}
 								<Badge variant="outline" class="text-[10px]">
-									{kind === 'credit' ? 'Credit Card' : 'Savings'}
+									{kind === 'credit' ? 'Credit Card' : 'Savings'}{provider.beta.includes(kind)
+										? ' · Beta'
+										: ''}
 								</Badge>
-								{#if (provider as { beta?: readonly string[] }).beta?.includes(kind)}
-									<Badge variant="secondary" class="text-[10px]">Beta</Badge>
-								{/if}
 							{/each}
 						</span>
 					</button>
