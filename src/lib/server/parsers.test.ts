@@ -1,4 +1,13 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import {
+	ALL_STATEMENTS_QUERY,
+	INSTITUTIONS,
+	STATEMENT_PROVIDERS,
+	inferInstitution,
+	senderFor,
+	statementProviderQuery
+} from '#lib/institutions.ts';
 import test from 'node:test';
 import { inferTransactionMeta } from '../categories';
 import { buildMonthlyCashSeries } from '../monthlyCash';
@@ -237,7 +246,7 @@ UPI Transaction Reference Number: 465310092564`
 	assert.equal(rupayCcUpiAlert.institution, 'HDFC BANK');
 	assert.equal(rupayCcUpiAlert.last4, '5121');
 	assert.equal(rupayCcUpiAlert.amount, -3936);
-	assert.equal(rupayCcUpiAlert.merchant, '******ITCH@ybl');
+	assert.equal(rupayCcUpiAlert.merchant, '**ITCH@ybl');
 
 	const hdfcSavingsUpi = parseTxAlertEmail({
 		from: 'HDFC Bank InstaAlerts <alerts@hdfcbank.bank.in>',
@@ -247,7 +256,7 @@ UPI Transaction Reference Number: 465310092564`
 	assert.ok(hdfcSavingsUpi);
 	assert.equal(hdfcSavingsUpi.accountType, 'savings');
 	assert.equal(hdfcSavingsUpi.last4, '1601');
-	assert.equal(hdfcSavingsUpi.merchant, '**************.brk@validicici');
+	assert.equal(hdfcSavingsUpi.merchant, '**.brk@validicici');
 	assert.equal(hdfcSavingsUpi.date.toISOString().slice(0, 10), '2026-12-04');
 
 	const hdfcImps = parseTxAlertEmail({
@@ -786,4 +795,172 @@ Statement period : September 2, 2026 to December 1, 2026
 	});
 	assert.ok(parsed);
 	assert.equal(parsed.periodStart, '2026-09-02');
+});
+
+test('parses SBI Card credit card statement with 2-digit card suffix', () => {
+	const text = `
+SBI Card PRIME
+Credit Card Number XXXX XXXX XXXX XX20
+Statement Date 17 Jan 26
+Total Amount Due (₹) 12,345.67
+Minimum Amount Due (₹) 617.00
+Credit Limit (₹) (Including cash) 2,12,000.00
+Available Credit Limit (₹) 1,99,654.33
+Payment Due Date 04 Feb 26
+for Statement Period: 18 Dec 25 to 17 Jan 26
+05 Jan 26 PAYMENT RECEIVED 000DP 3,539.00 C
+06 Jan 26 SWIGGY BANGALORE IN 450.50
+	`;
+	const parsed = parseStatementPdf({ text, subject: 'SBI Card monthly statement' });
+	assert.ok(parsed);
+	assert.equal(parsed.institution, 'STATE BANK OF INDIA');
+	assert.equal(parsed.type, 'credit');
+	assert.equal(parsed.accountNo, '20');
+	assert.equal(parsed.productName, 'SBI Card Prime');
+	assert.equal(parsed.balance, 12345.67);
+	assert.equal(parsed.minimumDue, 617);
+	assert.equal(parsed.creditLimit, 212000);
+	assert.equal(parsed.availableLimit, 199654.33);
+	assert.equal(parsed.periodStart, '2025-12-18');
+	assert.equal(parsed.periodEnd, '2026-01-17');
+	assert.equal(parsed.dueDate, '2026-02-04');
+	assert.deepEqual(
+		parsed.transactions.map((t) => t.amount),
+		[3539, -450.5]
+	);
+});
+
+test('parses Federal Bank credit card statement', () => {
+	const text = `
+Celesta Federal Bank Credit Card Statement
+Credit Card Number 5241XXXXXXXX4321
+Statement Period: 01/11/2026 - 30/11/2026
+Total Payment Due 5,000.00
+Minimum Payment Due 250.00
+Credit Limit 1,00,000.00 Available Credit Limit 95,000.00
+Pay by 15/12/2026
+05/11/2026 AMAZON PAY MUMBAI 1,200.00
+10-Nov-2026 BILLPAYMENT RECEIVED 2,000.00 Cr
+	`;
+	const parsed = parseStatementPdf({
+		text,
+		from: 'statements@federalbank.co.in',
+		subject: 'Credit Card Statement'
+	});
+	assert.ok(parsed);
+	assert.equal(parsed.institution, 'FEDERAL BANK');
+	assert.equal(parsed.accountNo, '4321');
+	assert.equal(parsed.productName, 'Celesta');
+	assert.equal(parsed.balance, 5000);
+	assert.equal(parsed.minimumDue, 250);
+	assert.equal(parsed.creditLimit, 100000);
+	assert.equal(parsed.periodStart, '2026-11-01');
+	assert.equal(parsed.periodEnd, '2026-11-30');
+	assert.equal(parsed.dueDate, '2026-12-15');
+	assert.deepEqual(
+		parsed.transactions.map((t) => t.amount),
+		[-1200, 2000]
+	);
+});
+
+test('parses Yes Bank Niyo credit card statement', () => {
+	// Synthetic text copying the layout of one real statement; name, card and amounts are made up.
+	const text = `TEST USER
+Statement for YES BANK Card Number 4780XXXXXXXX1234
+Statement Summary
+Previous Balance :
+Rs. 506.16 Dr
+Statement Period:
+02/11/2026 To 01/12/2026
+Statement Date :   01/12/2026
+Total Amount Due:
+Rs. 1,250.50
+Minimum Amount Due:
+Rs. 125.00
+Payment Due Date:   NO PYMT REQD Registered Mobile Number
+Credit Limit:
+Rs. 63,000.00
+Available Credit Limit:
+Rs. 61,749.50
+Date   Transaction Details   Merchant Category   Amount (Rs.)
+02/11/2026   PAYMENT RECEIVED BBPS - Ref No: 09999999981102003761073   506.16 Cr
+05/11/2026   SWIGGY BANGALORE   1,250.50 Dr
+YES BANK Niyo Credit Card SMS "Help"`;
+	const parsed = parseStatementPdf({ text, subject: 'Statement' });
+	assert.ok(parsed);
+	assert.equal(parsed.institution, 'YES BANK');
+	assert.equal(parsed.type, 'credit');
+	assert.equal(parsed.accountNo, '1234');
+	assert.equal(parsed.balance, 1250.5);
+	assert.equal(parsed.minimumDue, 125);
+	assert.equal(parsed.creditLimit, 63000);
+	assert.equal(parsed.availableLimit, 61749.5);
+	assert.equal(parsed.periodStart, '2026-11-02');
+	assert.equal(parsed.periodEnd, '2026-12-01');
+	assert.equal(parsed.dueDate, null);
+	assert.equal(parsed.productName, 'Yes Niyo');
+	assert.equal(parsed.transactions.length, 2);
+	assert.equal(parsed.transactions[0].amount, 506.16);
+	assert.equal(parsed.transactions[1].amount, -1250.5);
+});
+
+test('institution registry: logos exist, inference, senders and Add Account providers', () => {
+	for (const inst of Object.values(INSTITUTIONS)) {
+		if (inst.logo) assert.ok(existsSync(`static${inst.logo}`), inst.logo);
+	}
+	assert.equal(inferInstitution('Axis Amex offers'), 'AMERICAN EXPRESS');
+	assert.equal(inferInstitution('statements@federalbank.co.in'), 'FEDERAL BANK');
+	assert.equal(inferInstitution('nothing here'), null);
+	assert.equal(senderFor('ICICI BANK', 'credit', 'statementSender'), 'credit_cards@icici.bank.in');
+	assert.equal(senderFor('ICICI BANK', 'savings', 'statementSender'), undefined);
+	assert.match(
+		statementProviderQuery('STATE BANK OF INDIA'),
+		/cbssbi\.cas@alerts\.sbi\.bank\.in OR Statements@sbicard\.com/
+	);
+	assert.doesNotMatch(ALL_STATEMENTS_QUERY, /\(bank\.in/);
+	for (const sender of [
+		'Emailstatements.cards@hdfcbank.bank.in',
+		'Statements@sbicard.com',
+		'fedmail@federal.bank.in'
+	])
+		assert.ok(ALL_STATEMENTS_QUERY.includes(sender), sender);
+	const labels = STATEMENT_PROVIDERS.map((p) => p.label);
+	assert.deepEqual(
+		labels,
+		[...labels].sort((a, b) => a.localeCompare(b))
+	);
+	const sbi = STATEMENT_PROVIDERS.find((p) => p.id === 'STATE BANK OF INDIA');
+	assert.deepEqual(sbi?.supports, ['savings', 'credit']);
+	assert.deepEqual(sbi?.beta, ['credit']);
+	assert.deepEqual(STATEMENT_PROVIDERS.find((p) => p.id === 'HDFC BANK')?.beta, ['savings']);
+	assert.ok(!STATEMENT_PROVIDERS.some((p) => p.id === 'AMERICAN EXPRESS'));
+	assert.deepEqual(STATEMENT_PROVIDERS.find((p) => p.id === 'YES BANK')?.beta, ['credit']);
+	// Yes Bank credit cards unlock with the DOB as DDMMYYYY only
+	assert.deepEqual(
+		getCandidatePdfPasswords({
+			...{ name: 'Jonathan', dob: '1990-02-03' },
+			institution: 'YES BANK',
+			accountType: 'credit'
+		}),
+		['03021990']
+	);
+	// No rule (SBI Card, unknown bank) means ask the user, never try other banks' formats
+	const me = { name: 'Jonathan', dob: '1990-02-03', phone: '9876512345' };
+	assert.deepEqual(getCandidatePdfPasswords({ ...me, institution: 'FEDERAL BANK' }), []);
+	assert.deepEqual(
+		getCandidatePdfPasswords({ ...me, institution: 'STATE BANK OF INDIA', accountType: 'credit' }),
+		[]
+	);
+	// Unknown bank (manual upload): every rule's profile-derived candidates, including Yes Bank's DDMMYYYY
+	assert.ok(getCandidatePdfPasswords({ ...me, institution: null }).includes('03021990'));
+	// HDFC savings never auto-unlocks or guesses from DOB
+	assert.deepEqual(
+		getCandidatePdfPasswords({
+			institution: 'HDFC BANK',
+			accountType: 'savings',
+			name: 'Jo',
+			dob: '1990-02-03'
+		}),
+		[]
+	);
 });

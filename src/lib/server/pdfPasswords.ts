@@ -1,3 +1,4 @@
+import { INSTITUTIONS, getInstitution, passwordRuleFor } from '#lib/institutions.ts';
 import { decryptSecret } from './crypto';
 
 export interface PasswordRuleInput {
@@ -10,47 +11,17 @@ export interface PasswordRuleInput {
 	customPasswords?: (string | null | undefined)[];
 }
 
-type PasswordGenerator = (ctx: {
-	first4: string;
-	ddmm: string;
-	ddmmyy: string;
-	ddmmyyyy: string;
-	mobileLast5: string;
-	accountType: 'savings' | 'credit' | null;
-}) => string[];
-
-const nameDobRule: PasswordGenerator = ({ first4, ddmm }) =>
-	first4.length === 4 && ddmm
-		? [`${first4.toUpperCase()}${ddmm}`, `${first4.toLowerCase()}${ddmm}`]
-		: [];
-
-/** Static per-bank statement PDF password rules. */
-const BANK_PASSWORD_RULES: Record<string, PasswordGenerator> = {
-	'HDFC BANK': (ctx) => (ctx.accountType === 'savings' ? [] : nameDobRule(ctx)),
-	'ICICI BANK': ({ first4, ddmm }) =>
-		first4.length === 4 && ddmm
-			? [`${first4.toLowerCase()}${ddmm}`, `${first4.toUpperCase()}${ddmm}`]
-			: [],
-	'AXIS BANK': (ctx) => [...nameDobRule(ctx), ...(ctx.ddmmyyyy ? [ctx.ddmmyyyy] : [])],
-	'KOTAK MAHINDRA BANK': (ctx) => [...nameDobRule(ctx), ...(ctx.ddmmyyyy ? [ctx.ddmmyyyy] : [])],
-	'IDFC FIRST BANK': ({ ddmm, ddmmyyyy }) => (ddmm ? [ddmm, ddmmyyyy] : []),
-	'YES BANK': (ctx) => [...nameDobRule(ctx), ...(ctx.ddmmyyyy ? [ctx.ddmmyyyy] : [])],
-	'INDUSIND BANK': nameDobRule,
-	'STATE BANK OF INDIA': (ctx) => [
-		...(ctx.mobileLast5 && ctx.ddmmyy ? [`${ctx.mobileLast5}${ctx.ddmmyy}`] : []),
-		...(ctx.ddmmyyyy ? [ctx.ddmmyyyy] : []),
-		...(ctx.first4.length === 4 && ctx.ddmm ? [`${ctx.first4.toUpperCase()}${ctx.ddmm}`] : [])
-	]
-};
-
-const BANK_PASSWORD_HINTS: Record<string, string> = {
-	'DCB BANK': 'Your password is your Customer ID or 10-digit PAN in uppercase.'
-};
-
 /** Returns a user-facing PDF password hint for banks that cannot be auto-unlocked. */
-export function getPdfPasswordHint(institution?: string | null): string | null {
-	if (!institution) return null;
-	return BANK_PASSWORD_HINTS[institution.toUpperCase()] ?? null;
+export function getPdfPasswordHint(
+	institution?: string | null,
+	type?: 'savings' | 'credit' | null
+): string | null {
+	const inst = getInstitution(institution);
+	return (
+		(type
+			? inst?.[type]?.pdfPasswordHint
+			: (inst?.credit?.pdfPasswordHint ?? inst?.savings?.pdfPasswordHint)) ?? null
+	);
 }
 
 /** Infers statement account type from email headers or filename when unambiguous. */
@@ -58,28 +29,6 @@ export function inferAccountTypeFromHeader(header: string): 'savings' | 'credit'
 	const lower = header.toLowerCase();
 	if (lower.includes('credit card') || lower.includes('.cards@')) return 'credit';
 	if (lower.includes('savings') || lower.includes('current account')) return 'savings';
-	return null;
-}
-
-/** Infers a bank key from a sender email/name or PDF text. */
-export function inferInstitutionFromSender(from: string): string | null {
-	const upper = from.toUpperCase();
-	if (upper.includes('AMERICAN EXPRESS') || upper.includes('AMEX')) return 'AMERICAN EXPRESS';
-	if (upper.includes('HDFC')) return 'HDFC BANK';
-	if (upper.includes('ICICI')) return 'ICICI BANK';
-	if (upper.includes('AXIS')) return 'AXIS BANK';
-	if (upper.includes('KOTAK')) return 'KOTAK MAHINDRA BANK';
-	if (upper.includes('IDFC')) return 'IDFC FIRST BANK';
-	if (upper.includes('YESBANK') || upper.includes('YES BANK')) return 'YES BANK';
-	if (upper.includes('INDUSIND')) return 'INDUSIND BANK';
-	if (upper.includes('DCB')) return 'DCB BANK';
-	if (
-		upper.includes('SBI') ||
-		upper.includes('STATE BANK') ||
-		upper.includes('SBIN0') ||
-		upper.includes('YONO')
-	)
-		return 'STATE BANK OF INDIA';
 	return null;
 }
 
@@ -127,25 +76,16 @@ export function getCandidatePdfPasswords(input: PasswordRuleInput): string[] {
 	const ddmm = dobMatch ? `${dd}${mm}` : '';
 	const ddmmyy = dobMatch ? `${dd}${mm}${yyyy.slice(-2)}` : '';
 	const ddmmyyyy = dobMatch ? `${dd}${mm}${yyyy}` : '';
-	const ctx = {
-		first4,
-		ddmm,
-		ddmmyy,
-		ddmmyyyy,
-		mobileLast5,
-		accountType: input.accountType ?? null
-	};
+	const ctx = { first4, ddmm, ddmmyy, ddmmyyyy, mobileLast5 };
+	const type = input.accountType ?? null;
+	const known = getInstitution(input.institution);
 
-	const inst = input.institution?.toUpperCase();
-	const rule = inst ? BANK_PASSWORD_RULES[inst] : undefined;
-	if (rule) {
-		candidates.push(...rule(ctx));
-	} else {
-		for (const gen of Object.values(BANK_PASSWORD_RULES)) {
-			candidates.push(...gen(ctx));
-		}
-	}
-	if (dobMatch && first4.length !== 4 && !(inst === 'HDFC BANK' && ctx.accountType === 'savings')) {
+	// Known institution: only its own rule (none = the user supplies the password; never another bank's format).
+	// Unknown institution (e.g. a manual upload, where the bank can't be read before unlocking): every rule's candidates from the profile.
+	const own = known ? passwordRuleFor(known, type) : undefined;
+	const rules = known ? [own] : Object.values(INSTITUTIONS).map((i) => passwordRuleFor(i, type));
+	for (const rule of rules) candidates.push(...(rule?.(ctx) ?? []));
+	if (dobMatch && first4.length !== 4 && (own || !known)) {
 		candidates.push(ddmmyyyy, ddmm);
 	}
 
