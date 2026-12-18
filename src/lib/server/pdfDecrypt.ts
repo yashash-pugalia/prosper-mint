@@ -66,6 +66,7 @@ export async function decryptPdfBytes(
 			? [passwordOrCandidates]
 			: [...new Set(['', ...passwordOrCandidates])];
 
+	// Never throw: every caller (upload, confirm, sync) must behave the same if qpdf itself fails to load.
 	return withQpdf((qpdf) => {
 		const id = ++tempSeq;
 		const inPath = `/in_${id}.pdf`;
@@ -91,5 +92,8 @@ export async function decryptPdfBytes(
 			safeUnlink(qpdf.FS, inPath);
 			safeUnlink(qpdf.FS, outPath);
 		}
+	}).catch((err) => {
+		console.error('qpdf failed; storing original bytes.', err);
+		return { bytes: pdfBytes, decrypted: false };
 	});
 }
