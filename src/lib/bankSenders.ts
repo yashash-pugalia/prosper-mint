@@ -2,6 +2,7 @@
 export const SENDERS = {
 	statement: {
 		savings: {
+			// TODO: not sure this is the correct sender for HDFC savings statements, verify against a real email
 			'HDFC BANK': 'hdfcbanksmartstatement@hdfcbank.bank.in',
 			'DCB BANK': 'bankstatement@dcb.bank.in',
 			'STATE BANK OF INDIA': 'cbssbi.cas@alerts.sbi.bank.in'
