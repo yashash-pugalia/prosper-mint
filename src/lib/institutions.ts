@@ -123,21 +123,22 @@ export const INSTITUTIONS: Record<string, Institution> = {
 			pdfPasswordHint: 'Your date of birth as DDMM or DDMMYYYY.'
 		}
 	},
-	'YES BANK': {
-		name: 'Yes Bank',
-		match: ['YESBANK', 'YES BANK'],
-		logo: '/institution-logos/yes-bank.png',
-		savings: {
-			pdfPassword: nameDobYearRule,
-			pdfPasswordHint:
-				'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
-		},
-		credit: {
-			pdfPassword: nameDobYearRule,
-			pdfPasswordHint:
-				'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
-		}
-	},
+	// TODO(#42): Yes Bank has no statement parser or known sender yet, so it is disabled. Re-enable once both exist.
+	// 'YES BANK': {
+	// 	name: 'Yes Bank',
+	// 	match: ['YESBANK', 'YES BANK'],
+	// 	logo: '/institution-logos/yes-bank.png',
+	// 	savings: {
+	// 		pdfPassword: nameDobYearRule,
+	// 		pdfPasswordHint:
+	// 			'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
+	// 	},
+	// 	credit: {
+	// 		pdfPassword: nameDobYearRule,
+	// 		pdfPasswordHint:
+	// 			'First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.'
+	// 	}
+	// },
 	'INDUSIND BANK': {
 		name: 'IndusInd Bank',
 		match: ['INDUSIND'],
