@@ -787,3 +787,69 @@ Statement period : September 2, 2026 to December 1, 2026
 	assert.ok(parsed);
 	assert.equal(parsed.periodStart, '2026-09-02');
 });
+
+test('parses SBI Card credit card statement with 2-digit card suffix', () => {
+	const text = `
+SBI Card PRIME
+Credit Card Number XXXX XXXX XXXX XX20
+Statement Date 17 Jan 26
+Total Amount Due (₹) 12,345.67
+Minimum Amount Due (₹) 617.00
+Credit Limit (₹) (Including cash) 2,12,000.00
+Available Credit Limit (₹) 1,99,654.33
+Payment Due Date 04 Feb 26
+for Statement Period: 18 Dec 25 to 17 Jan 26
+05 Jan 26 PAYMENT RECEIVED 000DP 3,539.00 C
+06 Jan 26 SWIGGY BANGALORE IN 450.50
+	`;
+	const parsed = parseStatementPdf({ text, subject: 'SBI Card monthly statement' });
+	assert.ok(parsed);
+	assert.equal(parsed.institution, 'STATE BANK OF INDIA');
+	assert.equal(parsed.type, 'credit');
+	assert.equal(parsed.accountNo, '20');
+	assert.equal(parsed.productName, 'SBI Card Prime');
+	assert.equal(parsed.balance, 12345.67);
+	assert.equal(parsed.minimumDue, 617);
+	assert.equal(parsed.creditLimit, 212000);
+	assert.equal(parsed.availableLimit, 199654.33);
+	assert.equal(parsed.periodStart, '2025-12-18');
+	assert.equal(parsed.periodEnd, '2026-01-17');
+	assert.equal(parsed.dueDate, '2026-02-04');
+	assert.deepEqual(
+		parsed.transactions.map((t) => t.amount),
+		[3539, -450.5]
+	);
+});
+
+test('parses Federal Bank credit card statement', () => {
+	const text = `
+Celesta Federal Bank Credit Card Statement
+Credit Card Number 5241XXXXXXXX4321
+Statement Period: 01/11/2026 - 30/11/2026
+Total Payment Due 5,000.00
+Minimum Payment Due 250.00
+Credit Limit 1,00,000.00 Available Credit Limit 95,000.00
+Pay by 15/12/2026
+05/11/2026 AMAZON PAY MUMBAI 1,200.00
+10-Nov-2026 BILLPAYMENT RECEIVED 2,000.00 Cr
+	`;
+	const parsed = parseStatementPdf({
+		text,
+		from: 'statements@federalbank.co.in',
+		subject: 'Credit Card Statement'
+	});
+	assert.ok(parsed);
+	assert.equal(parsed.institution, 'FEDERAL BANK');
+	assert.equal(parsed.accountNo, '4321');
+	assert.equal(parsed.productName, 'Celesta');
+	assert.equal(parsed.balance, 5000);
+	assert.equal(parsed.minimumDue, 250);
+	assert.equal(parsed.creditLimit, 100000);
+	assert.equal(parsed.periodStart, '2026-11-01');
+	assert.equal(parsed.periodEnd, '2026-11-30');
+	assert.equal(parsed.dueDate, '2026-12-15');
+	assert.deepEqual(
+		parsed.transactions.map((t) => t.amount),
+		[-1200, 2000]
+	);
+});

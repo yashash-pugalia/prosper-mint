@@ -101,7 +101,8 @@ function findMatchingStatementAccount(
 		(account) =>
 			account.type === item.type &&
 			account.institution === item.institution.toUpperCase() &&
-			account.accountNo.slice(-4) === item.accountNo.slice(-4)
+			// SBI Card shows only the last 2 digits, so match by suffix
+			account.accountNo.endsWith(item.accountNo.slice(-4))
 	);
 }
 

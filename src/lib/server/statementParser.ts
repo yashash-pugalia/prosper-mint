@@ -880,8 +880,203 @@ export function parseHdfcSavingsStatement(
 	};
 }
 
+const SBI_FEDERAL_DATE = String.raw`\d{2}[\/-]\d{2}[\/-]\d{4}|\d{1,2}\s+[A-Za-z]{3,9},?\s+\d{4}`;
+
+/** Parses SBI Card credit card e-statement PDF text. Card digits can be just the last 2 (suffix-matched to accounts). Layout/regexes adapted from burnrate (Apache-2.0). */
+export function parseSbiCreditCardStatement(
+	text: string,
+	sourceSubject = ''
+): ParsedAccountCandidate | null {
+	const accountNo = text.slice(0, 2000).match(/(?:[X*\d]{4}\s+){3}[X*]{0,2}(\d{2,4})\b/i)?.[1];
+	if (!accountNo) return null;
+
+	const amt = String.raw`(?:\([₹Rs.]+\))?[\s:]*(?:₹|Rs\.?)?\s*(-?[\d,]+\.\d{2})`;
+	const balance = Math.max(
+		0,
+		extractAmountAfterLabel(text, new RegExp(String.raw`\*?Total\s+Amount\s+Due\s*${amt}`, 'i')) ??
+			0
+	);
+	const minimumDue = extractAmountAfterLabel(
+		text,
+		new RegExp(String.raw`Minimum\s+Amount\s+Due\s*${amt}`, 'i')
+	);
+	const creditLimit = extractAmountAfterLabel(
+		text,
+		new RegExp(
+			String.raw`(?<!Available\s)(?<!Cash\s)Credit\s+Limit\s*(?:\([₹Rs.]+\)\s*)?(?:\(Including\s+cash\)\s*)?[\s:]*([\d,]+\.\d{2})`,
+			'i'
+		)
+	);
+
+	const d = String.raw`\d{1,2}\s+[A-Za-z]{3,9}\s+\d{2,4}`;
+	const period = text.match(
+		new RegExp(String.raw`Statement\s+Period\s*[:\s]+(${d})\s+to\s+(${d})`, 'i')
+	);
+	const periodStart = parseStatementDate(period?.[1]);
+	const periodEnd =
+		parseStatementDate(period?.[2]) ??
+		extractDateAfterLabel(text, new RegExp(String.raw`Statement\s+Date\s*[:\s]*(${d})`, 'i'));
+
+	const variant = text
+		.slice(0, 1500)
+		.match(
+			/SBI\s+(?:CARD\s+)?(PRIME|ELITE|PULSE|AURUM|CASHBACK|SIMPLYSAVE|SIMPLYCLICK|MILES|UNNATI|PLATINUM)/i
+		)?.[1];
+	const productName = variant
+		? `SBI Card ${variant[0].toUpperCase()}${variant.slice(1).toLowerCase()}`
+		: 'SBI Card';
+
+	const transactions: ParsedTransaction[] = [];
+	const txnRegex =
+		/^(\d{1,2}\s+[A-Za-z]{3}\s+\d{2,4})\s+(.+?)\s+([\d,]+\.\d{2})\s*(Cr|C|Dr|D)?\s*$/gim;
+	for (const m of text.matchAll(txnRegex)) {
+		const isoDate = parseStatementDate(m[1]);
+		const absAmt = parseIndianNumber(m[3]);
+		if (!isoDate || !absAmt) continue;
+		const amount = m[4]?.toUpperCase().startsWith('C') ? absAmt : -absAmt;
+		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), m[2], amount));
+	}
+
+	return {
+		type: 'credit',
+		institution: 'STATE BANK OF INDIA',
+		accountNo,
+		balance,
+		creditLimit,
+		availableLimit: extractAmountAfterLabel(
+			text,
+			new RegExp(String.raw`Available\s+Credit\s+Limit\s*${amt}`, 'i')
+		),
+		productName,
+		minimumDue,
+		dueDate: null,
+		periodEnd,
+		periodStart,
+		label: `${productName} Credit Card`.trim(),
+		sourceSubject,
+		transactions
+	};
+}
+
+/** Parses Federal Bank credit card e-statement PDF text (Celesta/Imperio/Signet; not Scapia). Layout/regexes adapted from burnrate (Apache-2.0). */
+export function parseFederalCreditCardStatement(
+	text: string,
+	sourceSubject = ''
+): ParsedAccountCandidate | null {
+	const accountNo =
+		text.match(/(?:Card\s+(?:No|Number)|Credit\s+Card)[.:\s]*\d{4,6}[Xx*]+(\d{4})\b/i)?.[1] ??
+		text.match(/\b\d{4}[Xx*]{4,}(\d{4})\b/)?.[1];
+	if (!accountNo) return null;
+
+	const dueAmt = (label: string) =>
+		extractAmountAfterLabel(
+			text,
+			new RegExp(String.raw`${label}[^\d\n]{0,40}?(-?[\d,]+\.\d{2})`, 'i')
+		);
+	const totalDue = text.match(
+		/Total\s+(?:Payment|Amount)\s+Due[^\d\n]{0,40}?-?[\d,]+\.\d{2}\s*(Cr)?/i
+	);
+	const balance = totalDue?.[1]
+		? 0
+		: Math.max(0, dueAmt(String.raw`Total\s+(?:Payment|Amount)\s+Due`) ?? 0);
+	const minimumDue = dueAmt(String.raw`Minimum\s+(?:Payment|Amount)\s+Due`);
+
+	const limitAt = text.match(/(?<!Available\s)(?<!Cash\s)Credit\s+Limit/i);
+	const limits = limitAt
+		? [
+				...text
+					.slice(limitAt.index! + limitAt[0].length)
+					.slice(0, 200)
+					.matchAll(/([\d,]+\.\d{2})/g)
+			].map((m) => parseIndianNumber(m[1]))
+		: [];
+	const creditLimit = limits.length ? Math.max(...limits) : null;
+
+	const period = text.match(
+		new RegExp(
+			String.raw`(?:Statement|Billing)\s+(?:Period|Cycle)[:\s]+(${SBI_FEDERAL_DATE})\s*(?:-|–|to)\s*(${SBI_FEDERAL_DATE})`,
+			'i'
+		)
+	);
+	const periodStart = parseStatementDate(period?.[1]);
+	const periodEnd =
+		parseStatementDate(period?.[2]) ??
+		extractDateAfterLabel(
+			text,
+			new RegExp(String.raw`Statement\s+Date[:\s]*(${SBI_FEDERAL_DATE})`, 'i')
+		);
+
+	const variant = text
+		.slice(0, 1000)
+		.match(
+			/(Celesta|Imperio|Signet|Scapia|One\s*Card)\s+(?:Federal\s+)?(?:Bank\s+)?Credit\s+Card/i
+		)?.[1];
+	const productName = variant ? variant.replace(/\s+/g, ' ') : 'Federal Card';
+
+	const transactions: ParsedTransaction[] = [];
+	const txnRegex =
+		/^(\d{2}[\/-]\d{2}[\/-]\d{4}|\d{2}[\s-][A-Za-z]{3}[\s-]\d{4})\s+(.+?)\s+([\d,]+\.\d{2})\s*(Cr|Dr)?\s*$/gim;
+	for (const m of text.matchAll(txnRegex)) {
+		const isoDate = parseStatementDate(m[1]);
+		const absAmt = parseIndianNumber(m[3]);
+		if (!isoDate || !absAmt) continue;
+		const amount = m[4]?.toUpperCase() === 'CR' ? absAmt : -absAmt;
+		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), m[2], amount));
+	}
+
+	return {
+		type: 'credit',
+		institution: 'FEDERAL BANK',
+		accountNo,
+		balance,
+		creditLimit,
+		availableLimit: dueAmt(String.raw`Available\s+(?:Credit\s+)?Limit`),
+		productName,
+		minimumDue,
+		dueDate: null,
+		periodEnd,
+		periodStart,
+		label: `${productName} Credit Card`.trim(),
+		sourceSubject,
+		transactions
+	};
+}
+
+/** Label-anchored due-date fallback for statements whose bank parser found none (labels from burnrate, Apache-2.0). */
+function extractDueDateByLabel(text: string): string | null {
+	const token =
+		/\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|\d{1,2}[\s\/-]+[A-Za-z]{3,9},?[\s\/-]+\d{2,4}|[A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}/;
+	for (const label of [
+		/Payment\s+Due\s+Date/gi,
+		/(?:Payment\s+)?Due\s+Date/gi,
+		/Pay(?:ment)?\s+by/gi,
+		/Last\s+Date\s+for\s+Payment/gi
+	]) {
+		for (const m of text.slice(0, 22000).matchAll(label)) {
+			// Same line, or the next one only when the value sits below its label ("Due Date: No Payment Due" must stay null).
+			const [rest, next = ''] = text.slice(m.index + m[0].length).split('\n');
+			const window = rest.trim() ? rest : next;
+			if (/Statement\s+Period/i.test(window)) continue; // header row: first dates are the period
+			const date = parseStatementDate(window.match(token)?.[0]);
+			if (date) return date;
+		}
+	}
+	return null;
+}
+
 /** Dispatches statement PDF text to the parser for its bank and account type; unknown banks return null. */
 export function parseStatementPdf(input: {
+	text: string;
+	from?: string;
+	subject?: string;
+	filename?: string;
+}): ParsedAccountCandidate | null {
+	const parsed = routeStatement(input);
+	if (parsed && !parsed.dueDate) parsed.dueDate = extractDueDateByLabel(input.text);
+	return parsed;
+}
+
+function routeStatement(input: {
 	text: string;
 	from?: string;
 	subject?: string;
@@ -919,6 +1114,10 @@ export function parseStatementPdf(input: {
 				return parseKotakCreditCardStatement(text, subject);
 			case 'ICICI BANK':
 				return parseIciciCreditCardStatement(text, subject, input.filename ?? '');
+			case 'STATE BANK OF INDIA':
+				return parseSbiCreditCardStatement(text, subject);
+			case 'FEDERAL BANK':
+				return parseFederalCreditCardStatement(text, subject);
 			default:
 				return null;
 		}

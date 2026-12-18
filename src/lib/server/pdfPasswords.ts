@@ -80,6 +80,7 @@ export function inferInstitutionFromSender(from: string): string | null {
 		upper.includes('YONO')
 	)
 		return 'STATE BANK OF INDIA';
+	if (upper.includes('FEDERAL')) return 'FEDERAL BANK';
 	return null;
 }
 
