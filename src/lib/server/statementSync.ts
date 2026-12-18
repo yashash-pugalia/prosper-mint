@@ -23,17 +23,20 @@ import {
 	transactionTable,
 	userTable
 } from './schema';
-import { senderFor, type AccountKind } from '#lib/institutions.ts';
+import { senderFor, statementSendersFor, type AccountKind } from '#lib/institutions.ts';
 import { parseStatementPdf, type ParsedAccountCandidate } from './statementParser';
 
 export const DEFAULT_STATEMENT_QUERY = 'from:(bank.in) has:attachment filename:pdf newer_than:90d';
 
-/** Exact sender addresses for the accounts' bank + type (savings/credit); unknown ones are skipped. */
+/** Sender addresses for the accounts' bank + type (savings/credit); statements also include fallback domains, like Add Account. */
 export function senderAddresses(accounts: AccountRow[], kind: 'statement' | 'txAlert'): string[] {
-	const field = kind === 'statement' ? 'statementSender' : 'txAlertSender';
 	return [
 		...new Set(
-			accounts.flatMap((a) => senderFor(a.institution, a.type as AccountKind, field) ?? [])
+			accounts.flatMap((a) =>
+				kind === 'statement'
+					? statementSendersFor(a.institution, a.type as AccountKind)
+					: (senderFor(a.institution, a.type as AccountKind, 'txAlertSender') ?? [])
+			)
 		)
 	];
 }

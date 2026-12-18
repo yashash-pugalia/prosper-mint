@@ -1,4 +1,4 @@
-import { INSTITUTIONS, getInstitution, passwordRuleFor } from '#lib/institutions.ts';
+import { getInstitution, passwordRuleFor } from '#lib/institutions.ts';
 import { decryptSecret } from './crypto';
 
 export interface PasswordRuleInput {
@@ -80,12 +80,10 @@ export function getCandidatePdfPasswords(input: PasswordRuleInput): string[] {
 	const type = input.accountType ?? null;
 	const known = getInstitution(input.institution);
 
-	// undefined = no rule for this bank, so try every bank's rules; null = never auto-unlock (nor guess from DOB).
+	// Only this institution's own rule; never guess other banks' formats. No rule (or null) = the user supplies the password.
 	const own = known ? passwordRuleFor(known, type) : undefined;
-	const rules =
-		own !== undefined ? [own] : Object.values(INSTITUTIONS).map((i) => passwordRuleFor(i, type));
-	for (const rule of rules) candidates.push(...(rule?.(ctx) ?? []));
-	if (dobMatch && first4.length !== 4 && own !== null) {
+	candidates.push(...(own?.(ctx) ?? []));
+	if (dobMatch && first4.length !== 4 && own) {
 		candidates.push(ddmmyyyy, ddmm);
 	}
 

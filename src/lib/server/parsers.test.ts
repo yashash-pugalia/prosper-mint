@@ -6,7 +6,8 @@ import {
 	STATEMENT_PROVIDERS,
 	inferInstitution,
 	senderFor,
-	statementProviderQuery
+	statementProviderQuery,
+	statementSendersFor
 } from '#lib/institutions.ts';
 import test from 'node:test';
 import { inferTransactionMeta } from '../categories';
@@ -883,6 +884,18 @@ test('institution registry: logos exist, inference, senders and Add Account prov
 	assert.deepEqual(sbi?.supports, ['savings', 'credit']);
 	assert.deepEqual(sbi?.beta, ['credit']);
 	assert.ok(!STATEMENT_PROVIDERS.some((p) => p.id === 'AMERICAN EXPRESS' || p.id === 'YES BANK'));
+	// No rule (SBI Card, unknown bank) means ask the user, never try other banks' formats
+	const me = { name: 'Jonathan', dob: '1990-02-03', phone: '9876512345' };
+	assert.deepEqual(getCandidatePdfPasswords({ ...me, institution: 'FEDERAL BANK' }), []);
+	assert.deepEqual(
+		getCandidatePdfPasswords({ ...me, institution: 'STATE BANK OF INDIA', accountType: 'credit' }),
+		[]
+	);
+	assert.deepEqual(getCandidatePdfPasswords({ ...me, institution: null }), []);
+	assert.deepEqual(statementSendersFor('FEDERAL BANK', 'credit'), [
+		'federalbank.co.in',
+		'federal.bank.in'
+	]);
 	// HDFC savings never auto-unlocks or guesses from DOB
 	assert.deepEqual(
 		getCandidatePdfPasswords({

@@ -215,15 +215,20 @@ export function passwordRuleFor(
 	return rules.includes(null) ? null : undefined;
 }
 
-/** Gmail query for an institution's statement PDFs: exact senders plus any fallback domains. */
+/** Statement senders for an institution + type: the exact address plus any fallback domains. Shared by Add Account and background sync. */
+export function statementSendersFor(institution: string, type: AccountKind): string[] {
+	const cfg = getInstitution(institution)?.[type];
+	return [cfg?.statementSender, ...(cfg?.statementSenderDomains ?? [])].filter(
+		(s): s is string => !!s
+	);
+}
+
+/** Gmail query for the statement PDFs of the given institutions (both account types). */
 export function statementProviderQuery(...institutions: string[]): string {
 	const senders = institutions.flatMap((i) =>
-		(['savings', 'credit'] as const).flatMap((t) => [
-			getInstitution(i)?.[t]?.statementSender,
-			...(getInstitution(i)?.[t]?.statementSenderDomains ?? [])
-		])
+		(['savings', 'credit'] as const).flatMap((t) => statementSendersFor(i, t))
 	);
-	return `from:(${senders.filter(Boolean).join(' OR ')}) has:attachment filename:pdf newer_than:90d`;
+	return `from:(${senders.join(' OR ')}) has:attachment filename:pdf newer_than:90d`;
 }
 
 /** Add Account list: every institution with a statement sender, so a new entry shows up automatically. */
