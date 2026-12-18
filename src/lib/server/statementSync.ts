@@ -11,9 +11,9 @@ import {
 import {
 	getCandidatePdfPasswords,
 	getSavedAccountPdfPasswords,
-	inferAccountTypeFromHeader,
-	inferInstitutionFromSender
+	inferAccountTypeFromHeader
 } from './pdfPasswords';
+import { inferInstitution } from '#lib/institutions.ts';
 import { decryptPdfBytes } from './pdfDecrypt';
 import { buildStatementStorageKey, isR2Configured, putPdfObject, sha256Hex } from './r2';
 import {
@@ -420,7 +420,7 @@ export async function syncStatementsForConnection(opts: {
 	for (const email of pending) {
 		try {
 			const { filename, bytes } = await fetchPdfAttachment(accessToken, email.id);
-			const institution = inferInstitutionFromSender(email.from);
+			const institution = inferInstitution(email.from);
 			const accountType = inferAccountTypeFromHeader(`${email.from} ${email.subject} ${filename}`);
 			const passwords = getCandidatePdfPasswords({
 				name: opts.user.name,

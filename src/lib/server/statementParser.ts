@@ -1,6 +1,5 @@
 import { inferTransactionMeta } from '#lib/categories.ts';
-import type { InstitutionKey } from '#lib/institutions.ts';
-import { inferInstitutionFromSender } from './pdfPasswords';
+import { inferInstitution, type InstitutionKey } from '#lib/institutions.ts';
 
 export interface ParsedTransaction {
 	date: string; // ISO string
@@ -1084,10 +1083,10 @@ function routeStatement(input: {
 	filename?: string;
 }): ParsedAccountCandidate | null {
 	const institution =
-		inferInstitutionFromSender(input.from ?? '') ??
-		inferInstitutionFromSender(input.subject ?? '') ??
-		inferInstitutionFromSender(input.text.slice(0, 5000)) ??
-		inferInstitutionFromSender(input.text.slice(-3000));
+		inferInstitution(input.from ?? '') ??
+		inferInstitution(input.subject ?? '') ??
+		inferInstitution(input.text.slice(0, 5000)) ??
+		inferInstitution(input.text.slice(-3000));
 	if (!institution) return null;
 
 	const { text } = input;

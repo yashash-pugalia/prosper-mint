@@ -13,9 +13,9 @@ import {
 	getCandidatePdfPasswords,
 	getPdfPasswordHint,
 	getSavedAccountPdfPasswords,
-	inferAccountTypeFromHeader,
-	inferInstitutionFromSender
+	inferAccountTypeFromHeader
 } from '#lib/server/pdfPasswords.ts';
+import { inferInstitution } from '#lib/institutions.ts';
 import { decryptPdfBytes } from '#lib/server/pdfDecrypt.ts';
 import { parseStatementPdf, type ParsedAccountCandidate } from '#lib/server/statementParser.ts';
 import {
@@ -682,7 +682,7 @@ export const actions = {
 						lockedItems: emails.map((e) => ({
 							id: e.id,
 							subject: e.subject,
-							institution: inferInstitutionFromSender(e.from)
+							institution: inferInstitution(e.from)
 						})),
 						lockedHints: [] as string[],
 						errors: [] as string[]
@@ -699,7 +699,7 @@ export const actions = {
 			const scanEmail = async (email: (typeof emails)[number]) => {
 				try {
 					const { filename, bytes } = await fetchPdfAttachment(accessToken, email.id);
-					const institution = inferInstitutionFromSender(email.from);
+					const institution = inferInstitution(email.from);
 					const accountType = inferAccountTypeFromHeader(
 						`${email.from} ${email.subject} ${filename}`
 					);
@@ -741,7 +741,7 @@ export const actions = {
 					};
 				} catch (err) {
 					if (err instanceof Error && err.message === 'PDF_PASSWORD_FAILED') {
-						const institution = inferInstitutionFromSender(email.from);
+						const institution = inferInstitution(email.from);
 						return {
 							locked: email.subject,
 							lockedId: email.id,

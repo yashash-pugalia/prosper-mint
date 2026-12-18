@@ -1,9 +1,4 @@
-import {
-	INSTITUTIONS,
-	getInstitution,
-	inferInstitution,
-	passwordRuleFor
-} from '#lib/institutions.ts';
+import { INSTITUTIONS, getInstitution, passwordRuleFor } from '#lib/institutions.ts';
 import { decryptSecret } from './crypto';
 
 export interface PasswordRuleInput {
@@ -27,11 +22,6 @@ export function inferAccountTypeFromHeader(header: string): 'savings' | 'credit'
 	if (lower.includes('credit card') || lower.includes('.cards@')) return 'credit';
 	if (lower.includes('savings') || lower.includes('current account')) return 'savings';
 	return null;
-}
-
-/** Infers an institution key from a sender email/name or PDF text. */
-export function inferInstitutionFromSender(from: string): string | null {
-	return inferInstitution(from);
 }
 
 /** Collects saved per-account PDF passwords matching the inferred bank/type (or all if unknown). */
