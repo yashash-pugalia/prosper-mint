@@ -120,7 +120,7 @@ function noonIst(isoDate: string): string {
 	return new Date(`${isoDate}T12:00:00+05:30`).toISOString();
 }
 
-/** Rows of "date description amount [Cr|Dr]" to transactions; groups 1-4 = date, description, amount, suffix, and a suffix starting with C is a credit. */
+/** Rows of "date description amount [Cr|Dr]" to transactions; groups 1-4 = date, description, amount, suffix, and a CR suffix is a credit. */
 function crDrTransactions(
 	text: string,
 	regex: RegExp,
@@ -131,7 +131,7 @@ function crDrTransactions(
 		const isoDate = parseStatementDate(m[1]);
 		const absAmt = parseIndianNumber(m[3]);
 		if (!isoDate || !absAmt) continue;
-		const amount = m[4]?.toUpperCase().startsWith('C') ? absAmt : -absAmt;
+		const amount = m[4]?.toUpperCase() === 'CR' ? absAmt : -absAmt;
 		results.push(buildTxn(noonIst(isoDate), cleanDesc(m[2]), amount));
 	}
 	return results;
@@ -914,7 +914,11 @@ export function parseSbiCreditCardStatement(
 
 	const txnRegex =
 		/^(\d{1,2}\s+[A-Za-z]{3}\s+\d{2,4})\s+(.+?)\s+([\d,]+\.\d{2})\s*(Cr|C|Dr|D)?\s*$/gim;
-	const transactions = crDrTransactions(text, txnRegex);
+	// SBI Card prints a bare C/D; widen to CR/DR so the shared helper's strict CR check holds
+	const transactions = crDrTransactions(
+		text.replace(/(\.\d{2})\s*([CD])\s*$/gim, '$1 $2R'),
+		txnRegex
+	);
 
 	return {
 		type: 'credit',

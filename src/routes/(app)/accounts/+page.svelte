@@ -11,7 +11,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
-	import { STATEMENT_PROVIDERS } from '#lib/institutions.ts';
+	import { ALL_STATEMENTS_QUERY, STATEMENT_PROVIDERS } from '#lib/institutions.ts';
 	import { SUPPORT_EMAIL } from '#lib/support.ts';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { onMount, untrack } from 'svelte';
@@ -35,7 +35,7 @@
 			label: 'All Supported Banks & Cards',
 			supports: [],
 			beta: [] as string[],
-			query: ''
+			query: ALL_STATEMENTS_QUERY
 		},
 		...STATEMENT_PROVIDERS
 	];

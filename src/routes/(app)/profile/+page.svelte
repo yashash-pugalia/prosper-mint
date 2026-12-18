@@ -281,7 +281,7 @@
 					placeholder="e.g. 9876512345"
 				/>
 				<span class="text-[11px] text-muted-foreground">
-					Used to auto-unlock statement PDFs for supported banks (e.g. SBI)
+					Helps auto-unlock password-protected statements for most supported banks.
 				</span>
 			</div>
 

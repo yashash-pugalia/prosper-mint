@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import {
+	ALL_STATEMENTS_QUERY,
 	INSTITUTIONS,
 	STATEMENT_PROVIDERS,
 	inferInstitution,
@@ -875,6 +876,8 @@ test('institution registry: logos exist, inference, senders and Add Account prov
 		statementProviderQuery('STATE BANK OF INDIA'),
 		/cbssbi\.cas@alerts\.sbi\.bank\.in OR sbicard\.com/
 	);
+	assert.doesNotMatch(ALL_STATEMENTS_QUERY, /\(bank\.in/);
+	assert.match(ALL_STATEMENTS_QUERY, /Emailstatements\.cards@hdfcbank\.bank\.in.*sbicard\.com/);
 	const sbi = STATEMENT_PROVIDERS.find((p) => p.id === 'STATE BANK OF INDIA');
 	assert.deepEqual(sbi?.supports, ['savings', 'credit']);
 	assert.deepEqual(sbi?.beta, ['credit']);

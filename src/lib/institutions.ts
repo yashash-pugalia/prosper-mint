@@ -178,12 +178,13 @@ export function passwordRuleFor(
 }
 
 /** Gmail query for an institution's statement PDFs: exact senders plus any fallback domains. */
-export function statementProviderQuery(institution: string): string {
-	const inst = getInstitution(institution);
-	const senders = (['savings', 'credit'] as const).flatMap((t) => [
-		inst?.[t]?.statementSender,
-		...(inst?.[t]?.statementSenderDomains ?? [])
-	]);
+export function statementProviderQuery(...institutions: string[]): string {
+	const senders = institutions.flatMap((i) =>
+		(['savings', 'credit'] as const).flatMap((t) => [
+			getInstitution(i)?.[t]?.statementSender,
+			...(getInstitution(i)?.[t]?.statementSenderDomains ?? [])
+		])
+	);
 	return `from:(${senders.filter(Boolean).join(' OR ')}) has:attachment filename:pdf newer_than:90d`;
 }
 
@@ -204,3 +205,6 @@ export const STATEMENT_PROVIDERS = Object.entries(REGISTRY).flatMap(([id, inst])
 			]
 		: [];
 });
+
+/** "All" option: every provider's senders, not a loose domain match that catches bounce notices. */
+export const ALL_STATEMENTS_QUERY = statementProviderQuery(...STATEMENT_PROVIDERS.map((p) => p.id));

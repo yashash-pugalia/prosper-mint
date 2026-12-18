@@ -15,7 +15,7 @@ import {
 	getSavedAccountPdfPasswords,
 	inferAccountTypeFromHeader
 } from '#lib/server/pdfPasswords.ts';
-import { inferInstitution } from '#lib/institutions.ts';
+import { ALL_STATEMENTS_QUERY, inferInstitution } from '#lib/institutions.ts';
 import { decryptPdfBytes } from '#lib/server/pdfDecrypt.ts';
 import { parseStatementPdf, type ParsedAccountCandidate } from '#lib/server/statementParser.ts';
 import {
@@ -638,7 +638,7 @@ export const actions = {
 		if (!userId) return fail(401, { message: 'Unauthorized' });
 
 		const formData = await request.formData();
-		const query = formData.get('query')?.toString().trim() || DEFAULT_STATEMENT_QUERY;
+		const query = formData.get('query')?.toString().trim() || ALL_STATEMENTS_QUERY;
 		const customPassword = formData.get('customPassword')?.toString() || null;
 		let perEmailPasswords: Record<string, string> = {};
 		try {
