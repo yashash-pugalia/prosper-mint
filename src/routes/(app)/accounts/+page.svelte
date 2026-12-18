@@ -11,7 +11,7 @@
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
-	import { STATEMENT_PROVIDERS } from '#lib/institutions.ts';
+	import { PDF_UNLOCK_NAMES, STATEMENT_PROVIDERS } from '#lib/institutions.ts';
 	import { SUPPORT_EMAIL } from '#lib/support.ts';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { onMount, untrack } from 'svelte';
@@ -1717,8 +1717,8 @@
 					<p class="w-full text-[11px] text-muted-foreground">
 						Tip: Adding your DOB and phone number on your
 						<a href="/profile" class="underline hover:text-foreground">Profile page</a>
-						helps auto-unlock statements for supported banks (e.g. HDFC, SBI) — more banks are being added
-						case by case.
+						helps auto-unlock statements for {PDF_UNLOCK_NAMES.join(', ')} — more are being added case
+						by case.
 					</p>
 					{#if discovery.lockedSubjects.length > 0}
 						<div

@@ -115,6 +115,28 @@ function buildTxn(date: string, rawDesc: string, amount: number): ParsedTransact
 	};
 }
 
+/** Noon IST of a YYYY-MM-DD date as an ISO string (statements carry no time of day). */
+function noonIst(isoDate: string): string {
+	return new Date(`${isoDate}T12:00:00+05:30`).toISOString();
+}
+
+/** Rows of "date description amount [Cr|Dr]" to transactions; groups 1-4 = date, description, amount, suffix, and a suffix starting with C is a credit. */
+function crDrTransactions(
+	text: string,
+	regex: RegExp,
+	cleanDesc: (desc: string) => string = (d) => d
+): ParsedTransaction[] {
+	const results: ParsedTransaction[] = [];
+	for (const m of text.matchAll(regex)) {
+		const isoDate = parseStatementDate(m[1]);
+		const absAmt = parseIndianNumber(m[3]);
+		if (!isoDate || !absAmt) continue;
+		const amount = m[4]?.toUpperCase().startsWith('C') ? absAmt : -absAmt;
+		results.push(buildTxn(noonIst(isoDate), cleanDesc(m[2]), amount));
+	}
+	return results;
+}
+
 function parseHdfcTransactions(text: string): ParsedTransaction[] {
 	const results: ParsedTransaction[] = [];
 	const txnRegex =
@@ -258,15 +280,8 @@ export function parseIndusIndCreditCardStatement(
 	);
 	const productName = productNameMatch ? productNameMatch[1].trim() : 'IndusInd Card';
 
-	const transactions: ParsedTransaction[] = [];
 	const txnRegex = /^(\d{2}\/\d{2}\/\d{4})\s+(.+?)\s+\d+\s+([\d,]+\.\d{2})\s+(CR|DR)\b/gm;
-	for (const m of text.matchAll(txnRegex)) {
-		const isoDate = parseStatementDate(m[1]);
-		const absAmt = parseIndianNumber(m[3]);
-		if (!isoDate || !absAmt) continue;
-		const amount = m[4].toUpperCase() === 'CR' ? absAmt : -absAmt;
-		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), m[2], amount));
-	}
+	const transactions = crDrTransactions(text, txnRegex);
 
 	return {
 		type: 'credit',
@@ -320,17 +335,10 @@ export function parseAxisCreditCardStatement(
 	const rawName = productNameMatch?.[1]?.trim();
 	const productName = rawName && /[A-Za-z]/.test(rawName) ? rawName : 'Axis Card';
 
-	const transactions: ParsedTransaction[] = [];
 	const txnSection =
 		text.split(/Account Summary/i)[1]?.split(/\*\*\*\*\s*End of Statement/i)[0] ?? text;
 	const txnRegex = /^(\d{2}\/\d{2}\/\d{4})\s+(.+?)\s+([\d,]+\.\d{2})\s+(Dr|Cr)\b/gm;
-	for (const m of txnSection.matchAll(txnRegex)) {
-		const isoDate = parseStatementDate(m[1]);
-		const absAmt = parseIndianNumber(m[3]);
-		if (!isoDate || !absAmt) continue;
-		const amount = m[4].toUpperCase() === 'CR' ? absAmt : -absAmt;
-		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), m[2], amount));
-	}
+	const transactions = crDrTransactions(txnSection, txnRegex);
 
 	return {
 		type: 'credit',
@@ -388,24 +396,16 @@ export function parseIdfcCreditCardStatement(
 	const limitMatch = text.match(/Credit Limit\s*\n\s*(?:r|₹|INR|Rs\.?)?\s*([\d,]+(?:\.\d+)?)/i);
 	const creditLimit = limitMatch ? parseIndianNumber(limitMatch[1]) : null;
 
-	const transactions: ParsedTransaction[] = [];
 	const txnSection = text.split(/Card Number:\s*[X*]+\s*\d{4}/i)[1] ?? '';
 	const txnRegex =
 		/\b(\d{2}\s+[A-Za-z]{3}\s+\d{2})\s+([\s\S]{3,160}?)\s+([\d,]+\.\d{2})\s+(DR|CR)\b/g;
-	for (const m of txnSection.matchAll(txnRegex)) {
-		const isoDate = parseStatementDate(m[1]);
-		const absAmt = parseIndianNumber(m[3]);
-		if (!isoDate || !absAmt) continue;
-		const cleanedDesc = m[2]
+	const transactions = crDrTransactions(txnSection, txnRegex, (d) =>
+		d
 			.replace(/\bConvert\b/gi, ' ')
 			.replace(/\b[A-Z]{3}\s+[\d,]+\.\d{2}\b/g, ' ')
 			.replace(/\s+/g, ' ')
-			.trim();
-		const amount = m[4].toUpperCase() === 'CR' ? absAmt : -absAmt;
-		transactions.push(
-			buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), cleanedDesc, amount)
-		);
-	}
+			.trim()
+	);
 
 	return {
 		type: 'credit',
@@ -458,17 +458,10 @@ export function parseKotakCreditCardStatement(
 	);
 	const dueDate = extractDateAfterLabel(text, /Due Date\s+(\d{2}-[A-Za-z]{3}-\d{4})/i);
 
-	const transactions: ParsedTransaction[] = [];
 	const txnSection =
 		text.split(/Transactions Details from/i)[1]?.split(/Total Purchases/i)[0] ?? '';
 	const txnRegex = /^(\d{2}-[A-Za-z]{3}-\d{4})\s+(.+?)\s+([\d,]+\.\d{2})(?:\s+(Cr|Dr))?\s*$/gm;
-	for (const m of txnSection.matchAll(txnRegex)) {
-		const isoDate = parseStatementDate(m[1]);
-		const absAmt = parseIndianNumber(m[3]);
-		if (!isoDate || !absAmt) continue;
-		const amount = m[4]?.toUpperCase() === 'CR' ? absAmt : -absAmt;
-		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), m[2], amount));
-	}
+	const transactions = crDrTransactions(txnSection, txnRegex);
 
 	return {
 		type: 'credit',
@@ -543,16 +536,9 @@ export function parseIciciCreditCardStatement(
 				/AVAILABLE CREDIT LIMIT[\s:]*(?:INR|Rs\.?|₹|`)?\s*([\d,]+(?:\.\d+)?)/i
 			);
 
-	const transactions: ParsedTransaction[] = [];
 	const iciciTxnRegex =
 		/^(\d{2}\/\d{2}\/\d{4})\s+\d+\s+(.+?)\s+\d+\s+([\d,]+\.\d{2})(?:\s+(CR|DR))?\s*$/gm;
-	for (const m of text.matchAll(iciciTxnRegex)) {
-		const isoDate = parseStatementDate(m[1]);
-		const absAmt = parseIndianNumber(m[3]);
-		if (!isoDate || !absAmt) continue;
-		const amount = m[4]?.toUpperCase() === 'CR' ? absAmt : -absAmt;
-		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), m[2], amount));
-	}
+	const transactions = crDrTransactions(text, iciciTxnRegex);
 
 	const filenameCardMatch = filename.match(
 		/(?:Retail|Wealth|Corporate|Business)?[_\s-]*([A-Za-z][A-Za-z0-9 ]{2,24}?)(?:_NORM|_STMT)?\.pdf$/i
@@ -600,7 +586,7 @@ function parseSbiSavingsTransactions(text: string): {
 		const credit = parseIndianNumber(creditRaw);
 		const debit = parseIndianNumber(debitRaw);
 		if (!credit && !debit) continue;
-		const date = new Date(`${isoDate}T12:00:00+05:30`).toISOString();
+		const date = noonIst(isoDate);
 		const txn = buildTxn(date, rawDesc, credit ? credit : -debit);
 		const upiMatch = txn.description.match(/UPI\/(?:DR|CR)\/\d+\/([^/]+)/i);
 		if (upiMatch?.[1]) txn.merchant = upiMatch[1].trim();
@@ -625,7 +611,7 @@ function parseSbiSavingsTransactions(text: string): {
 		if (!absAmount) continue;
 
 		const amount = creditRaw ? absAmount : -absAmount;
-		const date = new Date(`${isoDate}T12:00:00+05:30`).toISOString();
+		const date = noonIst(isoDate);
 		const txn = buildTxn(date, rawDesc, amount);
 		const upiMatch = txn.description.match(/UPI\/(?:DR|CR)\/\d+\/([^/\n]+)/i);
 		if (upiMatch?.[1]) {
@@ -711,7 +697,7 @@ function parseHdfcSavingsTransactions(
 		lastBalance = closingBal;
 
 		const amount = isCredit ? absAmount : -absAmount;
-		const date = new Date(`${isoDate}T12:00:00+05:30`).toISOString();
+		const date = noonIst(isoDate);
 		results.push(buildTxn(date, rawDesc, amount));
 	};
 
@@ -821,7 +807,7 @@ export function parseDcbSavingsStatement(
 		const isCredit = prev !== null ? bal > prev : false;
 		prev = bal;
 		lastBalance = bal;
-		const date = new Date(`${isoDate}T12:00:00+05:30`).toISOString();
+		const date = noonIst(isoDate);
 		transactions.push(buildTxn(date, m[2], isCredit ? absAmt : -absAmt));
 	}
 
@@ -926,16 +912,9 @@ export function parseSbiCreditCardStatement(
 		? `SBI Card ${variant[0].toUpperCase()}${variant.slice(1).toLowerCase()}`
 		: 'SBI Card';
 
-	const transactions: ParsedTransaction[] = [];
 	const txnRegex =
 		/^(\d{1,2}\s+[A-Za-z]{3}\s+\d{2,4})\s+(.+?)\s+([\d,]+\.\d{2})\s*(Cr|C|Dr|D)?\s*$/gim;
-	for (const m of text.matchAll(txnRegex)) {
-		const isoDate = parseStatementDate(m[1]);
-		const absAmt = parseIndianNumber(m[3]);
-		if (!isoDate || !absAmt) continue;
-		const amount = m[4]?.toUpperCase().startsWith('C') ? absAmt : -absAmt;
-		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), m[2], amount));
-	}
+	const transactions = crDrTransactions(text, txnRegex);
 
 	return {
 		type: 'credit',
@@ -1013,16 +992,9 @@ export function parseFederalCreditCardStatement(
 		)?.[1];
 	const productName = variant ? variant.replace(/\s+/g, ' ') : 'Federal Card';
 
-	const transactions: ParsedTransaction[] = [];
 	const txnRegex =
 		/^(\d{2}[\/-]\d{2}[\/-]\d{4}|\d{2}[\s-][A-Za-z]{3}[\s-]\d{4})\s+(.+?)\s+([\d,]+\.\d{2})\s*(Cr|Dr)?\s*$/gim;
-	for (const m of text.matchAll(txnRegex)) {
-		const isoDate = parseStatementDate(m[1]);
-		const absAmt = parseIndianNumber(m[3]);
-		if (!isoDate || !absAmt) continue;
-		const amount = m[4]?.toUpperCase() === 'CR' ? absAmt : -absAmt;
-		transactions.push(buildTxn(new Date(`${isoDate}T12:00:00+05:30`).toISOString(), m[2], amount));
-	}
+	const transactions = crDrTransactions(text, txnRegex);
 
 	return {
 		type: 'credit',
@@ -1064,6 +1036,29 @@ function extractDueDateByLabel(text: string): string | null {
 	return null;
 }
 
+type StatementParser = (
+	text: string,
+	subject: string,
+	filename: string
+) => ParsedAccountCandidate | null;
+
+// One parser per institution and account type; an institution missing here is not parsed yet.
+const CREDIT_PARSERS: Partial<Record<InstitutionKey, StatementParser>> = {
+	'HDFC BANK': parseHdfcCreditCardStatement,
+	'INDUSIND BANK': parseIndusIndCreditCardStatement,
+	'AXIS BANK': parseAxisCreditCardStatement,
+	'IDFC FIRST BANK': parseIdfcCreditCardStatement,
+	'KOTAK MAHINDRA BANK': parseKotakCreditCardStatement,
+	'ICICI BANK': parseIciciCreditCardStatement,
+	'STATE BANK OF INDIA': parseSbiCreditCardStatement,
+	'FEDERAL BANK': parseFederalCreditCardStatement
+};
+const SAVINGS_PARSERS: Partial<Record<InstitutionKey, StatementParser>> = {
+	'STATE BANK OF INDIA': parseSbiSavingsStatement,
+	'DCB BANK': parseDcbSavingsStatement,
+	'HDFC BANK': parseHdfcSavingsStatement
+};
+
 /** Dispatches statement PDF text to the parser for its bank and account type; unknown banks return null. */
 export function parseStatementPdf(input: {
 	text: string;
@@ -1100,37 +1095,6 @@ function routeStatement(input: {
 		!isBankTable &&
 		/credit\s*card|total\s*amount\s*due|minimum\s*amount\s*due|credit\s*limit/i.test(headerWindow);
 
-	if (isCreditCard) {
-		switch (institution) {
-			case 'HDFC BANK':
-				return parseHdfcCreditCardStatement(text, subject);
-			case 'INDUSIND BANK':
-				return parseIndusIndCreditCardStatement(text, subject);
-			case 'AXIS BANK':
-				return parseAxisCreditCardStatement(text, subject);
-			case 'IDFC FIRST BANK':
-				return parseIdfcCreditCardStatement(text, subject);
-			case 'KOTAK MAHINDRA BANK':
-				return parseKotakCreditCardStatement(text, subject);
-			case 'ICICI BANK':
-				return parseIciciCreditCardStatement(text, subject, input.filename ?? '');
-			case 'STATE BANK OF INDIA':
-				return parseSbiCreditCardStatement(text, subject);
-			case 'FEDERAL BANK':
-				return parseFederalCreditCardStatement(text, subject);
-			default:
-				return null;
-		}
-	}
-
-	switch (institution) {
-		case 'STATE BANK OF INDIA':
-			return parseSbiSavingsStatement(text, subject);
-		case 'DCB BANK':
-			return parseDcbSavingsStatement(text, subject);
-		case 'HDFC BANK':
-			return parseHdfcSavingsStatement(text, subject);
-		default:
-			return null;
-	}
+	const parsers = isCreditCard ? CREDIT_PARSERS : SAVINGS_PARSERS;
+	return parsers[institution as InstitutionKey]?.(text, subject, input.filename ?? '') ?? null;
 }

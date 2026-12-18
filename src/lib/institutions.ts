@@ -129,7 +129,7 @@ export const INSTITUTIONS = {
 		logo: '/institution-logos/state-bank-of-india.png',
 		savings: { statementSender: 'cbssbi.cas@alerts.sbi.bank.in', pdfPassword: sbiRule },
 		// TODO: replace the domain with SBI Card's exact statement sender once a real email confirms it
-		credit: { statementSenderDomains: ['sbicard.com'], beta: true, pdfPassword: sbiRule }
+		credit: { statementSenderDomains: ['sbicard.com'], beta: true }
 	},
 	'FEDERAL BANK': {
 		name: 'Federal Bank',
@@ -204,3 +204,8 @@ export const STATEMENT_PROVIDERS = Object.entries(REGISTRY).flatMap(([id, inst])
 			]
 		: [];
 });
+
+/** Display names of institutions whose statement PDFs can be auto-unlocked. */
+export const PDF_UNLOCK_NAMES = Object.values(REGISTRY)
+	.filter((i) => i.savings?.pdfPassword || i.credit?.pdfPassword)
+	.map((i) => i.name);

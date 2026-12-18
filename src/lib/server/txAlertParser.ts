@@ -1,8 +1,9 @@
 import { inferTransactionMeta } from '#lib/categories.ts';
+import { senderFor, type InstitutionKey } from '#lib/institutions.ts';
 
 export interface ParsedTxAlert {
 	accountType: 'savings' | 'credit';
-	institution: string;
+	institution: InstitutionKey;
 	last4: string;
 	amount: number; // negative = debit, positive = credit
 	merchant: string;
@@ -114,15 +115,19 @@ function parseAmexCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
 	});
 }
 
-/** Routes by exact sender address; a sender with no parser here yields null (not synced). */
+const isFrom = (from: string, address?: string) =>
+	!!address &&
+	(from.trim() === address.toLowerCase() || from.includes(`<${address.toLowerCase()}>`));
+
+/** Routes by exact sender address (from the institutions registry); a sender with no parser here yields null (not synced). */
 export function parseTxAlertEmail(input: AlertInput): ParsedTxAlert | null {
 	const from = input.from.toLowerCase();
-	if (from.includes('<alerts@hdfcbank.bank.in>') || from.trim() === 'alerts@hdfcbank.bank.in') {
+	if (isFrom(from, senderFor('HDFC BANK', 'credit', 'txAlertSender'))) {
 		return /credit card/i.test(input.body)
 			? parseHdfcCreditTxAlert(input)
 			: parseHdfcSavingsTxAlert(input);
 	}
-	if (from.includes('donotreply@communication.americanexpress.co.in')) {
+	if (isFrom(from, senderFor('AMERICAN EXPRESS', 'credit', 'txAlertSender'))) {
 		return parseAmexCreditTxAlert(input);
 	}
 	return null;
