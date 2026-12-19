@@ -1,9 +1,9 @@
 import { decryptSecret, encryptSecret } from '#lib/server/crypto.ts';
+import { loadAccounts } from '#lib/server/accounts.ts';
 import { db } from '#lib/server/db.ts';
 import { syncStatementPaid } from '#lib/server/statementPaid.ts';
 import {
 	extractPdfText,
-	fetchTxAlertEmails,
 	fetchPdfAttachment,
 	getValidAccessToken,
 	withGmailToken,
@@ -26,12 +26,10 @@ import {
 	sha256Hex
 } from '#lib/server/r2.ts';
 import {
-	DEFAULT_STATEMENT_QUERY,
-	senderAddresses,
+	addDays,
 	findOrCreateStatementAccount,
-	latestStatementEnds,
 	persistStatementRecordAndPdf,
-	syncStatementsForConnection
+	syncConnection
 } from '#lib/server/statementSync.ts';
 import {
 	accountTable,
@@ -57,111 +55,6 @@ type DiscoveredCandidate = ParsedAccountCandidate &
 		usedCustomPassword?: boolean;
 		extraStatements?: (ParsedAccountCandidate & DiscoveredStatementFields)[];
 	};
-
-function indiaDate(date: Date): string {
-	const parts = new Intl.DateTimeFormat('en', {
-		timeZone: 'Asia/Kolkata',
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit'
-	}).formatToParts(date);
-	const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
-	return `${get('year')}-${get('month')}-${get('day')}`;
-}
-
-function addDays(ymd: string, days: number): string {
-	const date = new Date(`${ymd}T00:00:00Z`);
-	date.setUTCDate(date.getUTCDate() + days);
-	return date.toISOString().slice(0, 10);
-}
-
-function alertCycleStart(lastStatementEnd: string | undefined, today: string): string {
-	return lastStatementEnd ? addDays(lastStatementEnd, 1) : `${today.slice(0, 7)}-01`;
-}
-
-async function syncTxAlertsForConnection(opts: {
-	connection: typeof gmailConnectionTable.$inferSelect;
-	userId: number;
-	origin: string;
-}): Promise<{ insertedCount: number; unmatched: number }> {
-	const existingAccounts = await db
-		.select()
-		.from(accountTable)
-		.where(eq(accountTable.userId, opts.userId));
-	const today = indiaDate(new Date());
-	const activeAccounts = existingAccounts.filter(
-		(account) => account.status === 'active' && account.type !== 'cash'
-	);
-	if (!activeAccounts.length) return { insertedCount: 0, unmatched: 0 };
-	const senders = senderAddresses(activeAccounts, 'txAlert');
-	if (!senders.length) return { insertedCount: 0, unmatched: 0 };
-	const statementEnds = await latestStatementEnds(activeAccounts.map((a) => a.id));
-	const cycleStarts = activeAccounts.map((a) => alertCycleStart(statementEnds.get(a.id), today));
-	const firstSearchDate = cycleStarts.length
-		? addDays(cycleStarts.sort()[0], -1).replaceAll('-', '/')
-		: `${today.slice(0, 4)}/${today.slice(5, 7)}/01`;
-	const alerts = await withGmailToken(opts.connection, opts.origin, (token) =>
-		fetchTxAlertEmails(
-			token,
-			`from:(${senders.join(' OR ')}) after:${firstSearchDate} -filename:pdf`
-		)
-	);
-
-	let insertedCount = 0;
-	let unmatched = 0;
-
-	for (const { messageId, alert } of alerts.sort(
-		(a, b) => a.receivedAt.getTime() - b.receivedAt.getTime()
-	)) {
-		const transactionDate = indiaDate(alert.date);
-		const account = activeAccounts.find(
-			(a) =>
-				a.type === alert.accountType &&
-				a.institution === alert.institution &&
-				a.accountNo.slice(-4) === alert.last4
-		);
-
-		if (!account) {
-			unmatched++;
-			continue;
-		}
-		if (
-			transactionDate < alertCycleStart(statementEnds.get(account.id), today) ||
-			transactionDate > today
-		)
-			continue;
-		const inserted = await db
-			.insert(transactionTable)
-			.values({
-				userId: opts.userId,
-				accountId: account.id,
-				amount: alert.amount,
-				createdAt: alert.date,
-				merchant: alert.merchant,
-				tag: alert.tag,
-				excludeFromCashflow: alert.excludeFromCashflow,
-				source: 'email',
-				gmailConnectionId: opts.connection.id,
-				gmailMessageId: `alert:${messageId}`
-			})
-			.onConflictDoNothing({ target: transactionTable.gmailMessageId })
-			.returning({ id: transactionTable.id });
-
-		if (!inserted.length) continue;
-		insertedCount++;
-		const patch: Partial<typeof accountTable.$inferInsert> = { lastSyncedAt: new Date() };
-		if (alert.availableBalance !== null) patch.balance = alert.availableBalance;
-		if (alert.availableLimit !== null) patch.availableLimit = alert.availableLimit;
-		await db.update(accountTable).set(patch).where(eq(accountTable.id, account.id));
-	}
-
-	await db
-		.update(gmailConnectionTable)
-		.set({ lastSyncedAt: new Date() })
-		.where(eq(gmailConnectionTable.id, opts.connection.id));
-
-	return { insertedCount, unmatched };
-}
 
 async function findGmailConnection(userId: number, connectionId: number) {
 	const [connection] = connectionId
@@ -213,44 +106,71 @@ async function resolveUnlockProfile(
 export const load = async ({ locals }) => {
 	const userId = locals.user?.id;
 	if (!userId)
-		return { gmailConnections: [], accountTransactions: [], cardCycles: [], hasAccounts: false };
+		return {
+			accounts: [],
+			gmailConnections: [],
+			accountTransactions: [],
+			cardCycles: [],
+			hasAccounts: false
+		};
 
-	const [gmailConnections, statementAccounts, accountTransactions] = await Promise.all([
-		db
-			.select({
-				id: gmailConnectionTable.id,
-				email: gmailConnectionTable.email,
-				status: gmailConnectionTable.status,
-				lastSyncedAt: gmailConnectionTable.lastSyncedAt
-			})
-			.from(gmailConnectionTable)
-			.where(eq(gmailConnectionTable.userId, userId)),
-		db
-			.select({ id: accountTable.id })
-			.from(accountTable)
-			.where(
-				and(eq(accountTable.userId, userId), inArray(accountTable.type, ['savings', 'credit']))
-			),
-		db
-			.select()
-			.from(transactionTable)
-			.where(eq(transactionTable.userId, userId))
-			.orderBy(desc(transactionTable.createdAt))
-	]);
-
-	const statementAccountIds = statementAccounts.map((a) => a.id);
-	const cardCycles = statementAccountIds.length
-		? await db
+	// One parallel batch: statements filter on accounts through a subquery instead of waiting for the account ids first.
+	const [accounts, gmailConnections, hasStatementAccounts, accountTransactions, cardCycles] =
+		await Promise.all([
+			loadAccounts(userId),
+			db
+				.select({
+					id: gmailConnectionTable.id,
+					email: gmailConnectionTable.email,
+					status: gmailConnectionTable.status,
+					lastSyncedAt: gmailConnectionTable.lastSyncedAt
+				})
+				.from(gmailConnectionTable)
+				.where(eq(gmailConnectionTable.userId, userId)),
+			db
+				.select({ id: accountTable.id })
+				.from(accountTable)
+				.where(
+					and(eq(accountTable.userId, userId), inArray(accountTable.type, ['savings', 'credit']))
+				)
+				.limit(1),
+			// Only the columns the page renders; ids and other bookkeeping columns stay on the server.
+			db
+				.select({
+					id: transactionTable.id,
+					accountId: transactionTable.accountId,
+					amount: transactionTable.amount,
+					createdAt: transactionTable.createdAt,
+					merchant: transactionTable.merchant,
+					notes: transactionTable.notes,
+					tag: transactionTable.tag,
+					linkedStatementId: transactionTable.linkedStatementId
+				})
+				.from(transactionTable)
+				.where(eq(transactionTable.userId, userId))
+				.orderBy(desc(transactionTable.createdAt)),
+			db
 				.select()
 				.from(accountStatementTable)
 				.where(
 					and(
 						eq(accountStatementTable.userId, userId),
-						inArray(accountStatementTable.accountId, statementAccountIds)
+						inArray(
+							accountStatementTable.accountId,
+							db
+								.select({ id: accountTable.id })
+								.from(accountTable)
+								.where(
+									and(
+										eq(accountTable.userId, userId),
+										inArray(accountTable.type, ['savings', 'credit'])
+									)
+								)
+						)
 					)
 				)
 				.orderBy(desc(accountStatementTable.periodEnd), desc(accountStatementTable.id))
-		: [];
+		]);
 
 	// shortcut: assumes no missing statements in between, so a gap widens the range; parse it from the PDF if that matters.
 	const prevEnd = new Map<number, string>();
@@ -262,10 +182,11 @@ export const load = async ({ locals }) => {
 	}
 
 	return {
+		accounts,
 		gmailConnections,
 		accountTransactions,
 		cardCycles,
-		hasAccounts: statementAccounts.length > 0
+		hasAccounts: hasStatementAccounts.length > 0
 	};
 };
 
@@ -478,32 +399,20 @@ export const actions = {
 		const connection = await findGmailConnection(userId, Number(formData.get('connectionId')));
 		if (!connection) return fail(404, { message: 'No active Gmail connection found.' });
 
-		let stmtsRes: Awaited<ReturnType<typeof syncStatementsForConnection>> | null = null;
-		let stmtsErr: unknown = null;
-		try {
-			stmtsRes = await syncStatementsForConnection({
-				connection,
-				user: {
-					id: userId,
-					name: locals.user?.name ?? null,
-					dob: locals.user?.dob ?? null,
-					phone: locals.user?.phone ?? null
-				},
-				origin: url.origin,
-				query: DEFAULT_STATEMENT_QUERY,
-				maxEmails: 15
-			});
-		} catch (e) {
-			stmtsErr = e;
-		}
-
-		let alertsRes: Awaited<ReturnType<typeof syncTxAlertsForConnection>> | null = null;
-		let alertsErr: unknown = null;
-		try {
-			alertsRes = await syncTxAlertsForConnection({ connection, userId, origin: url.origin });
-		} catch (e) {
-			alertsErr = e;
-		}
+		const { statements, alerts } = await syncConnection({
+			connection,
+			user: {
+				id: userId,
+				name: locals.user?.name ?? null,
+				dob: locals.user?.dob ?? null,
+				phone: locals.user?.phone ?? null
+			},
+			origin: url.origin
+		});
+		const stmtsRes = statements.status === 'fulfilled' ? statements.value : null;
+		const stmtsErr = statements.status === 'rejected' ? statements.reason : null;
+		const alertsRes = alerts.status === 'fulfilled' ? alerts.value : null;
+		const alertsErr = alerts.status === 'rejected' ? alerts.reason : null;
 
 		if (stmtsErr && alertsErr) {
 			return fail(500, {

@@ -1,3 +1,4 @@
+import { loadAccounts } from '#lib/server/accounts.ts';
 import { db } from '#lib/server/db.ts';
 import { gmailConnectionTable, transactionTable, userTable } from '#lib/server/schema.ts';
 import { fail } from '@sveltejs/kit';
@@ -7,12 +8,14 @@ export const load = async ({ locals }) => {
 	const userId = locals.user?.id;
 	if (!userId) {
 		return {
+			accounts: [],
 			gmailConnections: [],
 			txnStats: { total: 0, tagged: 0, withMerchant: 0 }
 		};
 	}
 
-	const [gmailConnections, [txnStats]] = await Promise.all([
+	const [accounts, gmailConnections, [txnStats]] = await Promise.all([
+		loadAccounts(userId),
 		db
 			.select({
 				id: gmailConnectionTable.id,
@@ -32,6 +35,7 @@ export const load = async ({ locals }) => {
 	]);
 
 	return {
+		accounts,
 		gmailConnections,
 		txnStats: txnStats ?? { total: 0, tagged: 0, withMerchant: 0 }
 	};

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formatInr } from '#lib/index.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import BankLogo from '#lib/components/BankLogo.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -1013,7 +1013,10 @@
 							</Table.Header>
 							<Table.Body>
 								{#each paginatedTxns as t (t.id)}
-									<Table.Row>
+									<Table.Row
+										class="cursor-pointer"
+										onclick={() => goto(`/transactions?tx=${t.id}`)}
+									>
 										<Table.Cell class="w-28 pl-5">
 											<div class="text-xs font-medium truncate">
 												{t.createdAt.toLocaleString('en-IN', {
@@ -1038,14 +1041,12 @@
 											{formatInr(t.amount, { signed: true })}
 										</Table.Cell>
 										<Table.Cell class="max-w-0">
-											<a href="/transactions?tx={t.id}" class="block hover:underline">
-												<div class="text-sm font-medium truncate">
-													{t.merchant || t.notes || 'Transaction'}
-												</div>
-												{#if t.notes && t.notes !== t.merchant}
-													<div class="text-xs opacity-50 truncate">{t.notes}</div>
-												{/if}
-											</a>
+											<div class="text-sm font-medium truncate">
+												{t.merchant || t.notes || 'Transaction'}
+											</div>
+											{#if t.notes && t.notes !== t.merchant}
+												<div class="text-xs opacity-50 truncate">{t.notes}</div>
+											{/if}
 										</Table.Cell>
 										<Table.Cell class="w-28 text-right pr-5">
 											{#if t.tag}

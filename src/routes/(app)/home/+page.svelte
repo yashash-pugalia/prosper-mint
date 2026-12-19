@@ -89,29 +89,21 @@
 
 	const currentMonthKey = monthKey(now);
 
-	const availableMonths = $derived.by(() => {
-		const map = new Map<string, string>();
-		for (const t of data.allTransactions) {
-			const k = monthKey(t.createdAt);
-			if (!map.has(k)) {
-				map.set(k, t.createdAt.toLocaleString('en-US', { month: 'short', year: 'numeric' }));
-			}
-		}
-		return [...map.entries()]
-			.sort((a, b) => b[0].localeCompare(a[0]))
-			.map(([value, label]) => ({ value, label }));
-	});
+	const monthLabel = (ym: string) => {
+		const [y, m] = ym.split('-').map(Number);
+		return new Date(y, m - 1).toLocaleString('en-US', { month: 'short', year: 'numeric' });
+	};
+	const availableMonths = $derived(
+		[...new Set(data.cashflow.map((r) => r.ym))]
+			.sort((a, b) => b.localeCompare(a))
+			.map((value) => ({ value, label: monthLabel(value) }))
+	);
 
 	let summaryRange = $state(
 		untrack(() => {
-			const hasCurrent = data.allTransactions.some(
-				(t) => !t.excludeFromCashflow && monthKey(t.createdAt) === currentMonthKey
-			);
-			if (hasCurrent) return currentMonthKey;
-			const first = [...data.allTransactions]
-				.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-				.find((t) => !t.excludeFromCashflow);
-			return first ? monthKey(first.createdAt) : 'all';
+			const months = data.cashflow.filter((r) => !r.excluded).map((r) => r.ym);
+			if (months.includes(currentMonthKey)) return currentMonthKey;
+			return months.length ? months.reduce((a, b) => (a > b ? a : b)) : 'all';
 		})
 	);
 
@@ -145,27 +137,22 @@
 		latestCardDues.reduce((sum, statement) => sum + statement.totalAmountDue, 0)
 	);
 
-	const filteredCashflowTxns = $derived(
-		data.allTransactions.filter((t) => {
-			if (t.excludeFromCashflow) return false;
-			if (summaryRange === 'all') return true;
-			return monthKey(t.createdAt) === summaryRange;
-		})
+	const filteredCashflow = $derived(
+		data.cashflow.filter((r) => !r.excluded && (summaryRange === 'all' || r.ym === summaryRange))
 	);
 
 	const untaggedInPeriod = $derived(
-		filteredCashflowTxns.filter((t) => t.amount < 0 && !t.tag).length
+		filteredCashflow.filter((r) => !r.tag).reduce((s, r) => s + r.outCount, 0)
 	);
 
 	const monthlyAvg = $derived.by(() => {
 		const months = new Map<string, { in: number; out: number }>();
-		for (const t of data.allTransactions) {
-			if (t.excludeFromCashflow) continue;
-			const k = monthKey(t.createdAt);
-			const entry = months.get(k) ?? { in: 0, out: 0 };
-			if (t.amount > 0) entry.in += t.amount;
-			else entry.out += Math.abs(t.amount);
-			months.set(k, entry);
+		for (const r of data.cashflow) {
+			if (r.excluded) continue;
+			const entry = months.get(r.ym) ?? { in: 0, out: 0 };
+			entry.in += r.inflow;
+			entry.out += r.outflow;
+			months.set(r.ym, entry);
 		}
 		const count = Math.min(months.size, 6);
 		if (count < 2) return null;
@@ -175,22 +162,18 @@
 		return { avgIn, avgOut, count: recent.length };
 	});
 
-	const incoming = $derived(
-		filteredCashflowTxns.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0)
-	);
-	const outgoing = $derived(
-		filteredCashflowTxns.filter((t) => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0)
-	);
+	const incoming = $derived(filteredCashflow.reduce((s, r) => s + r.inflow, 0));
+	const outgoing = $derived(filteredCashflow.reduce((s, r) => s + r.outflow, 0));
 	const netFlow = $derived(incoming - outgoing);
 
 	const CATEGORY_COLORS = ['#10b981', '#3b82f6', '#8b5cf6', '#f59e0b', '#ec4899', '#06b6d4'];
 
 	const categoryBreakdown = $derived.by(() => {
 		const map = new Map<string, number>();
-		for (const t of filteredCashflowTxns) {
-			if (t.amount >= 0) continue;
-			const cat = t.tag || 'Untagged';
-			map.set(cat, (map.get(cat) ?? 0) + Math.abs(t.amount));
+		for (const r of filteredCashflow) {
+			if (r.outflow <= 0) continue;
+			const cat = r.tag || 'Untagged';
+			map.set(cat, (map.get(cat) ?? 0) + r.outflow);
 		}
 		const sorted = [...map.entries()]
 			.map(([tag, total]) => ({ tag, total }))
@@ -220,10 +203,10 @@
 
 	const topMerchants = $derived.by(() => {
 		const map = new Map<string, number>();
-		for (const t of filteredCashflowTxns) {
-			if (t.amount >= 0) continue;
-			const name = t.merchant || 'Other';
-			map.set(name, (map.get(name) ?? 0) + Math.abs(t.amount));
+		for (const r of filteredCashflow) {
+			if (r.outflow <= 0) continue;
+			const name = r.merchant || 'Other';
+			map.set(name, (map.get(name) ?? 0) + r.outflow);
 		}
 		return [...map.entries()]
 			.map(([merchant, total]) => ({ merchant, total }))
@@ -584,11 +567,11 @@
 				</a>
 			</div>
 
-			{#if data.allTransactions.length === 0}
+			{#if data.transactions.length === 0}
 				<p class="text-sm opacity-60 py-6 text-center">No transactions recorded yet.</p>
 			{:else}
 				<div class="flex flex-col divide-y">
-					{#each data.allTransactions.slice(0, 6) as transaction}
+					{#each data.transactions.slice(0, 6) as transaction}
 						{@const account = data.accounts.find((a) => a.id === transaction.accountId)}
 						<a
 							href="/transactions?tx={transaction.id}"

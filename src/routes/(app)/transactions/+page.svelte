@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formatInr } from '#lib/index.ts';
 	import { deserialize, enhance } from '$app/forms';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import BankLogo from '#lib/components/BankLogo.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -24,6 +24,10 @@
 
 	let selectedTrIds = $state<number[]>([]);
 	let showDetailsId = $state(0);
+	let bulkSheetOpen = $state(false);
+	$effect(() => {
+		if (!selectedTrIds.length) bulkSheetOpen = false;
+	});
 	let search = $state('');
 	let excludedOnly = $state(false);
 
@@ -34,15 +38,19 @@
 	let bulkMerchantInput = $state('');
 	let bulkBusy = $state(false);
 
-	const params = queryParameters({
-		filterTransactionType: ssp.string('all'),
-		sortBy: ssp.string('desc'),
-		timeRange: ssp.string('all'),
-		accountId: ssp.string(''),
-		tag: ssp.string(''),
-		untagged: ssp.string(''),
-		noMerchant: ssp.string('')
-	});
+	// showDefaults:false stops the library rewriting the URL with every default on mount, which caused a second load.
+	const params = queryParameters(
+		{
+			filterTransactionType: ssp.string('all'),
+			sortBy: ssp.string('desc'),
+			timeRange: ssp.string('all'),
+			accountId: ssp.string(''),
+			tag: ssp.string(''),
+			untagged: ssp.string(''),
+			noMerchant: ssp.string('')
+		},
+		{ showDefaults: false }
+	);
 
 	let addModalKind = $state<'expense' | 'income'>('expense');
 
@@ -165,6 +173,15 @@
 		if (form?.message) toast(form.message);
 	});
 
+	// Runs after SvelteKit's own scroll-to-top, so it also works when arriving from another page.
+	afterNavigate(() => {
+		const id = page.url.searchParams.get('tx');
+		// Mobile cards and the desktop table both render; scroll the visible one.
+		[...document.querySelectorAll(`[data-tx="${id}"]`)]
+			.find((el) => (el as HTMLElement).offsetParent)
+			?.scrollIntoView({ block: 'center' });
+	});
+
 	onMount(() => {
 		if (!data.accounts.length) {
 			toast('Please add an account first');
@@ -281,6 +298,7 @@
 							{#each group.items as t (t.id)}
 								{@const acc = data.accounts.find((a) => a.id === t.accountId)}
 								<div
+									data-tx={t.id}
 									role="button"
 									tabindex="0"
 									class="flex flex-col gap-2 p-3 rounded-xl border bg-background/50 text-left transition-colors cursor-pointer {t.excludeFromCashflow
@@ -373,6 +391,7 @@
 									{#each group.items as t (t.id)}
 										{@const acc = data.accounts.find((a) => a.id === t.accountId)}
 										<Table.Row
+											data-tx={t.id}
 											class="cursor-pointer {t.excludeFromCashflow
 												? 'opacity-65'
 												: ''} {showDetailsId === t.id
@@ -895,23 +914,34 @@
 			>
 				{@render bulkPanel()}
 			</div>
-			<!-- Mobile bottom sheet -->
-			<div
-				class="lg:hidden fixed inset-0 z-50 bg-black/35 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
-				role="presentation"
-				onclick={(e) => {
-					if (e.target === e.currentTarget) selectedTrIds = [];
-				}}
-			>
+			<!-- Mobile: compact bar so more rows can be selected; sheet opens on demand -->
+			{#if !bulkSheetOpen}
+				<Button
+					size="lg"
+					class="lg:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 rounded-full shadow-2xl"
+					onclick={() => (bulkSheetOpen = true)}
+				>
+					{selectedTrIds.length} selected
+					<iconify-icon icon="lucide:chevron-up"></iconify-icon>
+				</Button>
+			{:else}
 				<div
-					class="bg-card border-t sm:border rounded-t-3xl sm:rounded-2xl w-full sm:max-w-md max-h-[88dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl"
+					class="lg:hidden fixed inset-0 z-50 bg-black/35 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
+					role="presentation"
+					onclick={(e) => {
+						if (e.target === e.currentTarget) bulkSheetOpen = false;
+					}}
 				>
 					<div
-						class="sm:hidden mx-auto -mt-2 mb-2.5 h-1.5 w-10 rounded-full bg-muted-foreground/25"
-					></div>
-					{@render bulkPanel()}
+						class="bg-card border-t sm:border rounded-t-3xl sm:rounded-2xl w-full sm:max-w-md max-h-[88dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl"
+					>
+						<div
+							class="sm:hidden mx-auto -mt-2 mb-2.5 h-1.5 w-10 rounded-full bg-muted-foreground/25"
+						></div>
+						{@render bulkPanel()}
+					</div>
 				</div>
-			</div>
+			{/if}
 		{:else}
 			{#each data.transactions.filter((t) => t.id === showDetailsId) as t (t.id)}
 				<div
