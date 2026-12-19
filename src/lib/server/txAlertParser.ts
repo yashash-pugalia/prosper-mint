@@ -1,4 +1,5 @@
 import { inferTransactionMeta } from '#lib/categories.ts';
+import { indiaDate } from '#lib/dates.ts';
 import { senderFor, type InstitutionKey } from '#lib/institutions.ts';
 
 export interface ParsedTxAlert {
@@ -24,8 +25,6 @@ interface AlertInput {
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 const num = (s: string) => Number(s.replace(/,/g, ''));
 
-const ist = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
-
 /**
  * dd-mm-yy(yy) -> that day in IST at `time` (the alert's own time), else the email's arrival time
  * when it landed the same IST day, else noon. Falls back to the Date header when the date is missing.
@@ -38,7 +37,7 @@ function alertDate(dmy: RegExpMatchArray | null, dateHeader?: string, time?: str
 		const year = y.length === 2 ? `20${y}` : y;
 		const date = new Date(`${year}-${m}-${d}T${time ?? '12:00:00'}+05:30`);
 		if (!Number.isNaN(date.getTime())) {
-			return !time && headerOk && ist(header) === ist(date) ? header : date;
+			return !time && headerOk && indiaDate(header) === indiaDate(date) ? header : date;
 		}
 	}
 	return headerOk ? header : new Date();

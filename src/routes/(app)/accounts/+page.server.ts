@@ -17,6 +17,7 @@ import {
 } from '#lib/server/pdfPasswords.ts';
 import { ALL_STATEMENTS_QUERY, getInstitution, inferInstitution } from '#lib/institutions.ts';
 import { decryptPdfBytes } from '#lib/server/pdfDecrypt.ts';
+import { addDays, isValidIsoDate } from '#lib/dates.ts';
 import { parseStatementPdf, type ParsedAccountCandidate } from '#lib/server/statementParser.ts';
 import {
 	buildStatementStorageKey,
@@ -26,7 +27,6 @@ import {
 	sha256Hex
 } from '#lib/server/r2.ts';
 import {
-	addDays,
 	findOrCreateStatementAccount,
 	persistStatementRecordAndPdf,
 	syncConnection
@@ -71,12 +71,6 @@ async function findGmailConnection(userId: number, connectionId: number) {
 					and(eq(gmailConnectionTable.userId, userId), eq(gmailConnectionTable.status, 'active'))
 				);
 	return connection ?? null;
-}
-
-function isValidIsoDate(ymd: string): boolean {
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false;
-	const parsed = new Date(`${ymd}T00:00:00Z`);
-	return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === ymd;
 }
 
 async function resolveUnlockProfile(
