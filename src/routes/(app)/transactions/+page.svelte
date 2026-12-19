@@ -14,7 +14,7 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { fly } from 'svelte/transition';
 	import { queryParameters, ssp } from 'sveltekit-search-params';
@@ -184,7 +184,15 @@
 		const initialTx = Number(page.url.searchParams.get('tx'));
 		if (initialTx) {
 			const match = data.transactions.find((t) => t.id === initialTx);
-			if (match) openDetails(match);
+			if (match) {
+				openDetails(match);
+				// Mobile cards and the desktop table both render; scroll the one that is visible.
+				tick().then(() =>
+					[...document.querySelectorAll(`[data-tx="${initialTx}"]`)]
+						.find((el) => (el as HTMLElement).offsetParent)
+						?.scrollIntoView({ block: 'center' })
+				);
+			}
 		}
 	});
 </script>
@@ -289,6 +297,7 @@
 							{#each group.items as t (t.id)}
 								{@const acc = data.accounts.find((a) => a.id === t.accountId)}
 								<div
+									data-tx={t.id}
 									role="button"
 									tabindex="0"
 									class="flex flex-col gap-2 p-3 rounded-xl border bg-background/50 text-left transition-colors cursor-pointer {t.excludeFromCashflow
@@ -381,6 +390,7 @@
 									{#each group.items as t (t.id)}
 										{@const acc = data.accounts.find((a) => a.id === t.accountId)}
 										<Table.Row
+											data-tx={t.id}
 											class="cursor-pointer {t.excludeFromCashflow
 												? 'opacity-65'
 												: ''} {showDetailsId === t.id
