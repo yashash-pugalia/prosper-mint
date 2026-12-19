@@ -375,7 +375,11 @@
 										<Table.Row
 											class="cursor-pointer {t.excludeFromCashflow
 												? 'opacity-65'
-												: ''} {showDetailsId === t.id ? 'bg-muted' : ''}"
+												: ''} {showDetailsId === t.id
+												? 'bg-muted'
+												: showDetailsId
+													? 'opacity-50 blur-[2px] saturate-[0.2] transition-[filter,opacity]'
+													: ''}"
 											onclick={() => {
 												if (selectedTrIds.length) toggleSelectedTxn(t.id);
 												else openDetails(t);
