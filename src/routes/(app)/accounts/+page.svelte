@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formatInr } from '#lib/index.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import BankLogo from '#lib/components/BankLogo.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -1013,7 +1013,13 @@
 							</Table.Header>
 							<Table.Body>
 								{#each paginatedTxns as t (t.id)}
-									<Table.Row>
+									<Table.Row
+										class="cursor-pointer"
+										onclick={(e) => {
+											// The merchant link handles its own click.
+											if (!(e.target as HTMLElement).closest('a')) goto(`/transactions?tx=${t.id}`);
+										}}
+									>
 										<Table.Cell class="w-28 pl-5">
 											<div class="text-xs font-medium truncate">
 												{t.createdAt.toLocaleString('en-IN', {
