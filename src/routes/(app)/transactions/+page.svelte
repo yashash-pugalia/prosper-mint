@@ -24,6 +24,10 @@
 
 	let selectedTrIds = $state<number[]>([]);
 	let showDetailsId = $state(0);
+	let bulkSheetOpen = $state(false);
+	$effect(() => {
+		if (!selectedTrIds.length) bulkSheetOpen = false;
+	});
 	let search = $state('');
 	let excludedOnly = $state(false);
 
@@ -899,23 +903,34 @@
 			>
 				{@render bulkPanel()}
 			</div>
-			<!-- Mobile bottom sheet -->
-			<div
-				class="lg:hidden fixed inset-0 z-50 bg-black/35 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
-				role="presentation"
-				onclick={(e) => {
-					if (e.target === e.currentTarget) selectedTrIds = [];
-				}}
-			>
+			<!-- Mobile: compact bar so more rows can be selected; sheet opens on demand -->
+			{#if !bulkSheetOpen}
+				<button
+					type="button"
+					class="lg:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full bg-primary text-primary-foreground px-5 py-3 text-sm font-semibold shadow-2xl"
+					onclick={() => (bulkSheetOpen = true)}
+				>
+					{selectedTrIds.length} selected
+					<iconify-icon icon="lucide:chevron-up"></iconify-icon>
+				</button>
+			{:else}
 				<div
-					class="bg-card border-t sm:border rounded-t-3xl sm:rounded-2xl w-full sm:max-w-md max-h-[88dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl"
+					class="lg:hidden fixed inset-0 z-50 bg-black/35 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
+					role="presentation"
+					onclick={(e) => {
+						if (e.target === e.currentTarget) bulkSheetOpen = false;
+					}}
 				>
 					<div
-						class="sm:hidden mx-auto -mt-2 mb-2.5 h-1.5 w-10 rounded-full bg-muted-foreground/25"
-					></div>
-					{@render bulkPanel()}
+						class="bg-card border-t sm:border rounded-t-3xl sm:rounded-2xl w-full sm:max-w-md max-h-[88dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl"
+					>
+						<div
+							class="sm:hidden mx-auto -mt-2 mb-2.5 h-1.5 w-10 rounded-full bg-muted-foreground/25"
+						></div>
+						{@render bulkPanel()}
+					</div>
 				</div>
-			</div>
+			{/if}
 		{:else}
 			{#each data.transactions.filter((t) => t.id === showDetailsId) as t (t.id)}
 				<div
