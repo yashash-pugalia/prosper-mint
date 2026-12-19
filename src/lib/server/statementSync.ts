@@ -283,6 +283,7 @@ export async function persistStatementRecordAndPdf(opts: {
 				)
 			);
 		const rows: (typeof transactionTable.$inferInsert)[] = [];
+		const alertUpdates: Promise<unknown>[] = [];
 		for (const [idx, t] of opts.parsed.transactions.entries()) {
 			const alertIndex = alerts.findIndex(
 				(alert) =>
@@ -292,14 +293,16 @@ export async function persistStatementRecordAndPdf(opts: {
 			);
 			if (alertIndex >= 0) {
 				const [alert] = alerts.splice(alertIndex, 1);
-				await db
-					.update(transactionTable)
-					.set({
-						amount: t.amount,
-						createdAt: new Date(t.date),
-						merchant: t.merchant
-					})
-					.where(eq(transactionTable.id, alert.id));
+				alertUpdates.push(
+					db
+						.update(transactionTable)
+						.set({
+							amount: t.amount,
+							createdAt: new Date(t.date),
+							merchant: t.merchant
+						})
+						.where(eq(transactionTable.id, alert.id))
+				);
 				continue;
 			}
 			rows.push({
@@ -315,6 +318,7 @@ export async function persistStatementRecordAndPdf(opts: {
 				gmailMessageId: `${txnPrefix}:${idx}`
 			});
 		}
+		await Promise.all(alertUpdates);
 		if (rows.length) {
 			const inserted = await db
 				.insert(transactionTable)

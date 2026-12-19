@@ -1,23 +1,38 @@
 import { db } from '#lib/server/db.ts';
 import { accountStatementTable, accountTable, transactionTable } from '#lib/server/schema.ts';
-import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 
 export const load = async ({ locals }) => {
 	const userId = locals.user?.id;
 	if (!userId) {
 		return {
-			allTransactions: [],
+			cashflow: [],
 			latestCardStatements: [],
 			accountStatements: []
 		};
 	}
 
-	const [allTransactions, accountStatements] = await Promise.all([
+	// Grouped in SQL so the payload stays small as transactions grow. Months are IST, like the rest of the app.
+	const ym = sql<string>`to_char(${transactionTable.createdAt} at time zone 'Asia/Kolkata', 'YYYY-MM')`;
+	const [cashflow, accountStatements] = await Promise.all([
 		db
-			.select()
+			.select({
+				ym,
+				tag: transactionTable.tag,
+				merchant: transactionTable.merchant,
+				excluded: transactionTable.excludeFromCashflow,
+				inflow: sql<number>`coalesce(sum(case when ${transactionTable.amount} > 0 then ${transactionTable.amount} end), 0)::float8`,
+				outflow: sql<number>`coalesce(sum(case when ${transactionTable.amount} < 0 then -${transactionTable.amount} end), 0)::float8`,
+				outCount: sql<number>`count(*) filter (where ${transactionTable.amount} < 0)::int`
+			})
 			.from(transactionTable)
 			.where(eq(transactionTable.userId, userId))
-			.orderBy(desc(transactionTable.createdAt)),
+			.groupBy(
+				ym,
+				transactionTable.tag,
+				transactionTable.merchant,
+				transactionTable.excludeFromCashflow
+			),
 		db
 			.select({
 				id: accountStatementTable.id,
@@ -50,7 +65,7 @@ export const load = async ({ locals }) => {
 	const latestCardStatements = [...latestByCard.values()];
 
 	return {
-		allTransactions,
+		cashflow,
 		latestCardStatements,
 		accountStatements
 	};

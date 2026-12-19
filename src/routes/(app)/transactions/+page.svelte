@@ -34,15 +34,19 @@
 	let bulkMerchantInput = $state('');
 	let bulkBusy = $state(false);
 
-	const params = queryParameters({
-		filterTransactionType: ssp.string('all'),
-		sortBy: ssp.string('desc'),
-		timeRange: ssp.string('all'),
-		accountId: ssp.string(''),
-		tag: ssp.string(''),
-		untagged: ssp.string(''),
-		noMerchant: ssp.string('')
-	});
+	// showDefaults:false stops the library rewriting the URL with every default on mount, which caused a second load.
+	const params = queryParameters(
+		{
+			filterTransactionType: ssp.string('all'),
+			sortBy: ssp.string('desc'),
+			timeRange: ssp.string('all'),
+			accountId: ssp.string(''),
+			tag: ssp.string(''),
+			untagged: ssp.string(''),
+			noMerchant: ssp.string('')
+		},
+		{ showDefaults: false }
+	);
 
 	let addModalKind = $state<'expense' | 'income'>('expense');
 
@@ -123,18 +127,37 @@
 		})
 	);
 
+	// Rendering every row (mobile cards + desktop table) is what makes this page heavy, so render in chunks. Totals and export still use all rows.
+	const PAGE_SIZE = 50;
+	let shown = $state(PAGE_SIZE);
+	$effect(() => {
+		search;
+		excludedOnly;
+		shown = PAGE_SIZE;
+	});
+
 	const groupedMonths = $derived.by(() => {
+		let groups: { label: string; items: typeof visibleTransactions }[];
 		if (params.sortBy === 'amount_desc' || params.sortBy === 'amount_asc') {
-			return [{ label: 'All Matching Transactions', items: visibleTransactions }];
+			groups = [{ label: 'All Matching Transactions', items: visibleTransactions }];
+		} else {
+			const byLabel = new Map<string, typeof visibleTransactions>();
+			for (const t of visibleTransactions) {
+				const label = t.createdAt.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+				const arr = byLabel.get(label) ?? [];
+				arr.push(t);
+				byLabel.set(label, arr);
+			}
+			groups = [...byLabel.entries()].map(([label, items]) => ({ label, items }));
 		}
-		const groups = new Map<string, typeof visibleTransactions>();
-		for (const t of visibleTransactions) {
-			const label = t.createdAt.toLocaleString('en-US', { month: 'long', year: 'numeric' });
-			const arr = groups.get(label) ?? [];
-			arr.push(t);
-			groups.set(label, arr);
-		}
-		return [...groups.entries()].map(([label, items]) => ({ label, items }));
+		let remaining = shown;
+		return groups
+			.map((g) => {
+				const rows = g.items.slice(0, remaining);
+				remaining -= rows.length;
+				return { ...g, rows };
+			})
+			.filter((g) => g.rows.length > 0);
 	});
 
 	function exportCsv() {
@@ -176,7 +199,10 @@
 		const initialTx = Number(page.url.searchParams.get('tx'));
 		if (initialTx) {
 			const match = data.transactions.find((t) => t.id === initialTx);
-			if (match) openDetails(match);
+			if (match) {
+				openDetails(match);
+				shown = Math.max(shown, visibleTransactions.indexOf(match) + 1);
+			}
 		}
 	});
 </script>
@@ -278,7 +304,7 @@
 
 						<!-- Mobile transaction cards (Fold-style 2-row card) -->
 						<div class="sm:hidden flex flex-col gap-2">
-							{#each group.items as t (t.id)}
+							{#each group.rows as t (t.id)}
 								{@const acc = data.accounts.find((a) => a.id === t.accountId)}
 								<div
 									role="button"
@@ -370,7 +396,7 @@
 									</Table.Row>
 								</Table.Header>
 								<Table.Body>
-									{#each group.items as t (t.id)}
+									{#each group.rows as t (t.id)}
 										{@const acc = data.accounts.find((a) => a.id === t.accountId)}
 										<Table.Row
 											class="cursor-pointer {t.excludeFromCashflow
@@ -459,6 +485,16 @@
 						</div>
 					</div>
 				{/each}
+				{#if visibleTransactions.length > shown}
+					<Button
+						variant="outline"
+						size="sm"
+						class="rounded-xl self-center"
+						onclick={() => (shown += PAGE_SIZE)}
+					>
+						Show more ({visibleTransactions.length - shown} left)
+					</Button>
+				{/if}
 			{/if}
 		</div>
 

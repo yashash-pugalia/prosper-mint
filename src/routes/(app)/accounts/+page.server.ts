@@ -107,8 +107,12 @@ async function syncTxAlertsForConnection(opts: {
 		)
 	);
 
-	let insertedCount = 0;
 	let unmatched = 0;
+	const pending: {
+		alert: (typeof alerts)[number]['alert'];
+		account: (typeof activeAccounts)[number];
+		row: typeof transactionTable.$inferInsert;
+	}[] = [];
 
 	for (const { messageId, alert } of alerts.sort(
 		(a, b) => a.receivedAt.getTime() - b.receivedAt.getTime()
@@ -130,9 +134,10 @@ async function syncTxAlertsForConnection(opts: {
 			transactionDate > today
 		)
 			continue;
-		const inserted = await db
-			.insert(transactionTable)
-			.values({
+		pending.push({
+			alert,
+			account,
+			row: {
 				userId: opts.userId,
 				accountId: account.id,
 				amount: alert.amount,
@@ -143,17 +148,35 @@ async function syncTxAlertsForConnection(opts: {
 				source: 'email',
 				gmailConnectionId: opts.connection.id,
 				gmailMessageId: `alert:${messageId}`
-			})
-			.onConflictDoNothing({ target: transactionTable.gmailMessageId })
-			.returning({ id: transactionTable.id });
+			}
+		});
+	}
 
-		if (!inserted.length) continue;
-		insertedCount++;
-		const patch: Partial<typeof accountTable.$inferInsert> = { lastSyncedAt: new Date() };
+	// One batched insert instead of a round-trip per alert; ON CONFLICT still skips alerts imported before.
+	const inserted = pending.length
+		? await db
+				.insert(transactionTable)
+				.values(pending.map((p) => p.row))
+				.onConflictDoNothing({ target: transactionTable.gmailMessageId })
+				.returning({ gmailMessageId: transactionTable.gmailMessageId })
+		: [];
+	const insertedKeys = new Set(inserted.map((r) => r.gmailMessageId));
+	const insertedCount = inserted.length;
+
+	// Alerts are in time order, so the latest non-null balance / limit per account wins, as before.
+	const patches = new Map<number, Partial<typeof accountTable.$inferInsert>>();
+	for (const { alert, account, row } of pending) {
+		if (!insertedKeys.has(row.gmailMessageId!)) continue;
+		const patch = patches.get(account.id) ?? { lastSyncedAt: new Date() };
 		if (alert.availableBalance !== null) patch.balance = alert.availableBalance;
 		if (alert.availableLimit !== null) patch.availableLimit = alert.availableLimit;
-		await db.update(accountTable).set(patch).where(eq(accountTable.id, account.id));
+		patches.set(account.id, patch);
 	}
+	await Promise.all(
+		[...patches].map(([id, patch]) =>
+			db.update(accountTable).set(patch).where(eq(accountTable.id, id))
+		)
+	);
 
 	await db
 		.update(gmailConnectionTable)
@@ -215,42 +238,62 @@ export const load = async ({ locals }) => {
 	if (!userId)
 		return { gmailConnections: [], accountTransactions: [], cardCycles: [], hasAccounts: false };
 
-	const [gmailConnections, statementAccounts, accountTransactions] = await Promise.all([
-		db
-			.select({
-				id: gmailConnectionTable.id,
-				email: gmailConnectionTable.email,
-				status: gmailConnectionTable.status,
-				lastSyncedAt: gmailConnectionTable.lastSyncedAt
-			})
-			.from(gmailConnectionTable)
-			.where(eq(gmailConnectionTable.userId, userId)),
-		db
-			.select({ id: accountTable.id })
-			.from(accountTable)
-			.where(
-				and(eq(accountTable.userId, userId), inArray(accountTable.type, ['savings', 'credit']))
-			),
-		db
-			.select()
-			.from(transactionTable)
-			.where(eq(transactionTable.userId, userId))
-			.orderBy(desc(transactionTable.createdAt))
-	]);
-
-	const statementAccountIds = statementAccounts.map((a) => a.id);
-	const cardCycles = statementAccountIds.length
-		? await db
+	// One parallel batch: statements filter on accounts through a subquery instead of waiting for the account ids first.
+	const [gmailConnections, hasStatementAccounts, accountTransactions, cardCycles] =
+		await Promise.all([
+			db
+				.select({
+					id: gmailConnectionTable.id,
+					email: gmailConnectionTable.email,
+					status: gmailConnectionTable.status,
+					lastSyncedAt: gmailConnectionTable.lastSyncedAt
+				})
+				.from(gmailConnectionTable)
+				.where(eq(gmailConnectionTable.userId, userId)),
+			db
+				.select({ id: accountTable.id })
+				.from(accountTable)
+				.where(
+					and(eq(accountTable.userId, userId), inArray(accountTable.type, ['savings', 'credit']))
+				)
+				.limit(1),
+			// Only the columns the page renders; ids and other bookkeeping columns stay on the server.
+			db
+				.select({
+					id: transactionTable.id,
+					accountId: transactionTable.accountId,
+					amount: transactionTable.amount,
+					createdAt: transactionTable.createdAt,
+					merchant: transactionTable.merchant,
+					notes: transactionTable.notes,
+					tag: transactionTable.tag,
+					linkedStatementId: transactionTable.linkedStatementId
+				})
+				.from(transactionTable)
+				.where(eq(transactionTable.userId, userId))
+				.orderBy(desc(transactionTable.createdAt)),
+			db
 				.select()
 				.from(accountStatementTable)
 				.where(
 					and(
 						eq(accountStatementTable.userId, userId),
-						inArray(accountStatementTable.accountId, statementAccountIds)
+						inArray(
+							accountStatementTable.accountId,
+							db
+								.select({ id: accountTable.id })
+								.from(accountTable)
+								.where(
+									and(
+										eq(accountTable.userId, userId),
+										inArray(accountTable.type, ['savings', 'credit'])
+									)
+								)
+						)
 					)
 				)
 				.orderBy(desc(accountStatementTable.periodEnd), desc(accountStatementTable.id))
-		: [];
+		]);
 
 	// shortcut: assumes no missing statements in between, so a gap widens the range; parse it from the PDF if that matters.
 	const prevEnd = new Map<number, string>();
@@ -265,7 +308,7 @@ export const load = async ({ locals }) => {
 		gmailConnections,
 		accountTransactions,
 		cardCycles,
-		hasAccounts: statementAccounts.length > 0
+		hasAccounts: hasStatementAccounts.length > 0
 	};
 };
 
