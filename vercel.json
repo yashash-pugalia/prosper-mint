@@ -3,7 +3,7 @@
 	"crons": [
 		{
 			"path": "/api/cron/sync-statements",
-			"schedule": "0 6 * * *"
+			"schedule": "0 0 * * *"
 		}
 	]
 }
