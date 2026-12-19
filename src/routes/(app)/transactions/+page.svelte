@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { formatInr } from '#lib/index.ts';
 	import { deserialize, enhance } from '$app/forms';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import BankLogo from '#lib/components/BankLogo.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -14,7 +14,7 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
-	import { onMount, tick } from 'svelte';
+	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { fly } from 'svelte/transition';
 	import { queryParameters, ssp } from 'sveltekit-search-params';
@@ -173,6 +173,15 @@
 		if (form?.message) toast(form.message);
 	});
 
+	// Runs after SvelteKit's own scroll-to-top, so it also works when arriving from another page.
+	afterNavigate(() => {
+		const id = page.url.searchParams.get('tx');
+		// Mobile cards and the desktop table both render; scroll the visible one.
+		[...document.querySelectorAll(`[data-tx="${id}"]`)]
+			.find((el) => (el as HTMLElement).offsetParent)
+			?.scrollIntoView({ block: 'center' });
+	});
+
 	onMount(() => {
 		if (!data.accounts.length) {
 			toast('Please add an account first');
@@ -184,15 +193,7 @@
 		const initialTx = Number(page.url.searchParams.get('tx'));
 		if (initialTx) {
 			const match = data.transactions.find((t) => t.id === initialTx);
-			if (match) {
-				openDetails(match);
-				// Mobile cards and the desktop table both render; scroll the one that is visible.
-				tick().then(() =>
-					[...document.querySelectorAll(`[data-tx="${initialTx}"]`)]
-						.find((el) => (el as HTMLElement).offsetParent)
-						?.scrollIntoView({ block: 'center' })
-				);
-			}
+			if (match) openDetails(match);
 		}
 	});
 </script>
