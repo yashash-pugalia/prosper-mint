@@ -16,6 +16,7 @@ import {
 } from './pdfPasswords';
 import { inferInstitution } from '#lib/institutions.ts';
 import { decryptPdfBytes } from './pdfDecrypt';
+import { addDays, indiaDate, indiaDayStart } from '#lib/dates.ts';
 import { buildStatementStorageKey, isR2Configured, putPdfObject, sha256Hex } from './r2';
 import {
 	accountTable,
@@ -53,21 +54,6 @@ function statementQuery(accounts: AccountRow[], fallback: string): string {
 }
 
 type AccountRow = typeof accountTable.$inferSelect;
-
-function indiaDate(date: Date): string {
-	const parts = new Intl.DateTimeFormat('en', {
-		timeZone: 'Asia/Kolkata',
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit'
-	}).formatToParts(date);
-	const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
-	return `${get('year')}-${get('month')}-${get('day')}`;
-}
-
-function indiaDayStart(ymd: string): Date {
-	return new Date(`${ymd}T00:00:00+05:30`);
-}
 
 function sameMerchant(a: string | null, b: string): boolean {
 	const left = a?.toLowerCase().replace(/[^a-z0-9]/g, '') ?? '';
@@ -484,12 +470,6 @@ export async function syncStatementsForConnection(opts: {
 	}
 
 	return { scanned: emails.length, saved, backfilled, importedTxns, locked, unmatched, errors };
-}
-
-export function addDays(ymd: string, days: number): string {
-	const date = new Date(`${ymd}T00:00:00Z`);
-	date.setUTCDate(date.getUTCDate() + days);
-	return date.toISOString().slice(0, 10);
 }
 
 function alertCycleStart(lastStatementEnd: string | undefined, today: string): string {

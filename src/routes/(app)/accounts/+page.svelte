@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatInr } from '#lib/index.ts';
+	import { formatDate, formatIst } from '#lib/dates.ts';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -136,14 +137,6 @@
 			openingPdfId = 0;
 		}
 	}
-
-	const formatDate = (d: string | Date | null | undefined) => {
-		if (!d) return '—';
-		const parsed = d instanceof Date ? d : new Date(d);
-		return Number.isNaN(parsed.getTime())
-			? String(d)
-			: parsed.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-	};
 
 	const typeLabel: Record<string, string> = {
 		savings: 'Bank',
@@ -971,13 +964,13 @@
 										{t.merchant || t.notes || 'Transaction'}
 									</div>
 									<div class="text-[11px] opacity-60 mt-0.5">
-										{t.createdAt.toLocaleString('en-IN', {
+										{formatIst(t.createdAt, {
 											month: 'short',
 											day: 'numeric',
 											year: 'numeric'
 										})}
 										·
-										{t.createdAt.toLocaleString('en-IN', {
+										{formatIst(t.createdAt, {
 											hour: 'numeric',
 											minute: '2-digit',
 											hour12: true
@@ -1019,14 +1012,14 @@
 									>
 										<Table.Cell class="w-28 pl-5">
 											<div class="text-xs font-medium truncate">
-												{t.createdAt.toLocaleString('en-IN', {
+												{formatIst(t.createdAt, {
 													month: 'short',
 													day: 'numeric',
 													year: 'numeric'
 												})}
 											</div>
 											<div class="text-[11px] opacity-60 truncate">
-												{t.createdAt.toLocaleString('en-IN', {
+												{formatIst(t.createdAt, {
 													hour: 'numeric',
 													minute: '2-digit',
 													hour12: true

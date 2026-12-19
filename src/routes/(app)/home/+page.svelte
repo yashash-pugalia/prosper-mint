@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { formatInr } from '#lib/index.ts';
+	import { formatDate, formatIst, indiaDate } from '#lib/dates.ts';
 	import BankLogo from '#lib/components/BankLogo.svelte';
 	import SparkAreaChart from '#lib/components/SparkAreaChart.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -12,9 +13,9 @@
 	let { data } = $props();
 
 	const now = new Date();
-	const hour = now.getHours();
+	const hour = Number(formatIst(now, { hour: 'numeric', hourCycle: 'h23' }));
 	const greeting = hour < 12 ? 'GOOD MORNING' : hour < 17 ? 'GOOD AFTERNOON' : 'GOOD EVENING';
-	const day = now.getDate();
+	const day = Number(formatIst(now, { day: 'numeric' }));
 	const ordinal =
 		day % 10 === 1 && day !== 11
 			? 'ST'
@@ -23,10 +24,11 @@
 				: day % 10 === 3 && day !== 13
 					? 'RD'
 					: 'TH';
-	const monthName = now.toLocaleString('en-US', { month: 'long' }).toUpperCase();
-	const weekday = now.toLocaleString('en-US', { weekday: 'long' }).toUpperCase();
+	const monthName = formatIst(now, { month: 'long' }).toUpperCase();
+	const weekday = formatIst(now, { weekday: 'long' }).toUpperCase();
 	const firstName = $derived((data.user?.name?.split(' ')[0] ?? 'THERE').toUpperCase());
-	const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+	const monthKey = (d: Date) => indiaDate(d).slice(0, 7);
+	const [nowYear, nowMonth] = monthKey(now).split('-').map(Number);
 	type NetWorthPoint = { date: string; netWorth: number; label: string };
 	let hoveredNetWorth = $state<NetWorthPoint | null>(null);
 	const netWorthHistory = $derived.by(() => {
@@ -47,10 +49,7 @@
 		const months: string[] = [];
 		let year = startYear;
 		let month = startMonth;
-		while (
-			year < now.getFullYear() ||
-			(year === now.getFullYear() && month <= now.getMonth() + 1)
-		) {
+		while (year < nowYear || (year === nowYear && month <= nowMonth)) {
 			months.push(`${year}-${String(month).padStart(2, '0')}`);
 			if (++month > 12) {
 				month = 1;
@@ -81,7 +80,7 @@
 			return {
 				date: `${ym}-01`,
 				netWorth: Math.round(liquid) - Math.round(debt),
-				label: `${new Date(pointYear, pointMonth - 1).toLocaleString('en-US', { month: 'short' })} ${pointYear}`
+				label: `${formatIst(new Date(Date.UTC(pointYear, pointMonth - 1)), { month: 'short', timeZone: 'UTC' })} ${pointYear}`
 			};
 		});
 		return { points };
@@ -91,7 +90,11 @@
 
 	const monthLabel = (ym: string) => {
 		const [y, m] = ym.split('-').map(Number);
-		return new Date(y, m - 1).toLocaleString('en-US', { month: 'short', year: 'numeric' });
+		return formatIst(new Date(Date.UTC(y, m - 1)), {
+			month: 'short',
+			year: 'numeric',
+			timeZone: 'UTC'
+		});
 	};
 	const availableMonths = $derived(
 		[...new Set(data.cashflow.map((r) => r.ym))]
@@ -586,7 +589,7 @@
 								</div>
 								<div class="flex items-center gap-2 text-xs opacity-60 mt-0.5">
 									<span>
-										{transaction.createdAt.toLocaleString('en-IN', {
+										{formatIst(transaction.createdAt, {
 											month: 'short',
 											day: 'numeric',
 											hour: 'numeric',
@@ -654,7 +657,7 @@
 											{card.productName || card.institution} Bill
 										</div>
 										<div class="text-xs opacity-60">
-											{cycle.dueDate ? `Due ${cycle.dueDate}` : 'Statement due'}
+											{cycle.dueDate ? `Due ${formatDate(cycle.dueDate)}` : 'Statement due'}
 										</div>
 									</div>
 								</div>
