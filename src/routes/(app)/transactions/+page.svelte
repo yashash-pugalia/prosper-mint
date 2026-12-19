@@ -905,14 +905,14 @@
 			</div>
 			<!-- Mobile: compact bar so more rows can be selected; sheet opens on demand -->
 			{#if !bulkSheetOpen}
-				<button
-					type="button"
-					class="lg:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full bg-primary text-primary-foreground px-5 py-3 text-sm font-semibold shadow-2xl"
+				<Button
+					size="lg"
+					class="lg:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 h-11 rounded-full px-5 font-semibold shadow-2xl"
 					onclick={() => (bulkSheetOpen = true)}
 				>
 					{selectedTrIds.length} selected
 					<iconify-icon icon="lucide:chevron-up"></iconify-icon>
-				</button>
+				</Button>
 			{:else}
 				<div
 					class="lg:hidden fixed inset-0 z-50 bg-black/35 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
