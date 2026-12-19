@@ -1,14 +1,7 @@
 /** Shared date helpers. Server-side day keys are IST (YYYY-MM-DD). */
-export function indiaDate(date: Date): string {
-	const parts = new Intl.DateTimeFormat('en', {
-		timeZone: 'Asia/Kolkata',
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit'
-	}).formatToParts(date);
-	const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
-	return `${get('year')}-${get('month')}-${get('day')}`;
-}
+// shortcut: fixed +05:30 offset (IST has no DST), revisit only if a non-IST zone is ever needed.
+export const indiaDate = (date: Date) =>
+	new Date(date.getTime() + 330 * 60_000).toISOString().slice(0, 10);
 
 export function indiaDayStart(ymd: string): Date {
 	return new Date(`${ymd}T00:00:00+05:30`);
