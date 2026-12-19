@@ -24,16 +24,24 @@ interface AlertInput {
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 const num = (s: string) => Number(s.replace(/,/g, ''));
 
-/** dd-mm-yy(yy) -> noon IST; falls back to the email's Date header when missing/invalid. */
-function alertDate(dmy: RegExpMatchArray | null, dateHeader?: string): Date {
+const ist = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+/**
+ * dd-mm-yy(yy) -> that day in IST at `time` (the alert's own time), else the email's arrival time
+ * when it landed the same IST day, else noon. Falls back to the Date header when the date is missing.
+ */
+function alertDate(dmy: RegExpMatchArray | null, dateHeader?: string, time?: string): Date {
+	const header = dateHeader ? new Date(dateHeader) : new Date();
+	const headerOk = !Number.isNaN(header.getTime());
 	if (dmy) {
 		const [, d, m, y] = dmy;
 		const year = y.length === 2 ? `20${y}` : y;
-		const date = new Date(`${year}-${m}-${d}T12:00:00+05:30`);
-		if (!Number.isNaN(date.getTime())) return date;
+		const date = new Date(`${year}-${m}-${d}T${time ?? '12:00:00'}+05:30`);
+		if (!Number.isNaN(date.getTime())) {
+			return !time && headerOk && ist(header) === ist(date) ? header : date;
+		}
 	}
-	const header = dateHeader ? new Date(dateHeader) : new Date();
-	return Number.isNaN(header.getTime()) ? new Date() : header;
+	return headerOk ? header : new Date();
 }
 
 function build(
@@ -81,23 +89,36 @@ function parseHdfcSavingsTxAlert(input: AlertInput): ParsedTxAlert | null {
 	});
 }
 
-/** HDFC RuPay/credit card UPI debits, from alerts@hdfcbank.bank.in. */
+/** HDFC credit card debits (UPI "Paid to" and card-swipe "towards X on 06 Dec, 2026" formats), from alerts@hdfcbank.bank.in. */
 function parseHdfcCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
 	const text = squash(input.body);
 	const m = text.match(
 		new RegExp(
-			`${AMT}\\s+has been debited from your (?:RuPay )?Credit Card \\(ending (\\d{4})\\)`,
+			`${AMT}\\s+has been debited from your (?:RuPay |HDFC Bank )?Credit Card \\(?ending (\\d{4})\\)?`,
 			'i'
 		)
 	);
 	if (!m) return null;
+	const card = text.match(
+		/\btowards (.+?) on (\d{1,2}) (\w{3}),? (\d{4})(?: at (\d{2}:\d{2}:\d{2}))?/i
+	);
+	const month = card && new Date(`${card[3]} 1 2000`).getMonth() + 1;
+	const cardTime = card?.[5];
+	const cardDate = month
+		? [, card![2].padStart(2, '0'), String(month).padStart(2, '0'), card![4]]
+		: null;
 	return build(input, {
 		accountType: 'credit',
 		institution: 'HDFC BANK',
 		last4: m[2],
 		amount: -num(m[1]),
-		merchant: maskVpa(text.match(/\bPaid to\s+(\S+)/i)?.[1] ?? input.subject.slice(0, 60)),
-		date: alertDate(text.match(new RegExp(`\\bDate:\\s*${DMY.source}`)), input.dateHeader)
+		merchant:
+			card?.[1] ?? maskVpa(text.match(/\bPaid to\s+(\S+)/i)?.[1] ?? input.subject.slice(0, 60)),
+		date: alertDate(
+			(cardDate as RegExpMatchArray | null) ?? text.match(new RegExp(`\\bDate:\\s*${DMY.source}`)),
+			input.dateHeader,
+			cardTime
+		)
 	});
 }
 

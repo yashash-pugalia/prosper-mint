@@ -248,6 +248,25 @@ UPI Transaction Reference Number: 465310092564`
 	assert.equal(rupayCcUpiAlert.amount, -3936);
 	assert.equal(rupayCcUpiAlert.merchant, '**ITCH@ybl');
 
+	const upiWithHeader = parseTxAlertEmail({
+		from: 'alerts@hdfcbank.bank.in',
+		subject: 'UPI',
+		dateHeader: 'Fri, 4 Dec 2026 20:09:10 +0530',
+		body: 'Rs.50.00 has been debited from your RuPay Credit Card (ending 5121) Paid to *****3kk0@pty Date: 04-12-26'
+	});
+	assert.equal(upiWithHeader?.date.toISOString(), '2026-12-04T14:39:10.000Z');
+
+	const hdfcCardSwipe = parseTxAlertEmail({
+		from: 'HDFC Bank InstaAlerts <alerts@hdfcbank.bank.in>',
+		subject: 'A payment was made using your Credit Card',
+		body: 'We would like to inform you that Rs. 599.00 has been debited from your HDFC Bank Credit Card ending 1322 towards Eas*ORACURA on 06 Dec, 2026 at 12:35:40. To check'
+	});
+	assert.ok(hdfcCardSwipe);
+	assert.equal(hdfcCardSwipe.last4, '1322');
+	assert.equal(hdfcCardSwipe.amount, -599);
+	assert.equal(hdfcCardSwipe.merchant, 'Eas*ORACURA');
+	assert.equal(hdfcCardSwipe.date.toISOString(), '2026-12-06T07:05:40.000Z');
+
 	const hdfcSavingsUpi = parseTxAlertEmail({
 		from: 'HDFC Bank InstaAlerts <alerts@hdfcbank.bank.in>',
 		subject: '❗  You have done a UPI txn. Check details!',
