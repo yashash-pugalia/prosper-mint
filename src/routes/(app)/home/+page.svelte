@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { formatInr } from '#lib/index.ts';
-	import { formatDate, formatIst } from '#lib/dates.ts';
+	import { formatDate, formatIst, indiaDate } from '#lib/dates.ts';
 	import BankLogo from '#lib/components/BankLogo.svelte';
 	import SparkAreaChart from '#lib/components/SparkAreaChart.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -13,9 +13,9 @@
 	let { data } = $props();
 
 	const now = new Date();
-	const hour = now.getHours();
+	const hour = Number(formatIst(now, { hour: 'numeric', hourCycle: 'h23' }));
 	const greeting = hour < 12 ? 'GOOD MORNING' : hour < 17 ? 'GOOD AFTERNOON' : 'GOOD EVENING';
-	const day = now.getDate();
+	const day = Number(formatIst(now, { day: 'numeric' }));
 	const ordinal =
 		day % 10 === 1 && day !== 11
 			? 'ST'
@@ -27,7 +27,8 @@
 	const monthName = formatIst(now, { month: 'long' }).toUpperCase();
 	const weekday = formatIst(now, { weekday: 'long' }).toUpperCase();
 	const firstName = $derived((data.user?.name?.split(' ')[0] ?? 'THERE').toUpperCase());
-	const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+	const monthKey = (d: Date) => indiaDate(d).slice(0, 7);
+	const [nowYear, nowMonth] = monthKey(now).split('-').map(Number);
 	type NetWorthPoint = { date: string; netWorth: number; label: string };
 	let hoveredNetWorth = $state<NetWorthPoint | null>(null);
 	const netWorthHistory = $derived.by(() => {
@@ -48,10 +49,7 @@
 		const months: string[] = [];
 		let year = startYear;
 		let month = startMonth;
-		while (
-			year < now.getFullYear() ||
-			(year === now.getFullYear() && month <= now.getMonth() + 1)
-		) {
+		while (year < nowYear || (year === nowYear && month <= nowMonth)) {
 			months.push(`${year}-${String(month).padStart(2, '0')}`);
 			if (++month > 12) {
 				month = 1;

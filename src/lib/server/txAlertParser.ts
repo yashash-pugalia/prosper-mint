@@ -39,7 +39,7 @@ const dayOf = (m: RegExpMatchArray | null): Day | null => m && { d: m[1], m: m[2
  * when it landed the same IST day, else noon. Falls back to the Date header when the date is missing.
  */
 function alertDate(day: Day | null, dateHeader?: string, time?: string): Date {
-	const header = dateHeader ? new Date(dateHeader) : new Date();
+	const header = new Date(dateHeader ?? '');
 	const headerOk = !Number.isNaN(header.getTime());
 	if (day) {
 		const { d, m, y } = day;
@@ -72,6 +72,7 @@ function build(
 /** Masked UPI ids come with a bank-chosen run of stars; collapse to two so they read the same everywhere. */
 const maskVpa = (vpa: string) => vpa.replace(/^\*+/, '**');
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const AMT = String.raw`(?:Rs\.?|INR)\s*([\d,]+(?:\.\d{1,2})?)`;
 const DMY = /\b(\d{2})-(\d{2})-(\d{2,4})\b/;
 
@@ -108,9 +109,9 @@ function parseHdfcCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
 	);
 	if (!m) return null;
 	const card = text.match(
-		/\btowards (.+?) on (\d{1,2}) (\w{3}),? (\d{4})(?: at (\d{2}:\d{2}:\d{2}))?/i
+		/\btowards (.{1,60}?) on (\d{1,2}) (\w{3}),? (\d{4})(?: at (\d{2}:\d{2}:\d{2}))?/i
 	);
-	const month = card && new Date(`${card[3]} 1 2000`).getMonth() + 1;
+	const month = card && MONTHS.indexOf(card[3].toLowerCase()) + 1;
 	const cardTime = card?.[5];
 	const cardDay: Day | null = month
 		? { d: card![2].padStart(2, '0'), m: String(month).padStart(2, '0'), y: card![4] }
