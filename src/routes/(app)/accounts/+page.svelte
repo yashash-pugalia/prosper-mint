@@ -1015,10 +1015,7 @@
 								{#each paginatedTxns as t (t.id)}
 									<Table.Row
 										class="cursor-pointer"
-										onclick={(e) => {
-											// The merchant link handles its own click.
-											if (!(e.target as HTMLElement).closest('a')) goto(`/transactions?tx=${t.id}`);
-										}}
+										onclick={() => goto(`/transactions?tx=${t.id}`)}
 									>
 										<Table.Cell class="w-28 pl-5">
 											<div class="text-xs font-medium truncate">
@@ -1044,14 +1041,12 @@
 											{formatInr(t.amount, { signed: true })}
 										</Table.Cell>
 										<Table.Cell class="max-w-0">
-											<a href="/transactions?tx={t.id}" class="block hover:underline">
-												<div class="text-sm font-medium truncate">
-													{t.merchant || t.notes || 'Transaction'}
-												</div>
-												{#if t.notes && t.notes !== t.merchant}
-													<div class="text-xs opacity-50 truncate">{t.notes}</div>
-												{/if}
-											</a>
+											<div class="text-sm font-medium truncate">
+												{t.merchant || t.notes || 'Transaction'}
+											</div>
+											{#if t.notes && t.notes !== t.merchant}
+												<div class="text-xs opacity-50 truncate">{t.notes}</div>
+											{/if}
 										</Table.Cell>
 										<Table.Cell class="w-28 text-right pr-5">
 											{#if t.tag}
