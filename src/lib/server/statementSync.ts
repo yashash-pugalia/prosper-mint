@@ -4,6 +4,7 @@ import { db } from './db';
 import {
 	extractPdfText,
 	fetchPdfAttachment,
+	fetchTxAlertEmails,
 	getValidAccessToken,
 	withGmailToken,
 	searchGmailMessages
@@ -483,4 +484,141 @@ export async function syncStatementsForConnection(opts: {
 	}
 
 	return { scanned: emails.length, saved, backfilled, importedTxns, locked, unmatched, errors };
+}
+
+export function addDays(ymd: string, days: number): string {
+	const date = new Date(`${ymd}T00:00:00Z`);
+	date.setUTCDate(date.getUTCDate() + days);
+	return date.toISOString().slice(0, 10);
+}
+
+function alertCycleStart(lastStatementEnd: string | undefined, today: string): string {
+	return lastStatementEnd ? addDays(lastStatementEnd, 1) : `${today.slice(0, 7)}-01`;
+}
+
+/** Imports recent bank transaction alert emails as transactions (since each account's last statement). */
+export async function syncTxAlertsForConnection(opts: {
+	connection: typeof gmailConnectionTable.$inferSelect;
+	userId: number;
+	origin: string;
+}): Promise<{ insertedCount: number; unmatched: number }> {
+	const existingAccounts = await db
+		.select()
+		.from(accountTable)
+		.where(eq(accountTable.userId, opts.userId));
+	const today = indiaDate(new Date());
+	const activeAccounts = existingAccounts.filter(
+		(account) => account.status === 'active' && account.type !== 'cash'
+	);
+	if (!activeAccounts.length) return { insertedCount: 0, unmatched: 0 };
+	const senders = senderAddresses(activeAccounts, 'txAlert');
+	if (!senders.length) return { insertedCount: 0, unmatched: 0 };
+	const statementEnds = await latestStatementEnds(activeAccounts.map((a) => a.id));
+	const cycleStarts = activeAccounts.map((a) => alertCycleStart(statementEnds.get(a.id), today));
+	const firstSearchDate = cycleStarts.length
+		? addDays(cycleStarts.sort()[0], -1).replaceAll('-', '/')
+		: `${today.slice(0, 4)}/${today.slice(5, 7)}/01`;
+	const alerts = await withGmailToken(opts.connection, opts.origin, (token) =>
+		fetchTxAlertEmails(
+			token,
+			`from:(${senders.join(' OR ')}) after:${firstSearchDate} -filename:pdf`
+		)
+	);
+
+	let unmatched = 0;
+	const pending: {
+		alert: (typeof alerts)[number]['alert'];
+		account: (typeof activeAccounts)[number];
+		row: typeof transactionTable.$inferInsert;
+	}[] = [];
+
+	for (const { messageId, alert } of alerts.sort(
+		(a, b) => a.receivedAt.getTime() - b.receivedAt.getTime()
+	)) {
+		const transactionDate = indiaDate(alert.date);
+		const account = activeAccounts.find(
+			(a) =>
+				a.type === alert.accountType &&
+				a.institution === alert.institution &&
+				a.accountNo.slice(-4) === alert.last4
+		);
+
+		if (!account) {
+			unmatched++;
+			continue;
+		}
+		if (
+			transactionDate < alertCycleStart(statementEnds.get(account.id), today) ||
+			transactionDate > today
+		)
+			continue;
+		pending.push({
+			alert,
+			account,
+			row: {
+				userId: opts.userId,
+				accountId: account.id,
+				amount: alert.amount,
+				createdAt: alert.date,
+				merchant: alert.merchant,
+				tag: alert.tag,
+				excludeFromCashflow: alert.excludeFromCashflow,
+				source: 'email',
+				gmailConnectionId: opts.connection.id,
+				gmailMessageId: `alert:${messageId}`
+			}
+		});
+	}
+
+	// One batched insert instead of a round-trip per alert; ON CONFLICT still skips alerts imported before.
+	const inserted = pending.length
+		? await db
+				.insert(transactionTable)
+				.values(pending.map((p) => p.row))
+				.onConflictDoNothing({ target: transactionTable.gmailMessageId })
+				.returning({ gmailMessageId: transactionTable.gmailMessageId })
+		: [];
+	const insertedKeys = new Set(inserted.map((r) => r.gmailMessageId));
+	const insertedCount = inserted.length;
+
+	// Alerts are in time order, so the latest non-null balance / limit per account wins, as before.
+	const patches = new Map<number, Partial<typeof accountTable.$inferInsert>>();
+	for (const { alert, account, row } of pending) {
+		if (!insertedKeys.has(row.gmailMessageId!)) continue;
+		const patch = patches.get(account.id) ?? { lastSyncedAt: new Date() };
+		if (alert.availableBalance !== null) patch.balance = alert.availableBalance;
+		if (alert.availableLimit !== null) patch.availableLimit = alert.availableLimit;
+		patches.set(account.id, patch);
+	}
+	await Promise.all(
+		[...patches].map(([id, patch]) =>
+			db.update(accountTable).set(patch).where(eq(accountTable.id, id))
+		)
+	);
+
+	await db
+		.update(gmailConnectionTable)
+		.set({ lastSyncedAt: new Date() })
+		.where(eq(gmailConnectionTable.id, opts.connection.id));
+
+	return { insertedCount, unmatched };
+}
+
+/** One Gmail sync for a connection (statements, then alerts); the Sync button and the nightly cron both use this. */
+export async function syncConnection(opts: {
+	connection: typeof gmailConnectionTable.$inferSelect;
+	user: Pick<typeof userTable.$inferSelect, 'id' | 'name' | 'dob' | 'phone'>;
+	origin: string;
+}) {
+	const settle = <T>(p: Promise<T>) => Promise.allSettled([p]).then(([r]) => r);
+	// Sequential on purpose: statement import can create accounts and fix alert rows the alert sync then reads.
+	const statements = await settle(syncStatementsForConnection({ ...opts, maxEmails: 15 }));
+	const alerts = await settle(
+		syncTxAlertsForConnection({
+			connection: opts.connection,
+			userId: opts.user.id,
+			origin: opts.origin
+		})
+	);
+	return { statements, alerts };
 }
