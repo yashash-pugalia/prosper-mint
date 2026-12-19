@@ -1,11 +1,14 @@
+import { loadAccounts } from '#lib/server/accounts.ts';
 import { db } from '#lib/server/db.ts';
 import { accountStatementTable, accountTable, transactionTable } from '#lib/server/schema.ts';
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
 
 export const load = async ({ locals }) => {
 	const userId = locals.user?.id;
 	if (!userId) {
 		return {
+			accounts: [],
+			transactions: [],
 			cashflow: [],
 			latestCardStatements: [],
 			accountStatements: []
@@ -14,7 +17,14 @@ export const load = async ({ locals }) => {
 
 	// Grouped in SQL so the payload stays small as transactions grow. Months are IST, like the rest of the app.
 	const ym = sql<string>`to_char(${transactionTable.createdAt} at time zone 'Asia/Kolkata', 'YYYY-MM')`;
-	const [cashflow, accountStatements] = await Promise.all([
+	const [accounts, transactions, cashflow, accountStatements] = await Promise.all([
+		loadAccounts(userId),
+		db
+			.select()
+			.from(transactionTable)
+			.where(eq(transactionTable.userId, userId))
+			.orderBy(desc(transactionTable.createdAt))
+			.limit(6),
 		db
 			.select({
 				ym,
@@ -65,6 +75,8 @@ export const load = async ({ locals }) => {
 	const latestCardStatements = [...latestByCard.values()];
 
 	return {
+		accounts,
+		transactions,
 		cashflow,
 		latestCardStatements,
 		accountStatements

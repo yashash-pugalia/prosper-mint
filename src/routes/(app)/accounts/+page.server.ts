@@ -1,4 +1,5 @@
 import { decryptSecret, encryptSecret } from '#lib/server/crypto.ts';
+import { loadAccounts } from '#lib/server/accounts.ts';
 import { db } from '#lib/server/db.ts';
 import { syncStatementPaid } from '#lib/server/statementPaid.ts';
 import {
@@ -236,11 +237,18 @@ async function resolveUnlockProfile(
 export const load = async ({ locals }) => {
 	const userId = locals.user?.id;
 	if (!userId)
-		return { gmailConnections: [], accountTransactions: [], cardCycles: [], hasAccounts: false };
+		return {
+			accounts: [],
+			gmailConnections: [],
+			accountTransactions: [],
+			cardCycles: [],
+			hasAccounts: false
+		};
 
 	// One parallel batch: statements filter on accounts through a subquery instead of waiting for the account ids first.
-	const [gmailConnections, hasStatementAccounts, accountTransactions, cardCycles] =
+	const [accounts, gmailConnections, hasStatementAccounts, accountTransactions, cardCycles] =
 		await Promise.all([
+			loadAccounts(userId),
 			db
 				.select({
 					id: gmailConnectionTable.id,
@@ -305,6 +313,7 @@ export const load = async ({ locals }) => {
 	}
 
 	return {
+		accounts,
 		gmailConnections,
 		accountTransactions,
 		cardCycles,

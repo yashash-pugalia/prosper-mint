@@ -1,4 +1,5 @@
 import { inferTransactionMeta } from '#lib/categories.ts';
+import { loadAccounts } from '#lib/server/accounts.ts';
 import { db } from '#lib/server/db.ts';
 import { syncStatementPaid } from '#lib/server/statementPaid.ts';
 import { accountStatementTable, accountTable, transactionTable } from '#lib/server/schema.ts';
@@ -42,7 +43,8 @@ export const load = async ({ locals, url }) => {
 					? asc(sql`ABS(${transactionTable.amount})`)
 					: desc(transactionTable.createdAt);
 
-	const [transactions, allCounts, ccStatements] = await Promise.all([
+	const [accounts, transactions, allCounts, ccStatements] = await Promise.all([
+		loadAccounts(userId),
 		db.query.transactionTable.findMany({
 			where: and(
 				eq(transactionTable.userId, userId),
@@ -84,6 +86,7 @@ export const load = async ({ locals, url }) => {
 	]);
 
 	return {
+		accounts,
 		transactions,
 		ccStatements,
 		untaggedCount: allCounts[0]?.untaggedCount ?? 0,
