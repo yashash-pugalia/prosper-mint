@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatInr } from '#lib/index.ts';
+	import { formatDate, formatIst } from '#lib/dates.ts';
 	import { deserialize, enhance } from '$app/forms';
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -137,7 +138,7 @@
 		}
 		const groups = new Map<string, typeof visibleTransactions>();
 		for (const t of visibleTransactions) {
-			const label = t.createdAt.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+			const label = formatIst(t.createdAt, { month: 'long', year: 'numeric' });
 			const arr = groups.get(label) ?? [];
 			arr.push(t);
 			groups.set(label, arr);
@@ -333,7 +334,7 @@
 											{t.merchant || t.notes || 'Transaction'}
 										</span>
 										<span class="text-[11px] text-muted-foreground whitespace-nowrap shrink-0">
-											{t.createdAt.toLocaleString('default', {
+											{formatIst(t.createdAt, {
 												month: 'short',
 												day: 'numeric',
 												hour: 'numeric',
@@ -412,14 +413,14 @@
 											</Table.Cell>
 											<Table.Cell class="w-32">
 												<p class="text-sm font-medium whitespace-nowrap">
-													{t.createdAt.toLocaleString('default', {
+													{formatIst(t.createdAt, {
 														month: 'short',
 														day: 'numeric',
 														year: 'numeric'
 													})}
 												</p>
 												<p class="text-xs font-light whitespace-nowrap opacity-65">
-													{t.createdAt.toLocaleString('default', {
+													{formatIst(t.createdAt, {
 														hour: 'numeric',
 														minute: 'numeric',
 														hour12: true
@@ -774,7 +775,7 @@
 							<div class="flex items-center gap-2 opacity-75">
 								<iconify-icon icon="lucide:calendar" class="text-sm"></iconify-icon>
 								<span>
-									{t.createdAt.toLocaleString('en-IN', {
+									{formatIst(t.createdAt, {
 										weekday: 'short',
 										day: 'numeric',
 										month: 'short',
@@ -846,8 +847,9 @@
 									<NativeSelect.Option value="">None</NativeSelect.Option>
 									{#each data.ccStatements as stmt}
 										<NativeSelect.Option value={stmt.id}>
-											{stmt.productName || stmt.institution} **{stmt.accountNo.slice(-4)} · due {stmt.dueDate ??
-												'—'} · {formatInr(stmt.totalAmountDue)}
+											{stmt.productName || stmt.institution} **{stmt.accountNo.slice(-4)} · due {formatDate(
+												stmt.dueDate
+											)} · {formatInr(stmt.totalAmountDue)}
 										</NativeSelect.Option>
 									{/each}
 								</NativeSelect.Root>

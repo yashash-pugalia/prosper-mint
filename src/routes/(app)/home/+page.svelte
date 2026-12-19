@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { formatInr } from '#lib/index.ts';
+	import { formatDate, formatIst } from '#lib/dates.ts';
 	import BankLogo from '#lib/components/BankLogo.svelte';
 	import SparkAreaChart from '#lib/components/SparkAreaChart.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -23,8 +24,8 @@
 				: day % 10 === 3 && day !== 13
 					? 'RD'
 					: 'TH';
-	const monthName = now.toLocaleString('en-US', { month: 'long' }).toUpperCase();
-	const weekday = now.toLocaleString('en-US', { weekday: 'long' }).toUpperCase();
+	const monthName = formatIst(now, { month: 'long' }).toUpperCase();
+	const weekday = formatIst(now, { weekday: 'long' }).toUpperCase();
 	const firstName = $derived((data.user?.name?.split(' ')[0] ?? 'THERE').toUpperCase());
 	const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 	type NetWorthPoint = { date: string; netWorth: number; label: string };
@@ -81,7 +82,7 @@
 			return {
 				date: `${ym}-01`,
 				netWorth: Math.round(liquid) - Math.round(debt),
-				label: `${new Date(pointYear, pointMonth - 1).toLocaleString('en-US', { month: 'short' })} ${pointYear}`
+				label: `${formatIst(new Date(Date.UTC(pointYear, pointMonth - 1)), { month: 'short', timeZone: 'UTC' })} ${pointYear}`
 			};
 		});
 		return { points };
@@ -91,7 +92,11 @@
 
 	const monthLabel = (ym: string) => {
 		const [y, m] = ym.split('-').map(Number);
-		return new Date(y, m - 1).toLocaleString('en-US', { month: 'short', year: 'numeric' });
+		return formatIst(new Date(Date.UTC(y, m - 1)), {
+			month: 'short',
+			year: 'numeric',
+			timeZone: 'UTC'
+		});
 	};
 	const availableMonths = $derived(
 		[...new Set(data.cashflow.map((r) => r.ym))]
@@ -586,7 +591,7 @@
 								</div>
 								<div class="flex items-center gap-2 text-xs opacity-60 mt-0.5">
 									<span>
-										{transaction.createdAt.toLocaleString('en-IN', {
+										{formatIst(transaction.createdAt, {
 											month: 'short',
 											day: 'numeric',
 											hour: 'numeric',
@@ -654,7 +659,7 @@
 											{card.productName || card.institution} Bill
 										</div>
 										<div class="text-xs opacity-60">
-											{cycle.dueDate ? `Due ${cycle.dueDate}` : 'Statement due'}
+											{cycle.dueDate ? `Due ${formatDate(cycle.dueDate)}` : 'Statement due'}
 										</div>
 									</div>
 								</div>

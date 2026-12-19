@@ -25,3 +25,16 @@ export function isValidIsoDate(ymd: string): boolean {
 	const parsed = new Date(`${ymd}T00:00:00Z`);
 	return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === ymd;
 }
+
+/** The one display formatter for dates/times: en-IN, always in IST (same on server and browser). */
+export const formatIst = (date: Date, options: Intl.DateTimeFormatOptions) =>
+	date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', ...options });
+
+/** "19 Dec 2026" for a Date or ISO string; '—' when empty, the raw string when unparseable. */
+export const formatDate = (d: string | Date | null | undefined) => {
+	if (!d) return '—';
+	const parsed = d instanceof Date ? d : new Date(d);
+	return Number.isNaN(parsed.getTime())
+		? String(d)
+		: formatIst(parsed, { day: 'numeric', month: 'short', year: 'numeric' });
+};
