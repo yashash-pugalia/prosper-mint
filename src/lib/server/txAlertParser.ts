@@ -25,15 +25,24 @@ interface AlertInput {
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 const num = (s: string) => Number(s.replace(/,/g, ''));
 
+interface Day {
+	d: string; // dd
+	m: string; // mm
+	y: string; // yy or yyyy
+}
+
+/** Turns a DMY regex match into a Day. */
+const dayOf = (m: RegExpMatchArray | null): Day | null => m && { d: m[1], m: m[2], y: m[3] };
+
 /**
- * dd-mm-yy(yy) -> that day in IST at `time` (the alert's own time), else the email's arrival time
+ * Day (dd-mm-yy(yy)) -> that day in IST at `time` (the alert's own time), else the email's arrival time
  * when it landed the same IST day, else noon. Falls back to the Date header when the date is missing.
  */
-function alertDate(dmy: RegExpMatchArray | null, dateHeader?: string, time?: string): Date {
+function alertDate(day: Day | null, dateHeader?: string, time?: string): Date {
 	const header = dateHeader ? new Date(dateHeader) : new Date();
 	const headerOk = !Number.isNaN(header.getTime());
-	if (dmy) {
-		const [, d, m, y] = dmy;
+	if (day) {
+		const { d, m, y } = day;
 		const year = y.length === 2 ? `20${y}` : y;
 		const date = new Date(`${year}-${m}-${d}T${time ?? '12:00:00'}+05:30`);
 		if (!Number.isNaN(date.getTime())) {
@@ -84,7 +93,7 @@ function parseHdfcSavingsTxAlert(input: AlertInput): ParsedTxAlert | null {
 		last4: m[2],
 		amount: -num(m[1]),
 		merchant,
-		date: alertDate(text.match(new RegExp(`\\bon\\s+${DMY.source}`)), input.dateHeader)
+		date: alertDate(dayOf(text.match(new RegExp(`\\bon\\s+${DMY.source}`))), input.dateHeader)
 	});
 }
 
@@ -103,8 +112,8 @@ function parseHdfcCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
 	);
 	const month = card && new Date(`${card[3]} 1 2000`).getMonth() + 1;
 	const cardTime = card?.[5];
-	const cardDate = month
-		? [, card![2].padStart(2, '0'), String(month).padStart(2, '0'), card![4]]
+	const cardDay: Day | null = month
+		? { d: card![2].padStart(2, '0'), m: String(month).padStart(2, '0'), y: card![4] }
 		: null;
 	return build(input, {
 		accountType: 'credit',
@@ -114,7 +123,7 @@ function parseHdfcCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
 		merchant:
 			card?.[1] ?? maskVpa(text.match(/\bPaid to\s+(\S+)/i)?.[1] ?? input.subject.slice(0, 60)),
 		date: alertDate(
-			(cardDate as RegExpMatchArray | null) ?? text.match(new RegExp(`\\bDate:\\s*${DMY.source}`)),
+			cardDay ?? dayOf(text.match(new RegExp(`\\bDate:\\s*${DMY.source}`))),
 			input.dateHeader,
 			cardTime
 		)
@@ -134,7 +143,7 @@ function parseAmexCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
 		last4,
 		amount: -num(amount),
 		merchant,
-		date: alertDate(text.match(new RegExp(`\\bDate:\\s*${DMY.source}`)), input.dateHeader)
+		date: alertDate(dayOf(text.match(new RegExp(`\\bDate:\\s*${DMY.source}`))), input.dateHeader)
 	});
 }
 
