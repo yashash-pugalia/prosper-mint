@@ -907,7 +907,7 @@
 			{#if !bulkSheetOpen}
 				<Button
 					size="lg"
-					class="lg:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 h-11 rounded-full px-5 font-semibold shadow-2xl"
+					class="lg:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 rounded-full shadow-2xl"
 					onclick={() => (bulkSheetOpen = true)}
 				>
 					{selectedTrIds.length} selected
