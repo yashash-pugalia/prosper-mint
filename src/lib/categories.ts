@@ -17,24 +17,6 @@ export const TAGS = [
   "Others",
 ] as const;
 
-export const CUSTOM_ASSET_CATEGORIES = [
-  "EPF",
-  "PPF",
-  "NPS",
-  "Property",
-  "Gold",
-  "Insurance",
-  "Money Lent",
-  "Other",
-] as const;
-
-export const CUSTOM_LIABILITY_CATEGORIES = [
-  "Loan",
-  "EMI",
-  "Money Borrowed",
-  "Other",
-] as const;
-
 const MERCHANT_RULES: {
   keywords: (string | RegExp)[];
   tag: string;

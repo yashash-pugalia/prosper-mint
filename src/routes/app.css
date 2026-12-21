@@ -135,10 +135,6 @@
   }
 }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
 /* Reserve icon space before iconify-icon upgrades, avoiding layout shift */
 @layer base {
   iconify-icon {
