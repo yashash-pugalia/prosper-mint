@@ -1,4 +1,5 @@
 <script lang="ts">
+	import * as Avatar from '#lib/components/ui/avatar/index.js';
 	import { getInstitution } from '#lib/institutions.ts';
 	let { institution, sizeClass = 'w-6 h-6' }: { institution: string; sizeClass?: string } =
 		$props();
@@ -21,19 +22,14 @@
 	);
 </script>
 
-{#if logoSrc}
-	<img
-		class="{sizeClass} rounded object-contain shrink-0 bg-white"
-		src={logoSrc}
-		alt={institution}
-	/>
-{:else}
-	<span
-		class="{sizeClass} rounded shrink-0 grid place-items-center text-[10px] font-bold tracking-tight {colors[
-			upper
-		] ?? 'bg-primary text-primary-foreground'}"
+<Avatar.Root class="{sizeClass} rounded after:rounded">
+	{#if logoSrc}
+		<Avatar.Image class="rounded bg-white object-contain" src={logoSrc} alt={institution} />
+	{/if}
+	<Avatar.Fallback
+		class="rounded text-[10px] font-bold tracking-tight {colors[upper] ?? ''}"
 		title={institution}
 	>
 		{initials}
-	</span>
-{/if}
+	</Avatar.Fallback>
+</Avatar.Root>

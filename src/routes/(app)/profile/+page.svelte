@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import * as Avatar from '#lib/components/ui/avatar/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -68,11 +69,11 @@
 <div class="max-w-lg mx-auto py-3 sm:py-6 flex flex-col gap-5">
 	<!-- Centered Fold-style Profile Header -->
 	<div class="flex flex-col items-center text-center gap-2 pt-1">
-		<div
-			class="w-20 h-20 rounded-full bg-primary text-primary-foreground grid place-items-center font-bold text-2xl shadow-md ring-4 ring-card"
-		>
-			{(data.user?.name?.[0] ?? data.user?.email?.[0] ?? 'U').toUpperCase()}
-		</div>
+		<Avatar.Root class="size-20">
+			<Avatar.Fallback class="text-2xl font-bold">
+				{(data.user?.name?.[0] ?? data.user?.email?.[0] ?? 'U').toUpperCase()}
+			</Avatar.Fallback>
+		</Avatar.Root>
 		<button
 			type="button"
 			onclick={() => (editProfileOpen = true)}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
+	import * as Avatar from '#lib/components/ui/avatar/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
 	import { ModeWatcher, mode, setMode, userPrefersMode } from 'mode-watcher';
@@ -9,6 +10,8 @@
 	import './app.css';
 
 	let { data, children } = $props();
+
+	const initial = $derived((data.user?.name?.[0] ?? data.user?.email?.[0] ?? 'U').toUpperCase());
 
 	const navItems = [
 		{
@@ -86,12 +89,17 @@
 
 					<a
 						href="/profile"
-						class="w-10 h-10 rounded-2xl bg-card/95 backdrop-blur border shadow-sm grid place-items-center font-semibold text-sm hover:bg-muted transition-colors shrink-0"
 						title="Profile"
+						class="rounded-full shrink-0"
 						class:ring-2={page.route.id === '/(app)/profile'}
+						class:ring-offset-2={page.route.id === '/(app)/profile'}
 						class:ring-primary={page.route.id === '/(app)/profile'}
 					>
-						{(data.user.name?.[0] ?? data.user.email?.[0] ?? 'U').toUpperCase()}
+						<Avatar.Root size="lg">
+							<Avatar.Fallback>
+								{initial}
+							</Avatar.Fallback>
+						</Avatar.Root>
 					</a>
 				{:else}
 					<a
@@ -109,12 +117,17 @@
 				{#if data.user}
 					<a
 						href="/profile"
-						class="w-9 h-9 rounded-2xl bg-card/95 backdrop-blur border shadow-sm grid place-items-center font-semibold text-sm hover:bg-muted transition-colors shrink-0"
 						title="Profile"
+						class="rounded-full shrink-0"
 						class:ring-2={page.route.id === '/(app)/profile'}
+						class:ring-offset-2={page.route.id === '/(app)/profile'}
 						class:ring-primary={page.route.id === '/(app)/profile'}
 					>
-						{(data.user.name?.[0] ?? data.user.email?.[0] ?? 'U').toUpperCase()}
+						<Avatar.Root size="default">
+							<Avatar.Fallback>
+								{initial}
+							</Avatar.Fallback>
+						</Avatar.Root>
 					</a>
 				{:else}
 					<a
