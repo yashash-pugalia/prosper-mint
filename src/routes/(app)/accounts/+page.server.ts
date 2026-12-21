@@ -39,7 +39,7 @@ import {
 	syncConnection
 } from '#lib/server/statementSync.ts';
 import { fail } from '@sveltejs/kit';
-import { and, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm';
 
 type DiscoveredStatementFields = {
 	gmailMessageId?: string;
@@ -353,6 +353,27 @@ export const actions = {
 			.from(accountStatementTable)
 			.where(and(eq(accountStatementTable.id, cycleId), eq(accountStatementTable.userId, userId)));
 		if (!cycle) return fail(404, { message: 'Cycle not found.' });
+
+		// Only a debit from a savings account, tagged 'Credit Bill', can pay a card cycle.
+		if (link) {
+			const [payment] = await db
+				.select({ id: transactionTable.id })
+				.from(transactionTable)
+				.innerJoin(accountTable, eq(accountTable.id, transactionTable.accountId))
+				.where(
+					and(
+						eq(transactionTable.id, transactionId),
+						eq(transactionTable.userId, userId),
+						eq(transactionTable.tag, 'Credit Bill'),
+						lt(transactionTable.amount, 0),
+						eq(accountTable.type, 'savings')
+					)
+				);
+			if (!payment)
+				return fail(400, {
+					message: 'Only a Credit Bill debit from a savings account can be linked.'
+				});
+		}
 
 		const [txn] = await db
 			.update(transactionTable)
