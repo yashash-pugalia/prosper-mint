@@ -1,158 +1,160 @@
 <script lang="ts">
-	import { Button } from '#lib/components/ui/button/index.js';
-	import { onNavigate } from '$app/navigation';
-	import { page } from '$app/state';
-	import * as Avatar from '#lib/components/ui/avatar/index.js';
-	import * as Tooltip from '#lib/components/ui/tooltip/index.js';
-	import { ModeWatcher, mode } from 'mode-watcher';
-	import { Toaster } from 'svelte-sonner';
-	import 'iconify-icon';
-	import './app.css';
+  import { onNavigate } from "$app/navigation";
+  import { page } from "$app/state";
+  import "iconify-icon";
+  import { ModeWatcher, mode } from "mode-watcher";
+  import { Toaster } from "svelte-sonner";
+  import * as Avatar from "#lib/components/ui/avatar/index.js";
+  import { Button } from "#lib/components/ui/button/index.js";
+  import * as Tooltip from "#lib/components/ui/tooltip/index.js";
+  import "./app.css";
 
-	let { data, children } = $props();
+  let { data, children } = $props();
 
-	const initial = $derived((data.user?.name?.[0] ?? data.user?.email?.[0] ?? 'U').toUpperCase());
+  const initial = $derived(
+    (data.user?.name?.[0] ?? data.user?.email?.[0] ?? "U").toUpperCase(),
+  );
 
-	const navItems = [
-		{
-			href: '/home',
-			routeId: '/(app)/home',
-			label: 'Home',
-			icon: 'lucide:house'
-		},
-		{
-			href: '/transactions',
-			routeId: '/(app)/transactions',
-			label: 'Transactions',
-			icon: 'lucide:receipt-text'
-		},
-		{
-			href: '/accounts',
-			routeId: '/(app)/accounts',
-			label: 'Accounts',
-			icon: 'lucide:landmark'
-		}
-	] as const;
+  const navItems = [
+    {
+      href: "/home",
+      routeId: "/(app)/home",
+      label: "Home",
+      icon: "lucide:house",
+    },
+    {
+      href: "/transactions",
+      routeId: "/(app)/transactions",
+      label: "Transactions",
+      icon: "lucide:receipt-text",
+    },
+    {
+      href: "/accounts",
+      routeId: "/(app)/accounts",
+      label: "Accounts",
+      icon: "lucide:landmark",
+    },
+  ] as const;
 
-	onNavigate((navigation) => {
-		if (navigation.shallow && navigation.type === 'goto') return;
-		if (!document.startViewTransition) return;
+  onNavigate((navigation) => {
+    if (navigation.shallow && navigation.type === "goto") return;
+    if (!document.startViewTransition) return;
 
-		return new Promise((resolve) => {
-			document.startViewTransition(async () => {
-				resolve();
-				await navigation.complete;
-			});
-		});
-	});
+    return new Promise((resolve) => {
+      document.startViewTransition(async () => {
+        resolve();
+        await navigation.complete;
+      });
+    });
+  });
 </script>
 
 <ModeWatcher />
 <Toaster theme={mode.current} />
 
 <Tooltip.Provider>
-	<div
-		class="max-w-screen-xl px-3 sm:px-6 py-3 sm:py-4 w-full mx-auto min-h-screen flex flex-col {data.user
-			? 'max-sm:pb-20'
-			: ''}"
-	>
-		<nav class="flex items-center justify-between gap-2 mb-4">
-			<a
-				class="flex items-center gap-2 bg-card/95 backdrop-blur border rounded-xl px-3.5 py-2 shadow-sm font-semibold tracking-tight shrink-0"
-				href={data.user ? '/home' : '/'}
-			>
-				<img src="/logo.png" alt="" class="w-6 h-6 rounded-full" />
-				<span class="text-sm sm:text-base">Prosper Mint</span>
-			</a>
+  <div
+    class="max-w-screen-xl px-3 sm:px-6 py-3 sm:py-4 w-full mx-auto min-h-screen flex flex-col {data.user
+      ? 'max-sm:pb-20'
+      : ''}"
+  >
+    <nav class="flex items-center justify-between gap-2 mb-4">
+      <a
+        class="flex items-center gap-2 bg-card/95 backdrop-blur border rounded-xl px-3.5 py-2 shadow-sm font-semibold tracking-tight shrink-0"
+        href={data.user ? "/home" : "/"}
+      >
+        <img src="/logo.png" alt="" class="w-6 h-6 rounded-full" />
+        <span class="text-sm sm:text-base">Prosper Mint</span>
+      </a>
 
-			<!-- Desktop navigation -->
-			<div class="hidden sm:flex items-center gap-2">
-				{#if data.user}
-					<div
-						class="flex items-center gap-1 bg-card/95 backdrop-blur border rounded-xl p-1.5 shadow-sm"
-					>
-						{#each navItems as item}
-							{@const active = page.route.id === item.routeId}
-							<Button
-								href={item.href}
-								size="sm"
-								variant={active ? 'default' : 'ghost'}
-								class="uppercase"
-							>
-								<iconify-icon icon={item.icon}></iconify-icon>
-								{item.label}
-							</Button>
-						{/each}
-					</div>
+      <!-- Desktop navigation -->
+      <div class="hidden sm:flex items-center gap-2">
+        {#if data.user}
+          <div
+            class="flex items-center gap-1 bg-card/95 backdrop-blur border rounded-xl p-1.5 shadow-sm"
+          >
+            {#each navItems as item}
+              {@const active = page.route.id === item.routeId}
+              <Button
+                href={item.href}
+                size="sm"
+                variant={active ? "default" : "ghost"}
+                class="uppercase"
+              >
+                <iconify-icon icon={item.icon}></iconify-icon>
+                {item.label}
+              </Button>
+            {/each}
+          </div>
 
-					<a
-						href="/profile"
-						title="Profile"
-						class="rounded-full shrink-0"
-						class:ring-2={page.route.id === '/(app)/profile'}
-						class:ring-offset-2={page.route.id === '/(app)/profile'}
-						class:ring-primary={page.route.id === '/(app)/profile'}
-					>
-						<Avatar.Root size="lg">
-							<Avatar.Fallback>
-								{initial}
-							</Avatar.Fallback>
-						</Avatar.Root>
-					</a>
-				{:else if page.url.pathname !== '/login'}
-					<Button href="/login" size="sm">
-						<iconify-icon icon="lucide:log-in"></iconify-icon>
-						Sign In
-					</Button>
-				{/if}
-			</div>
+          <a
+            href="/profile"
+            title="Profile"
+            class="rounded-full shrink-0"
+            class:ring-2={page.route.id === "/(app)/profile"}
+            class:ring-offset-2={page.route.id === "/(app)/profile"}
+            class:ring-primary={page.route.id === "/(app)/profile"}
+          >
+            <Avatar.Root size="lg">
+              <Avatar.Fallback>
+                {initial}
+              </Avatar.Fallback>
+            </Avatar.Root>
+          </a>
+        {:else if page.url.pathname !== "/login"}
+          <Button href="/login" size="sm">
+            <iconify-icon icon="lucide:log-in"></iconify-icon>
+            Sign In
+          </Button>
+        {/if}
+      </div>
 
-			<!-- Mobile right control -->
-			<div class="flex sm:hidden items-center gap-2">
-				{#if data.user}
-					<a
-						href="/profile"
-						title="Profile"
-						class="rounded-full shrink-0"
-						class:ring-2={page.route.id === '/(app)/profile'}
-						class:ring-offset-2={page.route.id === '/(app)/profile'}
-						class:ring-primary={page.route.id === '/(app)/profile'}
-					>
-						<Avatar.Root size="default">
-							<Avatar.Fallback>
-								{initial}
-							</Avatar.Fallback>
-						</Avatar.Root>
-					</a>
-				{:else if page.url.pathname !== '/login'}
-					<Button href="/login" size="sm">
-						<iconify-icon icon="lucide:log-in"></iconify-icon>
-						Sign In
-					</Button>
-				{/if}
-			</div>
-		</nav>
+      <!-- Mobile right control -->
+      <div class="flex sm:hidden items-center gap-2">
+        {#if data.user}
+          <a
+            href="/profile"
+            title="Profile"
+            class="rounded-full shrink-0"
+            class:ring-2={page.route.id === "/(app)/profile"}
+            class:ring-offset-2={page.route.id === "/(app)/profile"}
+            class:ring-primary={page.route.id === "/(app)/profile"}
+          >
+            <Avatar.Root size="default">
+              <Avatar.Fallback>
+                {initial}
+              </Avatar.Fallback>
+            </Avatar.Root>
+          </a>
+        {:else if page.url.pathname !== "/login"}
+          <Button href="/login" size="sm">
+            <iconify-icon icon="lucide:log-in"></iconify-icon>
+            Sign In
+          </Button>
+        {/if}
+      </div>
+    </nav>
 
-		{#if data.user}
-			<!-- Floating bottom navigation bar on mobile -->
-			<div
-				class="sm:hidden fixed bottom-4 inset-x-4 z-40 flex bg-card/95 backdrop-blur-md border rounded-xl p-1.5 shadow-lg"
-			>
-				{#each navItems as item}
-					{@const active = page.route.id === item.routeId}
-					<Button
-						href={item.href}
-						size="icon-lg"
-						variant={active ? 'default' : 'ghost'}
-						aria-label={item.label}
-						class="flex-1"
-					>
-						<iconify-icon icon={item.icon} class="text-xl"></iconify-icon>
-					</Button>
-				{/each}
-			</div>
-		{/if}
+    {#if data.user}
+      <!-- Floating bottom navigation bar on mobile -->
+      <div
+        class="sm:hidden fixed bottom-4 inset-x-4 z-40 flex bg-card/95 backdrop-blur-md border rounded-xl p-1.5 shadow-lg"
+      >
+        {#each navItems as item}
+          {@const active = page.route.id === item.routeId}
+          <Button
+            href={item.href}
+            size="icon-lg"
+            variant={active ? "default" : "ghost"}
+            aria-label={item.label}
+            class="flex-1"
+          >
+            <iconify-icon icon={item.icon} class="text-xl"></iconify-icon>
+          </Button>
+        {/each}
+      </div>
+    {/if}
 
-		<main class="grow">{@render children?.()}</main>
-	</div>
+    <main class="grow">{@render children?.()}</main>
+  </div>
 </Tooltip.Provider>
