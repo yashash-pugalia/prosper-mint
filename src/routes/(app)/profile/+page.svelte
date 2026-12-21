@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import * as Avatar from '#lib/components/ui/avatar/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -68,19 +69,15 @@
 <div class="max-w-lg mx-auto py-3 sm:py-6 flex flex-col gap-5">
 	<!-- Centered Fold-style Profile Header -->
 	<div class="flex flex-col items-center text-center gap-2 pt-1">
-		<div
-			class="w-20 h-20 rounded-full bg-primary text-primary-foreground grid place-items-center font-bold text-2xl shadow-md ring-4 ring-card"
-		>
-			{(data.user?.name?.[0] ?? data.user?.email?.[0] ?? 'U').toUpperCase()}
-		</div>
-		<button
-			type="button"
-			onclick={() => (editProfileOpen = true)}
-			class="mt-1 inline-flex items-center gap-1.5 rounded-full bg-card border px-4 py-1.5 text-sm font-semibold shadow-xs hover:bg-muted/70 transition-colors"
-		>
+		<Avatar.Root class="size-20">
+			<Avatar.Fallback class="text-2xl font-bold">
+				{(data.user?.name?.[0] ?? data.user?.email?.[0] ?? 'U').toUpperCase()}
+			</Avatar.Fallback>
+		</Avatar.Root>
+		<Button variant="outline" class="mt-1 rounded-full" onclick={() => (editProfileOpen = true)}>
 			<span>{data.user?.name || 'Set your name'}</span>
 			<iconify-icon icon="lucide:chevron-right" class="text-base opacity-60"></iconify-icon>
-		</button>
+		</Button>
 		{#if data.user?.email}
 			<p class="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
 				{data.user.email}
@@ -89,7 +86,7 @@
 	</div>
 
 	<!-- Grouped Settings & Account Actions -->
-	<div class="bg-card rounded-2xl border shadow-sm divide-y overflow-hidden">
+	<div class="bg-card rounded-xl border shadow-sm divide-y overflow-hidden">
 		<button
 			type="button"
 			onclick={() => (editProfileOpen = true)}
@@ -168,7 +165,7 @@
 		{#each summaryTiles as tile}
 			<a
 				href={tile.href}
-				class="bg-card rounded-2xl border p-4 shadow-xs hover:bg-muted/50 transition-colors flex flex-col justify-between gap-3"
+				class="bg-card rounded-xl border p-4 shadow-xs hover:bg-muted/50 transition-colors flex flex-col justify-between gap-3"
 			>
 				<div class="flex items-start justify-between gap-2">
 					<div class="w-8 h-8 rounded-xl bg-muted/80 grid place-items-center">
@@ -190,7 +187,7 @@
 			</span>
 		</div>
 
-		<div class="bg-card rounded-2xl border shadow-sm divide-y overflow-hidden">
+		<div class="bg-card rounded-xl border shadow-sm divide-y overflow-hidden">
 			<a
 				href={taggedPct < 100 && totalTxns > 0 ? '/transactions?untagged=1' : '/transactions'}
 				class="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-muted/50 transition-colors"
@@ -251,17 +248,17 @@
 				}}
 		>
 			<div class="flex flex-col gap-1">
-				<Label for="profile-email" class="text-xs">Email</Label>
+				<Label for="profile-email">Email</Label>
 				<Input id="profile-email" type="email" value={data.user?.email ?? ''} disabled />
 			</div>
 
 			<div class="flex flex-col gap-1">
-				<Label for="profile-name" class="text-xs">Name</Label>
+				<Label for="profile-name">Name</Label>
 				<Input id="profile-name" type="text" name="name" value={data.user?.name ?? ''} required />
 			</div>
 
 			<div class="flex flex-col gap-1">
-				<Label for="profile-dob" class="text-xs">Date of Birth</Label>
+				<Label for="profile-dob">Date of Birth</Label>
 				<Input id="profile-dob" type="date" name="dob" value={data.user?.dob ?? ''} />
 				<span class="text-[11px] text-muted-foreground">
 					Helps auto-unlock password-protected statements for most supported banks.
@@ -269,7 +266,7 @@
 			</div>
 
 			<div class="flex flex-col gap-1">
-				<Label for="profile-phone" class="text-xs">Registered Mobile</Label>
+				<Label for="profile-phone">Registered Mobile</Label>
 				<Input
 					id="profile-phone"
 					type="tel"
@@ -286,12 +283,7 @@
 			</div>
 
 			<div class="flex justify-end mt-1">
-				<Button
-					type="button"
-					variant="outline"
-					class="rounded-xl"
-					onclick={() => (editProfileOpen = false)}
-				>
+				<Button type="button" variant="outline" onclick={() => (editProfileOpen = false)}>
 					Done
 				</Button>
 			</div>

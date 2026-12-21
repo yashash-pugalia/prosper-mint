@@ -21,13 +21,13 @@
 		</p>
 
 		<div class="flex flex-wrap items-center justify-center gap-3 mt-2">
-			<Button size="lg" class="rounded-xl px-6" href={page.data.user ? '/home' : '/login'}>
+			<Button size="lg" href={page.data.user ? '/home' : '/login'}>
 				{page.data.user ? 'Open Dashboard' : 'Get Started'}
 			</Button>
 		</div>
 
 		<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl w-full mt-8 text-left">
-			<div class="bg-card border rounded-2xl p-4 shadow-sm flex items-start gap-3">
+			<div class="bg-card border rounded-xl p-4 shadow-sm flex items-start gap-3">
 				<iconify-icon
 					icon="lucide:landmark"
 					class="text-2xl shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400"
@@ -39,7 +39,7 @@
 					</p>
 				</div>
 			</div>
-			<div class="bg-card border rounded-2xl p-4 shadow-sm flex items-start gap-3">
+			<div class="bg-card border rounded-xl p-4 shadow-sm flex items-start gap-3">
 				<iconify-icon
 					icon="lucide:receipt-text"
 					class="text-2xl shrink-0 mt-0.5 text-sky-600 dark:text-sky-400"
@@ -51,7 +51,7 @@
 					</p>
 				</div>
 			</div>
-			<div class="bg-card border rounded-2xl p-4 shadow-sm flex items-start gap-3">
+			<div class="bg-card border rounded-xl p-4 shadow-sm flex items-start gap-3">
 				<iconify-icon
 					icon="lucide:chart-line"
 					class="text-2xl shrink-0 mt-0.5 text-violet-600 dark:text-violet-400"
@@ -70,7 +70,7 @@
 		<img
 			src="/screenshot.png"
 			alt="Prosper Mint overview"
-			class="w-full max-w-4xl rounded-2xl border shadow-lg"
+			class="w-full max-w-4xl rounded-xl border shadow-lg"
 		/>
 
 		<h2 class="text-xl sm:text-3xl lg:text-4xl font-semibold tracking-tight mt-4">
@@ -83,4 +83,21 @@
 			habits.
 		</p>
 	</section>
+
+	<footer class="flex flex-wrap items-center justify-between gap-3 border-t py-6">
+		<div class="flex items-center">
+			<Button variant="link" size="sm" href="/privacy">Privacy</Button>
+			<Button variant="link" size="sm" href="/terms">Terms</Button>
+			<span class="px-2 text-xs">v{__APP_VERSION__}</span>
+		</div>
+
+		<div class="flex items-center">
+			{#each [{ icon: 'lucide:github', label: 'GitHub', href: 'https://github.com/yashash-pugalia' }, { icon: 'lucide:linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/yashash-pugalia' }, { icon: 'lucide:twitter', label: 'X (Twitter)', href: 'https://x.com/yashash_pugalia' }, { icon: 'ic:outline-discord', label: 'Discord', href: 'https://discord.com/users/759823534100316200' }, { icon: 'lucide:youtube', label: 'YouTube', href: 'https://www.youtube.com/@yashashpugalia' }, { icon: 'lucide:mail', label: 'Email', href: 'mailto:yashash1511@gmail.com' }] as e}
+				<Button variant="link" size="sm" href={e.href} aria-label={e.label} title={e.label}>
+					<iconify-icon icon={e.icon}></iconify-icon>
+					<span class="hidden lg:inline">{e.label}</span>
+				</Button>
+			{/each}
+		</div>
+	</footer>
 </div>

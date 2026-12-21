@@ -36,7 +36,7 @@
 			</p>
 		</div>
 
-		<Card.Root class="w-full max-w-sm shrink-0 shadow-xl rounded-2xl">
+		<Card.Root class="w-full max-w-sm shrink-0 shadow-xl">
 			<Card.Content class="flex flex-col gap-3">
 				{#if data.user}
 					<form action="/logout" method="get">
@@ -46,7 +46,7 @@
 					{#if !otpSent}
 						<form class="flex flex-col gap-3" action="?/sendOtp" method="post" use:enhance>
 							<div class="flex flex-col gap-1.5">
-								<Label for="login-email" class="text-xs">Email</Label>
+								<Label for="login-email">Email</Label>
 								<Input
 									id="login-email"
 									type="email"
@@ -68,14 +68,14 @@
 								{/if}
 							</div>
 							<div class="flex flex-col gap-1.5">
-								<Label for="login-code" class="text-xs">6-Digit Code</Label>
+								<Label for="login-code">6-Digit Code</Label>
 								<Input
 									id="login-code"
 									type="text"
 									name="code"
 									inputmode="numeric"
 									maxlength={6}
-									class="font-mono tracking-widest"
+									class="font-mono"
 									placeholder="123456"
 									required
 								/>

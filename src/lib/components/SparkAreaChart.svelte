@@ -1,7 +1,7 @@
-<script lang="ts" generics="T extends Record<string, any> & { label: string }">
+<script lang="ts" generics="T extends Record<string, any> & { label: string; tick?: string }">
 	import { formatInr } from '#lib/index.ts';
 	import * as Chart from '#lib/components/ui/chart/index.js';
-	import { Area, AreaChart, LinearGradient } from 'layerchart';
+	import { Area, AreaChart, Axis, LinearGradient } from 'layerchart';
 
 	let {
 		data,
@@ -27,6 +27,14 @@
 		if (data.length === 0) return [];
 		const base = data.length === 1 ? [data[0], data[0]] : data;
 		return base.map((item, idx) => ({ ...item, idx }));
+	});
+
+	// at most ~5 x labels so they never collide; start-anchored; the last point's label is a separate end-anchored Axis so neither clips
+	const xTicks = $derived.by(() => {
+		const step = Math.max(1, Math.ceil(chartPoints.length / 5));
+		return chartPoints
+			.map((p) => p.idx)
+			.filter((i) => i % step === 0 && i < chartPoints.length - 1);
 	});
 
 	const yDomain = $derived.by((): [number, number] => {
@@ -67,12 +75,17 @@
 				color: 'var(--color-series)'
 			}
 		]}
-		axis={false}
+		axis="x"
 		grid={false}
 		rule={false}
-		padding={{ top: 8, right: 0, bottom: 0, left: 0 }}
+		padding={{ top: 8, right: 0, bottom: 24, left: 0 }}
 		points={{ r: 3, class: 'fill-emerald-600 dark:fill-emerald-500 stroke-none opacity-80' }}
 		props={{
+			xAxis: {
+				ticks: xTicks,
+				tickLabelProps: { textAnchor: 'start' },
+				format: (i: number) => chartPoints[i]?.tick ?? ''
+			},
 			highlight: {
 				lines: { class: 'stroke-foreground/30 [stroke-dasharray:3_3]' },
 				points: { r: 5, class: 'fill-emerald-600 dark:fill-emerald-500 stroke-card stroke-2' }
@@ -93,6 +106,14 @@
 					{/snippet}
 				</LinearGradient>
 			{/each}
+		{/snippet}
+		{#snippet aboveMarks()}
+			<Axis
+				placement="bottom"
+				ticks={[chartPoints.length - 1]}
+				format={(i: number) => chartPoints[i]?.tick ?? ''}
+				tickLabelProps={{ textAnchor: 'end' }}
+			/>
 		{/snippet}
 		{#snippet tooltip({ context })}
 			<Chart.Tooltip labelFormatter={() => String(context.tooltip.data?.label ?? '')}>

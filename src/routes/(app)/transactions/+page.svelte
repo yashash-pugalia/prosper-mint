@@ -5,15 +5,14 @@
 	import { afterNavigate, goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import BankLogo from '#lib/components/BankLogo.svelte';
+	import TransactionItem from '#lib/components/TransactionItem.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
 	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
-	import * as Table from '#lib/components/ui/table/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -202,14 +201,14 @@
 <div class="flex flex-col gap-3 sm:gap-4 py-1 sm:py-2">
 	<!-- Action bar -->
 	<div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-		<Button size="sm" class="rounded-xl shrink-0" onclick={() => (addModalOpen = true)}>
+		<Button size="sm" class="shrink-0" onclick={() => (addModalOpen = true)}>
 			<iconify-icon icon="lucide:plus" class="text-base"></iconify-icon>
 			Add
 		</Button>
 		<Button
 			variant="outline"
 			size="sm"
-			class="bg-card rounded-xl shrink-0 ml-auto"
+			class="bg-card shrink-0 ml-auto"
 			aria-label="Export CSV"
 			onclick={exportCsv}
 		>
@@ -219,9 +218,9 @@
 	</div>
 
 	<div class="flex flex-col lg:flex-row gap-4 w-full items-start">
-		<div class="bg-card flex flex-col w-full min-w-0 p-3 sm:p-4 gap-3 border rounded-2xl shadow-sm">
+		<div class="flex flex-col w-full min-w-0 gap-3">
 			<!-- Search + filter modal trigger -->
-			<div class="flex flex-col gap-2.5">
+			<div class="bg-card flex flex-col gap-2.5 p-3 sm:p-4 border rounded-xl shadow-sm">
 				<div class="flex items-center gap-2">
 					<div class="relative grow">
 						<iconify-icon
@@ -229,7 +228,7 @@
 							class="text-base opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
 						></iconify-icon>
 						<Input
-							class="rounded-xl w-full pl-9"
+							class="w-full pl-9"
 							type="text"
 							placeholder="Search merchant, tag, notes, account, or amount..."
 							bind:value={search}
@@ -238,7 +237,7 @@
 					<Button
 						variant={activeFilterCount > 0 ? 'default' : 'outline'}
 						size="icon"
-						class="rounded-xl shrink-0 relative"
+						class="shrink-0 relative"
 						aria-label="Filter transactions"
 						onclick={() => (filtersOpen = true)}
 					>
@@ -259,13 +258,7 @@
 							{activeFilterCount} filter{activeFilterCount > 1 ? 's' : ''} active · {visibleTransactions.length}
 							shown
 						</span>
-						<button
-							type="button"
-							class="font-semibold text-primary hover:underline"
-							onclick={resetFilters}
-						>
-							Reset all
-						</button>
+						<Button variant="link" size="xs" type="button" onclick={resetFilters}>Reset all</Button>
 					</div>
 				{/if}
 			</div>
@@ -282,200 +275,40 @@
 					{@const groupOut = group.items
 						.filter((t) => t.amount < 0 && !t.excludeFromCashflow)
 						.reduce((a, b) => a + b.amount, 0)}
-					<div class="border-t pt-3">
-						<div class="flex flex-wrap items-center justify-between gap-2 px-1 sm:px-2 pb-2">
+					<div class="@container">
+						<div
+							class="sticky top-0 z-10 mb-2 @2xl:mb-0 bg-[color-mix(in_oklab,var(--muted)_45%,var(--background))] text-muted-foreground flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+						>
 							<h3 class="font-semibold text-sm">{group.label}</h3>
-							<div class="flex gap-2.5 sm:gap-3 text-xs opacity-70 tabular-nums">
+							<div class="flex gap-2.5 sm:gap-3 text-xs tabular-nums">
 								<span>{group.items.length} transaction(s)</span>
 								<span>{formatInr(groupOut)}</span>
-								<span class="text-emerald-600 dark:text-emerald-400">
+								<span>
 									+{formatInr(groupIn)}
 								</span>
 							</div>
 						</div>
 
-						<!-- Mobile transaction cards (Fold-style 2-row card) -->
-						<div class="sm:hidden flex flex-col gap-2">
+						<div>
 							{#each group.items as t (t.id)}
-								{@const acc = data.accounts.find((a) => a.id === t.accountId)}
-								<div
+								<TransactionItem
 									data-tx={t.id}
-									role="button"
-									tabindex="0"
-									class="flex flex-col gap-2 p-3 rounded-xl border bg-background/50 text-left transition-colors cursor-pointer {t.excludeFromCashflow
+									tx={t}
+									account={data.accounts.find((a) => a.id === t.accountId)}
+									checked={selectedTrIds.includes(t.id)}
+									active={showDetailsId === t.id}
+									class={t.excludeFromCashflow
 										? 'opacity-65'
-										: ''} {showDetailsId === t.id
-										? 'bg-muted border-primary/40'
-										: 'hover:bg-muted/40'}"
+										: showDetailsId && showDetailsId !== t.id
+											? 'opacity-50 blur-[2px] saturate-[0.2] transition-[filter,opacity]'
+											: ''}
+									onselect={() => toggleSelectedTxn(t.id)}
 									onclick={() => {
 										if (selectedTrIds.length) toggleSelectedTxn(t.id);
 										else openDetails(t);
 									}}
-									onkeydown={(e) => {
-										if (e.key === 'Enter' || e.key === ' ') {
-											e.preventDefault();
-											if (selectedTrIds.length) toggleSelectedTxn(t.id);
-											else openDetails(t);
-										}
-									}}
-								>
-									<div class="flex items-center gap-2 min-w-0">
-										<div
-											onclick={(e) => e.stopPropagation()}
-											onkeydown={(e) => e.stopPropagation()}
-											role="presentation"
-										>
-											<Checkbox
-												checked={selectedTrIds.includes(t.id)}
-												onCheckedChange={() => toggleSelectedTxn(t.id)}
-											/>
-										</div>
-										<span class="font-medium text-sm truncate grow">
-											{t.merchant || t.notes || 'Transaction'}
-										</span>
-										<span class="text-[11px] text-muted-foreground whitespace-nowrap shrink-0">
-											{formatIst(t.createdAt, {
-												month: 'short',
-												day: 'numeric',
-												hour: 'numeric',
-												minute: '2-digit',
-												hour12: true
-											})}
-										</span>
-									</div>
-
-									<div class="flex items-center justify-between gap-2 pl-6">
-										<span
-											class="text-base font-bold tabular-nums whitespace-nowrap {t.amount > 0
-												? 'text-emerald-600 dark:text-emerald-400'
-												: ''}"
-										>
-											{formatInr(t.amount, { signed: true })}
-										</span>
-										<div class="flex items-center gap-1.5 min-w-0 justify-end">
-											{#if t.tag}
-												<Badge
-													variant="secondary"
-													class="uppercase text-[10px] tracking-wider truncate max-w-28"
-												>
-													{t.tag}
-												</Badge>
-											{/if}
-											{#if t.excludeFromCashflow}
-												<iconify-icon icon="lucide:eye-off" class="text-sm opacity-60 shrink-0"
-												></iconify-icon>
-											{/if}
-											{#if acc}
-												<BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
-											{/if}
-										</div>
-									</div>
-								</div>
+								/>
 							{/each}
-						</div>
-
-						<!-- Desktop table -->
-						<div class="hidden sm:block">
-							<Table.Root>
-								<Table.Header class="sr-only">
-									<Table.Row>
-										<Table.Head>Select</Table.Head>
-										<Table.Head>Date</Table.Head>
-										<Table.Head>Amount</Table.Head>
-										<Table.Head>Merchant/Payee/Payer</Table.Head>
-										<Table.Head>Tag</Table.Head>
-										<Table.Head>Account</Table.Head>
-										<Table.Head>Extra Info</Table.Head>
-									</Table.Row>
-								</Table.Header>
-								<Table.Body>
-									{#each group.items as t (t.id)}
-										{@const acc = data.accounts.find((a) => a.id === t.accountId)}
-										<Table.Row
-											data-tx={t.id}
-											class="cursor-pointer {t.excludeFromCashflow
-												? 'opacity-65'
-												: ''} {showDetailsId === t.id
-												? 'bg-muted'
-												: showDetailsId
-													? 'opacity-50 blur-[2px] saturate-[0.2] transition-[filter,opacity]'
-													: ''}"
-											onclick={() => {
-												if (selectedTrIds.length) toggleSelectedTxn(t.id);
-												else openDetails(t);
-											}}
-										>
-											<Table.Cell class="w-10" onclick={(e) => e.stopPropagation()}>
-												<Checkbox
-													checked={selectedTrIds.includes(t.id)}
-													onCheckedChange={() => toggleSelectedTxn(t.id)}
-												/>
-											</Table.Cell>
-											<Table.Cell class="w-32">
-												<p class="text-sm font-medium whitespace-nowrap">
-													{formatIst(t.createdAt, {
-														month: 'short',
-														day: 'numeric',
-														year: 'numeric'
-													})}
-												</p>
-												<p class="text-xs font-light whitespace-nowrap opacity-65">
-													{formatIst(t.createdAt, {
-														hour: 'numeric',
-														minute: 'numeric',
-														hour12: true
-													})}
-												</p>
-											</Table.Cell>
-											<Table.Cell
-												class="whitespace-nowrap text-base font-semibold tabular-nums {t.amount > 0
-													? 'text-emerald-600 dark:text-emerald-400'
-													: ''}"
-											>
-												{formatInr(t.amount, { signed: true })}
-											</Table.Cell>
-											<Table.Cell class="max-w-64">
-												<div class="font-medium text-sm truncate">
-													{t.merchant || t.notes || 'Transaction'}
-												</div>
-												{#if t.notes && t.notes !== t.merchant}
-													<div class="text-xs opacity-50 truncate">{t.notes}</div>
-												{/if}
-											</Table.Cell>
-											<Table.Cell>
-												<div class="flex flex-wrap gap-1 items-center">
-													{#if t.tag}
-														<Badge variant="secondary" class="uppercase text-[10px] tracking-wider">
-															{t.tag}
-														</Badge>
-													{/if}
-												</div>
-											</Table.Cell>
-											<Table.Cell>
-												{#if acc}
-													<div class="flex items-center gap-1.5">
-														<BankLogo institution={acc.institution} />
-														<span class="text-xs font-mono opacity-60">
-															**{acc.accountNo.slice(-4)}
-														</span>
-													</div>
-												{/if}
-											</Table.Cell>
-											<Table.Cell class="w-10 text-right">
-												<div class="flex items-center justify-end gap-1 opacity-60">
-													{#if t.excludeFromCashflow}
-														<iconify-icon icon="lucide:eye-off" class="text-base"></iconify-icon>
-													{/if}
-													{#if showDetailsId === t.id}
-														<iconify-icon icon="lucide:arrow-right" class="text-lg opacity-100"
-														></iconify-icon>
-													{/if}
-												</div>
-											</Table.Cell>
-										</Table.Row>
-									{/each}
-								</Table.Body>
-							</Table.Root>
 						</div>
 					</div>
 				{/each}
@@ -492,10 +325,10 @@
 			<div class="flex flex-col gap-3">
 				{#if bulkView === 'menu'}
 					<div class="flex flex-col items-center gap-1.5 pt-1">
-						<Badge class="px-3.5 py-1 text-xs rounded-full">{selectedTrIds.length} selected</Badge>
+						<Badge>{selectedTrIds.length} selected</Badge>
 						<div class="flex items-center gap-3 text-sm font-semibold tabular-nums">
 							{#if selectedIn > 0}
-								<span class="text-emerald-600 dark:text-emerald-400">
+								<span>
 									+{formatInr(selectedIn)}
 								</span>
 							{/if}
@@ -509,88 +342,95 @@
 					</div>
 
 					<div class="rounded-xl border bg-background/50 divide-y overflow-hidden">
-						<button
+						<Button
+							variant="ghost"
 							type="button"
 							disabled={bulkBusy}
 							onclick={() => {
 								bulkTagQuery = '';
 								bulkView = 'tag';
 							}}
-							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+							class="w-full justify-start"
 						>
 							<iconify-icon icon="lucide:tag" class="text-base opacity-70"></iconify-icon>
-							<span class="grow">Tag all</span>
+							<span class="grow text-left">Tag all</span>
 							<iconify-icon icon="lucide:chevron-right" class="text-base opacity-40"></iconify-icon>
-						</button>
-						<button
+						</Button>
+						<Button
+							variant="ghost"
 							type="button"
 							disabled={bulkBusy}
 							onclick={() => runBulkAction('removeTag')}
-							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+							class="w-full justify-start"
 						>
 							<iconify-icon icon="lucide:tag" class="text-base opacity-70"></iconify-icon>
 							<span>Remove tag</span>
-						</button>
+						</Button>
 					</div>
 
 					<div class="rounded-xl border bg-background/50 divide-y overflow-hidden">
-						<button
+						<Button
+							variant="ghost"
 							type="button"
 							disabled={bulkBusy}
 							onclick={() => {
 								bulkMerchantInput = '';
 								bulkView = 'merchant';
 							}}
-							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+							class="w-full justify-start"
 						>
 							<iconify-icon icon="lucide:store" class="text-base opacity-70"></iconify-icon>
-							<span class="grow">Edit merchant</span>
+							<span class="grow text-left">Edit merchant</span>
 							<iconify-icon icon="lucide:chevron-right" class="text-base opacity-40"></iconify-icon>
-						</button>
-						<button
+						</Button>
+						<Button
+							variant="ghost"
 							type="button"
 							disabled={bulkBusy}
 							onclick={() => runBulkAction('removeMerchant')}
-							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+							class="w-full justify-start"
 						>
 							<iconify-icon icon="lucide:building-2" class="text-base opacity-70"></iconify-icon>
 							<span>Remove merchant</span>
-						</button>
+						</Button>
 					</div>
 
 					<div class="rounded-xl border bg-background/50 divide-y overflow-hidden">
-						<button
+						<Button
+							variant="ghost"
 							type="button"
 							disabled={bulkBusy}
 							onclick={() => runBulkAction('exclude')}
-							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+							class="w-full justify-start"
 						>
 							<iconify-icon icon="lucide:eye-off" class="text-base opacity-70"></iconify-icon>
 							<span>Exclude from cash flow</span>
-						</button>
-						<button
+						</Button>
+						<Button
+							variant="ghost"
 							type="button"
 							disabled={bulkBusy}
 							onclick={() => runBulkAction('include')}
-							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+							class="w-full justify-start"
 						>
 							<iconify-icon icon="lucide:eye" class="text-base opacity-70"></iconify-icon>
 							<span>Include in cash flow</span>
-						</button>
+						</Button>
 					</div>
 
 					<div class="rounded-xl border bg-background/50 divide-y overflow-hidden">
-						<button
+						<Button
+							variant="ghost"
 							type="button"
 							onclick={() => {
 								selectedTrIds = [];
 								bulkView = 'menu';
 							}}
-							class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors text-left"
+							class="w-full justify-start"
 						>
 							<iconify-icon icon="lucide:ban" class="text-base opacity-70"></iconify-icon>
 							<span>Deselect all</span>
-						</button>
+						</Button>
 						<form
 							action="?/bulkDelete"
 							method="post"
@@ -603,23 +443,19 @@
 							}}
 						>
 							<input type="hidden" name="ids" value={JSON.stringify(selectedTrIds)} />
-							<button
+							<Button
+								variant="ghost"
 								type="submit"
-								class="w-full flex items-center gap-3 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wider text-destructive hover:bg-destructive/10 transition-colors text-left"
+								class="w-full justify-start text-destructive hover:text-destructive"
 							>
 								<iconify-icon icon="lucide:trash-2" class="text-base"></iconify-icon>
 								<span>Delete selected</span>
-							</button>
+							</Button>
 						</form>
 					</div>
 				{:else if bulkView === 'tag'}
 					<div class="flex items-center justify-between gap-2">
-						<Button
-							variant="outline"
-							size="sm"
-							class="rounded-full gap-1"
-							onclick={() => (bulkView = 'menu')}
-						>
+						<Button variant="outline" size="sm" onclick={() => (bulkView = 'menu')}>
 							<iconify-icon icon="lucide:arrow-left" class="text-base"></iconify-icon>
 							Back
 						</Button>
@@ -633,7 +469,7 @@
 						<Input
 							type="text"
 							placeholder="Search tags..."
-							class="rounded-xl pl-9 h-9"
+							class="pl-9"
 							bind:value={bulkTagQuery}
 						/>
 					</div>
@@ -641,14 +477,15 @@
 						{#each tags.filter((tag) => tag
 								.toLowerCase()
 								.includes(bulkTagQuery.trim().toLowerCase())) as tag}
-							<button
+							<Button
+								variant="ghost"
 								type="button"
 								disabled={bulkBusy}
 								onclick={() => runBulkAction('tag', tag)}
-								class="w-full px-3.5 py-2.5 text-left text-xs font-semibold uppercase tracking-wider hover:bg-muted/60 transition-colors flex items-center justify-between"
+								class="w-full justify-start"
 							>
 								<span>{tag}</span>
-							</button>
+							</Button>
 						{/each}
 					</div>
 				{:else if bulkView === 'merchant'}
@@ -657,12 +494,7 @@
 						.filter((m) => !mq || m.toLowerCase().includes(mq))
 						.slice(0, 15)}
 					<div class="flex items-center justify-between gap-2">
-						<Button
-							variant="outline"
-							size="sm"
-							class="rounded-full gap-1"
-							onclick={() => (bulkView = 'menu')}
-						>
+						<Button variant="outline" size="sm" onclick={() => (bulkView = 'menu')}>
 							<iconify-icon icon="lucide:arrow-left" class="text-base"></iconify-icon>
 							Back
 						</Button>
@@ -679,31 +511,32 @@
 						<Input
 							type="text"
 							placeholder="Type merchant & press Enter..."
-							class="rounded-xl h-9"
 							bind:value={bulkMerchantInput}
 						/>
 					</form>
 					<div class="rounded-xl border bg-background/50 divide-y max-h-72 overflow-y-auto">
 						{#if bulkMerchantInput.trim()}
-							<button
+							<Button
+								variant="ghost"
 								type="button"
 								disabled={bulkBusy}
 								onclick={() => runBulkAction('merchant', bulkMerchantInput.trim())}
-								class="w-full px-3.5 py-2.5 text-left text-xs font-semibold hover:bg-muted/60 transition-colors flex items-center gap-2 text-primary"
+								class="w-full justify-start text-primary hover:text-primary"
 							>
 								<iconify-icon icon="lucide:check" class="text-base"></iconify-icon>
 								<span>Set "{bulkMerchantInput.trim()}"</span>
-							</button>
+							</Button>
 						{/if}
 						{#each filteredMerchants as m}
-							<button
+							<Button
+								variant="ghost"
 								type="button"
 								disabled={bulkBusy}
 								onclick={() => runBulkAction('merchant', m)}
-								class="w-full px-3.5 py-2 text-left text-xs hover:bg-muted/60 transition-colors truncate"
+								class="w-full justify-start"
 							>
 								{m}
-							</button>
+							</Button>
 						{/each}
 					</div>
 				{/if}
@@ -720,7 +553,7 @@
 					<Button
 						variant="outline"
 						size="icon-sm"
-						class="rounded-xl shrink-0"
+						class="shrink-0"
 						type="button"
 						aria-label="Close details"
 						onclick={() => (showDetailsId = 0)}
@@ -749,18 +582,14 @@
 					<div
 						class="rounded-xl border bg-background/50 p-4 flex flex-col items-center text-center gap-2"
 					>
-						<div
-							class="font-bold text-2xl tabular-nums {t.amount > 0
-								? 'text-emerald-600 dark:text-emerald-400'
-								: ''}"
-						>
+						<div class="font-bold text-2xl tabular-nums">
 							{formatInr(t.amount, { signed: true })}
 						</div>
 
 						<NativeSelect.Root
 							id="txn-tag"
 							size="sm"
-							class="rounded-full uppercase text-[11px] font-semibold tracking-wider max-w-48"
+							class="text-[11px] max-w-48"
 							name="tag"
 							value={t.tag ?? ''}
 							onchange={(e) => e.currentTarget.form?.requestSubmit()}
@@ -798,14 +627,13 @@
 						</div>
 					</div>
 
-					<div class="rounded-xl border bg-background/50 p-3 flex flex-col gap-2.5">
+					<div class="rounded-xl border bg-background/50 p-4 flex flex-col gap-4">
 						<div class="flex flex-col gap-1">
-							<Label for="txn-merchant" class="text-xs opacity-70">Merchant / Payee / Payer</Label>
+							<Label for="txn-merchant">Merchant / Payee / Payer</Label>
 							<Input
 								id="txn-merchant"
 								type="text"
 								list="merchant-options"
-								class="h-8 rounded-xl"
 								name="merchant"
 								value={t.merchant ?? ''}
 								placeholder="Add merchant..."
@@ -813,33 +641,36 @@
 							/>
 						</div>
 
-						<div class="flex flex-col gap-1">
-							<Label for="txn-account" class="text-xs opacity-70">Account</Label>
-							<NativeSelect.Root
-								id="txn-account"
-								size="sm"
-								class="w-full rounded-xl"
-								name="accountId"
-								value={t.accountId}
-								onchange={(e) => e.currentTarget.form?.requestSubmit()}
-							>
-								{#each data.accounts as account}
-									<NativeSelect.Option value={account.id}>
-										{account.productName || account.institution} **{account.accountNo.slice(-4)}
-									</NativeSelect.Option>
-								{/each}
-							</NativeSelect.Root>
-						</div>
+						<!-- Imported transactions stay on their account (shown above), only manual ones can move. -->
+						{#if t.source === 'manual'}
+							<div class="flex flex-col gap-1">
+								<Label for="txn-account">Account</Label>
+								<NativeSelect.Root
+									id="txn-account"
+									size="sm"
+									class="w-full"
+									name="accountId"
+									value={t.accountId}
+									onchange={(e) => e.currentTarget.form?.requestSubmit()}
+								>
+									{#each data.accounts as account}
+										<NativeSelect.Option value={account.id}>
+											{account.productName || account.institution} **{account.accountNo.slice(-4)}
+										</NativeSelect.Option>
+									{/each}
+								</NativeSelect.Root>
+							</div>
+						{:else}
+							<input type="hidden" name="accountId" value={t.accountId} />
+						{/if}
 
 						{#if data.ccStatements.length > 0}
 							<div class="flex flex-col gap-1">
-								<Label for="txn-cc" class="text-xs opacity-70">
-									Credit card bill paid (optional)
-								</Label>
+								<Label for="txn-cc">Credit card bill paid (optional)</Label>
 								<NativeSelect.Root
 									id="txn-cc"
 									size="sm"
-									class="w-full rounded-xl"
+									class="w-full"
 									name="linkedStatementId"
 									value={t.linkedStatementId ?? ''}
 									onchange={(e) => e.currentTarget.form?.requestSubmit()}
@@ -856,7 +687,7 @@
 							</div>
 						{/if}
 
-						<label class="flex items-center justify-between gap-2 pt-1 cursor-pointer">
+						<label class="flex items-center justify-between gap-2 cursor-pointer">
 							<span class="flex items-center gap-1.5 text-xs opacity-75">
 								<iconify-icon icon="lucide:eye-off" class="text-sm"></iconify-icon>
 								Exclude from Cash Flow
@@ -879,11 +710,11 @@
 							/>
 						</label>
 
-						<div class="flex flex-col gap-1 border-t pt-2">
-							<Label for="txn-notes" class="text-xs opacity-70">Notes</Label>
+						<div class="flex flex-col gap-1.5 border-t pt-4">
+							<Label for="txn-notes">Notes</Label>
 							<Textarea
 								id="txn-notes"
-								class="rounded-xl w-full min-h-14 text-xs"
+								class="w-full"
 								placeholder="Something about this transaction you would like to recall later?"
 								name="notes"
 								value={t.notes ?? ''}
@@ -898,7 +729,7 @@
 					<Button
 						variant="ghost"
 						size="sm"
-						class="w-full rounded-xl text-destructive hover:text-destructive hover:bg-destructive/10"
+						class="w-full text-destructive hover:text-destructive hover:bg-destructive/10"
 						type="submit"
 					>
 						<iconify-icon icon="lucide:trash-2"></iconify-icon>
@@ -911,7 +742,7 @@
 		<!-- Desktop sticky side panel -->
 		{#if selectedTrIds.length}
 			<div
-				class="hidden lg:flex bg-card flex-col gap-2 w-96 p-4 border rounded-2xl shadow-sm sticky top-[76px] max-h-[calc(100vh-92px)] overflow-y-auto shrink-0"
+				class="hidden lg:flex bg-card flex-col gap-2 w-96 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto shrink-0"
 				in:fly={{ y: 24, duration: 150 }}
 			>
 				{@render bulkPanel()}
@@ -920,7 +751,7 @@
 			{#if !bulkSheetOpen}
 				<Button
 					size="lg"
-					class="lg:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 rounded-full shadow-2xl"
+					class="lg:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 shadow-2xl"
 					onclick={() => (bulkSheetOpen = true)}
 				>
 					{selectedTrIds.length} selected
@@ -935,7 +766,7 @@
 					}}
 				>
 					<div
-						class="bg-card border-t sm:border rounded-t-3xl sm:rounded-2xl w-full sm:max-w-md max-h-[88dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl"
+						class="bg-card border-t sm:border rounded-t-3xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl"
 					>
 						<div
 							class="sm:hidden mx-auto -mt-2 mb-2.5 h-1.5 w-10 rounded-full bg-muted-foreground/25"
@@ -947,7 +778,7 @@
 		{:else}
 			{#each data.transactions.filter((t) => t.id === showDetailsId) as t (t.id)}
 				<div
-					class="hidden lg:flex bg-card flex-col w-96 p-4 border rounded-2xl shadow-sm sticky top-[76px] max-h-[calc(100vh-92px)] overflow-y-auto shrink-0"
+					class="hidden lg:flex bg-card flex-col w-96 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto shrink-0"
 					in:fly={{ y: 24, duration: 150 }}
 				>
 					{@render detailsPanel(t, 'desktop')}
@@ -960,7 +791,7 @@
 					}}
 				>
 					<div
-						class="bg-card border-t sm:border rounded-t-3xl sm:rounded-2xl w-full sm:max-w-md max-h-[88dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl"
+						class="bg-card border-t sm:border rounded-t-3xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl"
 					>
 						<div
 							class="sm:hidden mx-auto -mt-2 mb-2.5 h-1.5 w-10 rounded-full bg-muted-foreground/25"
@@ -1008,7 +839,6 @@
 					type="button"
 					variant={addModalKind === 'expense' ? 'default' : 'ghost'}
 					size="sm"
-					class="rounded-lg"
 					onclick={() => (addModalKind = 'expense')}
 				>
 					Expense (-)
@@ -1017,7 +847,6 @@
 					type="button"
 					variant={addModalKind === 'income' ? 'default' : 'ghost'}
 					size="sm"
-					class="rounded-lg"
 					onclick={() => (addModalKind = 'income')}
 				>
 					Income (+)
@@ -1026,7 +855,7 @@
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 				<div class="flex flex-col gap-1">
-					<Label for="add-txn-amt" class="text-xs">Amount (₹)</Label>
+					<Label for="add-txn-amt">Amount (₹)</Label>
 					<Input
 						id="add-txn-amt"
 						type="number"
@@ -1034,12 +863,11 @@
 						min="0.01"
 						name="amount"
 						placeholder="0.00"
-						class="rounded-xl"
 						required
 					/>
 				</div>
 				<div class="flex flex-col gap-1">
-					<Label for="add-txn-date" class="text-xs">Date & Time</Label>
+					<Label for="add-txn-date">Date & Time</Label>
 					<Input
 						id="add-txn-date"
 						type="datetime-local"
@@ -1047,14 +875,13 @@
 						value={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
 							.toISOString()
 							.slice(0, 16)}
-						class="text-xs rounded-xl"
 					/>
 				</div>
 			</div>
 
 			<div class="flex flex-col gap-1">
-				<Label for="add-txn-acc" class="text-xs">Account</Label>
-				<NativeSelect.Root id="add-txn-acc" name="accountId" class="w-full rounded-xl" required>
+				<Label for="add-txn-acc">Account</Label>
+				<NativeSelect.Root id="add-txn-acc" name="accountId" class="w-full" required>
 					{#each data.accounts as acc}
 						<NativeSelect.Option value={acc.id}>
 							{acc.productName || acc.institution}{acc.type === 'savings' || acc.type === 'credit'
@@ -1067,19 +894,18 @@
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 				<div class="flex flex-col gap-1">
-					<Label for="add-txn-merchant" class="text-xs">Merchant / Payee</Label>
+					<Label for="add-txn-merchant">Merchant / Payee</Label>
 					<Input
 						id="add-txn-merchant"
 						type="text"
 						name="merchant"
 						list="merchant-options"
 						placeholder="e.g. Swiggy"
-						class="rounded-xl"
 					/>
 				</div>
 				<div class="flex flex-col gap-1">
-					<Label for="add-txn-tag" class="text-xs">Tag</Label>
-					<NativeSelect.Root id="add-txn-tag" name="tag" class="w-full rounded-xl">
+					<Label for="add-txn-tag">Tag</Label>
+					<NativeSelect.Root id="add-txn-tag" name="tag" class="w-full">
 						<NativeSelect.Option value="">Auto-detect</NativeSelect.Option>
 						{#each tags as tag}
 							<NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
@@ -1089,17 +915,11 @@
 			</div>
 
 			<div class="flex flex-col gap-1">
-				<Label for="add-txn-notes" class="text-xs">Notes (optional)</Label>
-				<Textarea
-					id="add-txn-notes"
-					name="notes"
-					rows={2}
-					placeholder="Add any details..."
-					class="rounded-xl"
-				/>
+				<Label for="add-txn-notes">Notes (optional)</Label>
+				<Textarea id="add-txn-notes" name="notes" rows={2} placeholder="Add any details..." />
 			</div>
 
-			<Button class="mt-1 rounded-xl" type="submit">Save Transaction</Button>
+			<Button class="mt-1" type="submit">Save Transaction</Button>
 		</form>
 	</Dialog.Content>
 </Dialog.Root>
@@ -1116,32 +936,29 @@
 			<div class="flex flex-col gap-2">
 				<span class="text-xs font-semibold uppercase tracking-wider opacity-60">Source</span>
 				<div class="flex flex-wrap gap-1.5">
-					<button
+					<Button
+						size="xs"
+						variant={params.accountId === '' ? 'default' : 'outline'}
 						type="button"
 						onclick={() => (params.accountId = '')}
-						class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors {params.accountId ===
-						''
-							? 'bg-primary text-primary-foreground border-primary'
-							: 'bg-card hover:bg-muted'}"
 					>
 						All accounts
-					</button>
+					</Button>
 					{#each data.accounts as acc}
 						{@const activeAcc = params.accountId === String(acc.id)}
-						<button
+						<Button
+							size="xs"
+							variant={activeAcc ? 'default' : 'outline'}
 							type="button"
 							onclick={() => (params.accountId = activeAcc ? '' : String(acc.id))}
-							class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-xs font-medium transition-colors {activeAcc
-								? 'bg-primary text-primary-foreground border-primary'
-								: 'bg-card hover:bg-muted'}"
 						>
 							<BankLogo institution={acc.institution} sizeClass="w-4 h-4" />
-							<span class="font-mono">
+							<span>
 								{acc.type === 'savings' || acc.type === 'credit'
 									? `**${acc.accountNo.slice(-4)}`
 									: acc.productName || acc.institution}
 							</span>
-						</button>
+						</Button>
 					{/each}
 				</div>
 			</div>
@@ -1153,16 +970,14 @@
 				</span>
 				<div class="grid grid-cols-3 gap-1 bg-muted p-1 rounded-xl">
 					{#each [{ value: 'income', label: 'Incoming' }, { value: 'expense', label: 'Outgoing' }, { value: 'all', label: 'Both' }] as opt}
-						<button
+						<Button
+							size="xs"
+							variant={params.filterTransactionType === opt.value ? 'default' : 'outline'}
 							type="button"
 							onclick={() => (params.filterTransactionType = opt.value)}
-							class="py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors {params.filterTransactionType ===
-							opt.value
-								? 'bg-card text-foreground shadow-xs'
-								: 'text-muted-foreground hover:text-foreground'}"
 						>
 							{opt.label}
-						</button>
+						</Button>
 					{/each}
 				</div>
 			</div>
@@ -1170,13 +985,8 @@
 			<!-- Sort & Time range -->
 			<div class="grid grid-cols-2 gap-2.5">
 				<div class="flex flex-col gap-1">
-					<Label for="m-filter-sort" class="text-xs opacity-70">Sort by</Label>
-					<NativeSelect.Root
-						id="m-filter-sort"
-						size="sm"
-						class="w-full rounded-xl"
-						bind:value={params.sortBy}
-					>
+					<Label for="m-filter-sort">Sort by</Label>
+					<NativeSelect.Root id="m-filter-sort" size="sm" class="w-full" bind:value={params.sortBy}>
 						<NativeSelect.Option value="desc">Newest first</NativeSelect.Option>
 						<NativeSelect.Option value="asc">Oldest first</NativeSelect.Option>
 						<NativeSelect.Option value="amount_desc">High to Low</NativeSelect.Option>
@@ -1184,11 +994,11 @@
 					</NativeSelect.Root>
 				</div>
 				<div class="flex flex-col gap-1">
-					<Label for="m-filter-time" class="text-xs opacity-70">Time range</Label>
+					<Label for="m-filter-time">Time range</Label>
 					<NativeSelect.Root
 						id="m-filter-time"
 						size="sm"
-						class="w-full rounded-xl"
+						class="w-full"
 						bind:value={params.timeRange}
 					>
 						<NativeSelect.Option value="all">All time</NativeSelect.Option>
@@ -1201,13 +1011,8 @@
 
 			<!-- Tag -->
 			<div class="flex flex-col gap-1">
-				<Label for="m-filter-tag" class="text-xs opacity-70">Tag</Label>
-				<NativeSelect.Root
-					id="m-filter-tag"
-					size="sm"
-					class="w-full rounded-xl"
-					bind:value={params.tag}
-				>
+				<Label for="m-filter-tag">Tag</Label>
+				<NativeSelect.Root id="m-filter-tag" size="sm" class="w-full" bind:value={params.tag}>
 					<NativeSelect.Option value="">All tags</NativeSelect.Option>
 					{#each tags as tag}
 						<NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
@@ -1222,25 +1027,22 @@
 					<Button
 						variant={params.untagged === '1' ? 'default' : 'outline'}
 						size="sm"
-						class="rounded-full"
 						onclick={() => (params.untagged = params.untagged === '1' ? '' : '1')}
 					>
 						Untagged
-						<Badge variant="secondary" class="text-[10px] px-1.5 h-4">{data.untaggedCount}</Badge>
+						<Badge variant="secondary">{data.untaggedCount}</Badge>
 					</Button>
 					<Button
 						variant={params.noMerchant === '1' ? 'default' : 'outline'}
 						size="sm"
-						class="rounded-full"
 						onclick={() => (params.noMerchant = params.noMerchant === '1' ? '' : '1')}
 					>
 						No Merchant
-						<Badge variant="secondary" class="text-[10px] px-1.5 h-4">{data.noMerchantCount}</Badge>
+						<Badge variant="secondary">{data.noMerchantCount}</Badge>
 					</Button>
 					<Button
 						variant={excludedOnly ? 'default' : 'outline'}
 						size="sm"
-						class="rounded-full"
 						onclick={() => (excludedOnly = !excludedOnly)}
 					>
 						<iconify-icon icon="lucide:eye-off" class="text-sm"></iconify-icon>
@@ -1252,7 +1054,7 @@
 			<div class="flex gap-2 pt-2 border-t">
 				<Button
 					variant="outline"
-					class="rounded-xl flex-1"
+					class="flex-1"
 					disabled={!hasActiveFilters}
 					onclick={() => {
 						resetFilters();
@@ -1261,7 +1063,7 @@
 				>
 					Reset
 				</Button>
-				<Button class="rounded-xl flex-2" onclick={() => (filtersOpen = false)}>
+				<Button class="flex-2" onclick={() => (filtersOpen = false)}>
 					Show {visibleTransactions.length} transactions
 				</Button>
 			</div>

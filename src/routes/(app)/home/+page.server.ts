@@ -24,12 +24,11 @@ export const load = async ({ locals }) => {
 			.from(transactionTable)
 			.where(eq(transactionTable.userId, userId))
 			.orderBy(desc(transactionTable.createdAt))
-			.limit(6),
+			.limit(10),
 		db
 			.select({
 				ym,
 				tag: transactionTable.tag,
-				merchant: transactionTable.merchant,
 				excluded: transactionTable.excludeFromCashflow,
 				inflow: sql<number>`coalesce(sum(case when ${transactionTable.amount} > 0 then ${transactionTable.amount} end), 0)::float8`,
 				outflow: sql<number>`coalesce(sum(case when ${transactionTable.amount} < 0 then -${transactionTable.amount} end), 0)::float8`,
@@ -37,12 +36,7 @@ export const load = async ({ locals }) => {
 			})
 			.from(transactionTable)
 			.where(eq(transactionTable.userId, userId))
-			.groupBy(
-				ym,
-				transactionTable.tag,
-				transactionTable.merchant,
-				transactionTable.excludeFromCashflow
-			),
+			.groupBy(ym, transactionTable.tag, transactionTable.excludeFromCashflow),
 		db
 			.select({
 				id: accountStatementTable.id,
