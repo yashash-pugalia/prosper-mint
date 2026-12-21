@@ -39,3 +39,4 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 - Before calling a PR ready, run `npm run check`, `npm run lint` and `npm test`.
 - Commits and PRs carry no Claude attribution lines.
 - After a change, clean up what it left unused (components, props, imports, helpers, server queries, DB columns) in the same change.
+- The local `.env` points at a dev DB: when testing, you may add, edit and delete real rows (transactions, mark-paid, links) in the browser. Undo what you can afterwards.

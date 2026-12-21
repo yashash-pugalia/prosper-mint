@@ -627,7 +627,7 @@
 						</div>
 					</div>
 
-					<div class="rounded-xl border bg-background/50 p-3 flex flex-col gap-2.5">
+					<div class="rounded-xl border bg-background/50 p-4 flex flex-col gap-4">
 						<div class="flex flex-col gap-1">
 							<Label for="txn-merchant">Merchant / Payee / Payer</Label>
 							<Input
@@ -641,23 +641,28 @@
 							/>
 						</div>
 
-						<div class="flex flex-col gap-1">
-							<Label for="txn-account">Account</Label>
-							<NativeSelect.Root
-								id="txn-account"
-								size="sm"
-								class="w-full"
-								name="accountId"
-								value={t.accountId}
-								onchange={(e) => e.currentTarget.form?.requestSubmit()}
-							>
-								{#each data.accounts as account}
-									<NativeSelect.Option value={account.id}>
-										{account.productName || account.institution} **{account.accountNo.slice(-4)}
-									</NativeSelect.Option>
-								{/each}
-							</NativeSelect.Root>
-						</div>
+						<!-- Imported transactions stay on their account (shown above), only manual ones can move. -->
+						{#if t.source === 'manual'}
+							<div class="flex flex-col gap-1">
+								<Label for="txn-account">Account</Label>
+								<NativeSelect.Root
+									id="txn-account"
+									size="sm"
+									class="w-full"
+									name="accountId"
+									value={t.accountId}
+									onchange={(e) => e.currentTarget.form?.requestSubmit()}
+								>
+									{#each data.accounts as account}
+										<NativeSelect.Option value={account.id}>
+											{account.productName || account.institution} **{account.accountNo.slice(-4)}
+										</NativeSelect.Option>
+									{/each}
+								</NativeSelect.Root>
+							</div>
+						{:else}
+							<input type="hidden" name="accountId" value={t.accountId} />
+						{/if}
 
 						{#if data.ccStatements.length > 0}
 							<div class="flex flex-col gap-1">
@@ -682,7 +687,7 @@
 							</div>
 						{/if}
 
-						<label class="flex items-center justify-between gap-2 pt-1 cursor-pointer">
+						<label class="flex items-center justify-between gap-2 cursor-pointer">
 							<span class="flex items-center gap-1.5 text-xs opacity-75">
 								<iconify-icon icon="lucide:eye-off" class="text-sm"></iconify-icon>
 								Exclude from Cash Flow
@@ -705,7 +710,7 @@
 							/>
 						</label>
 
-						<div class="flex flex-col gap-1 border-t pt-2">
+						<div class="flex flex-col gap-1.5 border-t pt-4">
 							<Label for="txn-notes">Notes</Label>
 							<Textarea
 								id="txn-notes"

@@ -185,12 +185,24 @@ export const actions = {
 
 		try {
 			const [prev] = await db
-				.select({ linkedStatementId: transactionTable.linkedStatementId })
+				.select({
+					linkedStatementId: transactionTable.linkedStatementId,
+					accountId: transactionTable.accountId,
+					source: transactionTable.source
+				})
 				.from(transactionTable)
 				.where(and(eq(transactionTable.id, id), eq(transactionTable.userId, userId)));
+			// Imported (email/upload) transactions stay on the account they came from.
 			await db
 				.update(transactionTable)
-				.set({ accountId, merchant, notes, tag, linkedStatementId, excludeFromCashflow })
+				.set({
+					accountId: prev?.source === 'manual' ? accountId : prev?.accountId,
+					merchant,
+					notes,
+					tag,
+					linkedStatementId,
+					excludeFromCashflow
+				})
 				.where(and(eq(transactionTable.id, id), eq(transactionTable.userId, userId)));
 			await syncStatementPaid([prev?.linkedStatementId, linkedStatementId]);
 			return { message: 'Transaction details updated successfully' };
