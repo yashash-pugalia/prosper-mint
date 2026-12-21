@@ -8,7 +8,6 @@ import {
   extractPdfText,
   fetchPdfAttachment,
   fetchTxAlertEmails,
-  getValidAccessToken,
   searchGmailMessages,
   withGmailToken,
 } from "./gmail";

@@ -25,7 +25,16 @@ export const load = async ({ locals }) => {
     await Promise.all([
       loadAccounts(userId),
       db
-        .select()
+        .select({
+          id: transactionTable.id,
+          accountId: transactionTable.accountId,
+          amount: transactionTable.amount,
+          createdAt: transactionTable.createdAt,
+          merchant: transactionTable.merchant,
+          notes: transactionTable.notes,
+          tag: transactionTable.tag,
+          excludeFromCashflow: transactionTable.excludeFromCashflow,
+        })
         .from(transactionTable)
         .where(eq(transactionTable.userId, userId))
         .orderBy(desc(transactionTable.createdAt))

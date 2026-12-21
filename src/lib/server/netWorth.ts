@@ -1,7 +1,3 @@
-import { eq } from "drizzle-orm";
-import { db } from "./db";
-import { accountTable } from "./schema";
-
 export interface NetWorthTotals {
   liquid: number;
   debt: number;
@@ -37,12 +33,4 @@ export function calculateNetWorthBreakdown(
     totalAssets,
     netWorth: totalAssets - debt,
   };
-}
-
-export async function getNetWorth(userId: number): Promise<NetWorthTotals> {
-  const accounts = await db
-    .select()
-    .from(accountTable)
-    .where(eq(accountTable.userId, userId));
-  return calculateNetWorthBreakdown(accounts);
 }
