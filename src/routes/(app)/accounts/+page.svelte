@@ -1,21 +1,20 @@
 <script lang="ts">
-	import { formatInr } from '#lib/index.ts';
-	import { formatDate, formatIst } from '#lib/dates.ts';
-	import { enhance, type SubmitFunction } from '$app/forms';
-	import { goto, invalidateAll } from '$app/navigation';
-	import { page } from '$app/state';
 	import BankLogo from '#lib/components/BankLogo.svelte';
+	import TransactionItem from '#lib/components/TransactionItem.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.js';
 	import { Label } from '#lib/components/ui/label/index.js';
-	import * as NativeSelect from '#lib/components/ui/native-select/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
+	import { formatDate, indiaDayStart } from '#lib/dates.ts';
+	import { formatInr } from '#lib/index.ts';
 	import { ALL_STATEMENTS_QUERY, STATEMENT_PROVIDERS } from '#lib/institutions.ts';
 	import { SUPPORT_EMAIL } from '#lib/support.ts';
-	import * as Table from '#lib/components/ui/table/index.js';
+	import { enhance, type SubmitFunction } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import { onMount, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 
@@ -57,8 +56,7 @@
 	let clearPdfPassword = $state(false);
 	let selectedAccountId = $state(0);
 	let deletingAccountIds = $state<number[]>([]);
-	let txnPage = $state(0);
-	const TXN_PAGE_SIZE = 5;
+	const RECENT_TXN_COUNT = 5;
 
 	type AccountRow = (typeof data.accounts)[number];
 	let editingAccount = $state<AccountRow | null>(null);
@@ -161,13 +159,7 @@
 	const activeAccountTxns = $derived(
 		activeAccount ? data.accountTransactions.filter((t) => t.accountId === activeAccount.id) : []
 	);
-	const totalTxnPages = $derived(Math.max(1, Math.ceil(activeAccountTxns.length / TXN_PAGE_SIZE)));
-	$effect(() => {
-		if (txnPage >= totalTxnPages) txnPage = totalTxnPages - 1;
-	});
-	const paginatedTxns = $derived(
-		activeAccountTxns.slice(txnPage * TXN_PAGE_SIZE, (txnPage + 1) * TXN_PAGE_SIZE)
-	);
+	const recentTxns = $derived(activeAccountTxns.slice(0, RECENT_TXN_COUNT));
 	const activeCardCycles = $derived(
 		activeAccount?.type === 'credit'
 			? data.cardCycles.filter((c) => c.accountId === activeAccount.id)
@@ -183,9 +175,24 @@
 	const activeLatestCycle = $derived(
 		activeAccount ? latestCycleByAccount.get(activeAccount.id) : undefined
 	);
+	// A statement counts as outstanding until its cycle is marked paid (the card balance doesn't change on mark-paid).
+	const unpaidCycle = $derived(
+		activeLatestCycle && !activeLatestCycle.paid && activeLatestCycle.totalAmountDue > 0
+			? activeLatestCycle
+			: null
+	);
+	// shortcut: next statement = one month after the latest one ended; the card's real statement day would make it exact.
+	const nextStatement = $derived.by(() => {
+		const end = activeLatestCycle?.periodEnd;
+		if (!end) return null;
+		const [y, m, d] = end.split('-').map(Number);
+		const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+		const date = new Date(Date.UTC(y, m, Math.min(d, lastDay))).toISOString().slice(0, 10);
+		return { date, daysLeft: Math.ceil((indiaDayStart(date).getTime() - Date.now()) / 86_400_000) };
+	});
 	let linkCycleId = $state<number | null>(null);
 	const linkCycle = $derived(data.cardCycles.find((c) => c.id === linkCycleId) ?? null);
-	// Unlinked 'Credit Bill' debits from other accounts since the cycle started, plus any already linked here (so they can be unlinked), closest to the amount due first.
+	// Unlinked 'Credit Bill' debits from savings accounts since the cycle started, plus any already linked here (so they can be unlinked), closest to the amount due first.
 	const linkCandidates = $derived(
 		linkCycle
 			? data.accountTransactions
@@ -194,7 +201,7 @@
 							t.linkedStatementId === linkCycle.id ||
 							(t.tag === 'Credit Bill' &&
 								t.amount < 0 &&
-								t.accountId !== linkCycle.accountId &&
+								bankAccounts.some((a) => a.id === t.accountId) &&
 								t.linkedStatementId === null &&
 								(!linkCycle.periodStart ||
 									new Date(t.createdAt) >= new Date(`${linkCycle.periodStart}T00:00:00`)))
@@ -214,11 +221,9 @@
 			? data.cardCycles.filter((c) => c.accountId === activeAccount.id)
 			: []
 	);
-	const activeAccountNet = $derived(activeAccountTxns.reduce((sum, t) => sum + t.amount, 0));
 
 	function selectAccount(id: number) {
 		selectedAccountId = id;
-		txnPage = 0;
 	}
 
 	const deleteAccount: SubmitFunction = ({ formData, formElement, submitter }) => {
@@ -399,7 +404,6 @@
 							type="button"
 							onclick={() => {
 								accountTypeFilter = tab.value as typeof accountTypeFilter;
-								txnPage = 0;
 							}}
 						>
 							{tab.label}
@@ -425,6 +429,9 @@
 				<div class="flex gap-2.5 overflow-x-auto bg-card/80 border rounded-xl p-2 shadow-sm">
 					{#each visibleAccounts as acc (acc.id)}
 						{@const isSelected = activeAccount?.id === acc.id}
+						{@const latest = latestCycleByAccount.get(acc.id)}
+						{@const hasDue =
+							acc.type === 'credit' && !!latest && !latest.paid && latest.totalAmountDue > 0}
 						<button
 							type="button"
 							onclick={() => selectAccount(acc.id)}
@@ -457,11 +464,13 @@
 							</div>
 							<div class="flex items-center justify-between gap-2 mt-0.5">
 								<span class="text-xs opacity-75 tabular-nums truncate">
-									{typeLabel[acc.type] ?? acc.type} · {acc.type === 'credit'
-										? 'Due '
-										: ''}{formatInr(acc.balance ?? 0)}
+									{typeLabel[acc.type] ?? acc.type}{acc.type !== 'credit'
+										? ` · ${formatInr(acc.balance ?? 0)}`
+										: hasDue
+											? ` · Due ${formatInr(acc.balance ?? 0)}`
+											: ''}
 								</span>
-								{#if acc.type === 'credit' && (acc.balance ?? 0) > 0 && latestCycleByAccount.get(acc.id)?.dueDate}
+								{#if hasDue}
 									<span
 										class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 {isSelected
 											? 'bg-primary-foreground/20 text-primary-foreground'
@@ -645,30 +654,17 @@
 					</div>
 				{/if}
 			{:else if activeAccount.type === 'credit'}
-				{@const used =
-					activeAccount.creditLimit && activeAccount.availableLimit !== null
-						? Math.max(0, activeAccount.creditLimit - activeAccount.availableLimit)
-						: activeAccount.balance}
-				{@const utilPct = activeAccount.creditLimit
-					? Math.round((used / activeAccount.creditLimit) * 100)
-					: 0}
 				<div class="bg-card rounded-xl border shadow-sm overflow-hidden">
-					<div class="grid grid-cols-2 sm:grid-cols-5">
+					<div class="grid grid-cols-2 sm:grid-cols-4">
 						<div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
 							<div class="text-xs font-medium opacity-60">Limit</div>
 							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
-								{activeAccount.creditLimit !== null
-									? `${formatInr(activeAccount.creditLimit)}`
-									: '—'}
+								{activeAccount.creditLimit !== null ? formatInr(activeAccount.creditLimit) : '—'}
 							</div>
 							<div class="text-xs opacity-50 mt-1">Total credit limit</div>
 						</div>
-						<div
-							class="p-4 sm:p-5 border-b sm:border-b-0 sm:border-r {(activeAccount.balance ?? 0) > 0
-								? 'bg-muted/40'
-								: ''}"
-						>
-							<div class="text-xs font-medium opacity-60">Amount Due</div>
+						<div class="p-4 sm:p-5 border-b sm:border-b-0 sm:border-r">
+							<div class="text-xs font-medium opacity-60">Billed</div>
 							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
 								{formatInr(activeAccount.balance ?? 0)}
 							</div>
@@ -680,25 +676,20 @@
 								{/if}
 							</div>
 						</div>
-						<div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
-							<div class="text-xs font-medium opacity-60">Available</div>
+						<div class="p-4 sm:p-5 border-r sm:border-r-0">
+							<div class="text-xs font-medium opacity-60">Left</div>
 							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
 								{activeAccount.availableLimit !== null
-									? `${formatInr(activeAccount.availableLimit)}`
+									? formatInr(activeAccount.availableLimit)
 									: '—'}
 							</div>
-							<div class="text-xs opacity-50 mt-1">Available to spend</div>
-						</div>
-						<div class="p-4 sm:p-5 border-b sm:border-b-0 sm:border-r">
-							<div class="text-xs font-medium opacity-60">Utilization</div>
-							<div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">{utilPct}%</div>
 							<div class="text-xs opacity-50 mt-1">
-								{activeLatestCycle?.dueDate
-									? `Due ${formatDate(activeLatestCycle.dueDate)}`
-									: 'Credit used'}
+								{activeAccount.creditLimit && activeAccount.availableLimit !== null
+									? `${Math.round((Math.max(0, activeAccount.creditLimit - activeAccount.availableLimit) / activeAccount.creditLimit) * 100)}% used`
+									: 'Balance'}
 							</div>
 						</div>
-						<div class="p-4 sm:p-5 flex flex-col justify-between col-span-2 sm:col-span-1">
+						<div class="p-4 sm:p-5 flex flex-col justify-between sm:border-l">
 							<div>
 								<div class="text-xs font-medium opacity-60 truncate">
 									{activeAccount.productName || activeAccount.institution}
@@ -707,7 +698,7 @@
 									**** {activeAccount.accountNo.slice(-4)}
 								</div>
 							</div>
-							<div class="flex items-center justify-between gap-2 mt-3">
+							<div class="flex flex-wrap items-center justify-between gap-2 mt-3">
 								<Button variant="link" size="xs" href="/transactions?accountId={activeAccount.id}">
 									Transactions →
 								</Button>
@@ -739,32 +730,37 @@
 					</div>
 				</div>
 
-				{#if activeAccount.balance > 0 || activeLatestCycle?.dueDate || activeLatestCycle?.periodEnd}
+				{#if unpaidCycle || nextStatement}
 					<div class="flex flex-wrap items-center justify-between gap-3 px-1">
-						{#if (activeAccount.balance ?? 0) > 0}
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full bg-primary text-primary-foreground px-3.5 py-1.5 text-xs font-semibold shadow-sm"
-							>
-								<iconify-icon icon="lucide:circle-check" class="text-sm"></iconify-icon>
-								Statement arrived · {formatInr(activeAccount.balance ?? 0)}
-								{activeLatestCycle?.dueDate
-									? ` due on ${formatDate(activeLatestCycle.dueDate)}`
-									: ' due'}
-							</span>
-						{:else}
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full bg-card border px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-xs"
-							>
-								<iconify-icon icon="lucide:clock" class="text-sm"></iconify-icon>
-								No unpaid statement dues
-							</span>
-						{/if}
-						<div class="hidden sm:block grow h-px bg-border"></div>
-						{#if activeLatestCycle?.periodEnd}
+						{#if unpaidCycle}
+							<Badge>
+								<iconify-icon icon="lucide:circle-check"></iconify-icon>
+								Statement arrived · {formatInr(unpaidCycle.totalAmountDue)}
+								{unpaidCycle.dueDate ? ` due on ${formatDate(unpaidCycle.dueDate)}` : ' due'}
+							</Badge>
+							<div class="hidden sm:block grow h-px bg-border"></div>
+							{#if unpaidCycle.periodEnd}
+								<span class="text-xs text-muted-foreground">
+									Latest statement: <strong class="text-foreground">
+										{formatDate(unpaidCycle.periodEnd)}
+									</strong>
+								</span>
+							{/if}
+						{:else if nextStatement}
+							<Badge variant="outline">
+								<iconify-icon icon="lucide:clock"></iconify-icon>
+								{#if nextStatement.daysLeft > 0}
+									Statement arriving in {nextStatement.daysLeft} day{nextStatement.daysLeft === 1
+										? ''
+										: 's'}
+								{:else}
+									Statement due any day now
+								{/if}
+							</Badge>
+							<div class="hidden sm:block grow h-px bg-border"></div>
 							<span class="text-xs text-muted-foreground">
-								Latest statement: <strong class="text-foreground">
-									{formatDate(activeLatestCycle.periodEnd)}
-								</strong>
+								Next statement on
+								<strong class="text-foreground">~{formatDate(nextStatement.date)}</strong>
 							</span>
 						{/if}
 					</div>
@@ -905,26 +901,11 @@
 				</div>
 			{/if}
 
-			<!-- Recent Transactions for the selected account (max 5 per page, truncated) -->
-			<div class="bg-card rounded-xl border shadow-sm overflow-hidden">
-				<div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b">
-					<div class="flex items-center gap-2">
-						<span class="font-semibold text-sm">Recent Transactions</span>
-						<span class="text-xs opacity-60 truncate max-w-48">
-							{activeAccount.productName || activeAccount.institution}
-						</span>
-					</div>
+			<!-- Recent Transactions for the selected account (latest 5; View all links to the full list) -->
+			<div class="@container">
+				<div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+					<h3 class="font-semibold text-sm text-muted-foreground">Recent Transactions</h3>
 					<div class="flex items-center gap-3 text-xs tabular-nums">
-						<span class="opacity-70">{activeAccountTxns.length} transaction(s)</span>
-						{#if activeAccountTxns.length > 0}
-							<span
-								class="font-semibold {activeAccountNet > 0
-									? 'text-emerald-600 dark:text-emerald-400'
-									: ''}"
-							>
-								{formatInr(activeAccountNet, { signed: true })}
-							</span>
-						{/if}
 						<Button variant="link" size="xs" href="/transactions?accountId={activeAccount.id}">
 							View all →
 						</Button>
@@ -932,143 +913,15 @@
 				</div>
 
 				{#if activeAccountTxns.length === 0}
-					<p class="p-5 text-sm opacity-60">No transactions recorded for this account yet.</p>
+					<p class="p-5 text-sm opacity-60 bg-card rounded-xl border shadow-sm">
+						No transactions recorded for this account yet.
+					</p>
 				{:else}
-					<!-- Mobile transaction rows -->
-					<div class="sm:hidden divide-y">
-						{#each paginatedTxns as t (t.id)}
-							<a
-								href="/transactions?tx={t.id}"
-								class="flex items-start justify-between gap-3 px-5 py-3 hover:bg-muted/50 transition-colors"
-							>
-								<div class="min-w-0">
-									<div class="text-sm font-medium truncate">
-										{t.merchant || t.notes || 'Transaction'}
-									</div>
-									<div class="text-[11px] opacity-60 mt-0.5">
-										{formatIst(t.createdAt, {
-											month: 'short',
-											day: 'numeric',
-											year: 'numeric'
-										})}
-										·
-										{formatIst(t.createdAt, {
-											hour: 'numeric',
-											minute: '2-digit',
-											hour12: true
-										})}
-									</div>
-									{#if t.tag}
-										<Badge variant="secondary" class="mt-1">
-											{t.tag}
-										</Badge>
-									{/if}
-								</div>
-								<span
-									class="text-sm font-semibold tabular-nums whitespace-nowrap shrink-0 {t.amount > 0
-										? 'text-emerald-600 dark:text-emerald-400'
-										: ''}"
-								>
-									{formatInr(t.amount, { signed: true })}
-								</span>
-							</a>
+					<div>
+						{#each recentTxns as t (t.id)}
+							<TransactionItem tx={t} href="/transactions?tx={t.id}" account={activeAccount} />
 						{/each}
 					</div>
-
-					<!-- Desktop table -->
-					<div class="hidden sm:block">
-						<Table.Root class="table-fixed">
-							<Table.Header class="sr-only">
-								<Table.Row>
-									<Table.Head class="w-28">Date</Table.Head>
-									<Table.Head class="w-28">Amount</Table.Head>
-									<Table.Head>Merchant / Notes</Table.Head>
-									<Table.Head class="w-28">Tag</Table.Head>
-								</Table.Row>
-							</Table.Header>
-							<Table.Body>
-								{#each paginatedTxns as t (t.id)}
-									<Table.Row
-										class="cursor-pointer"
-										onclick={() => goto(`/transactions?tx=${t.id}`)}
-									>
-										<Table.Cell class="w-28 pl-5">
-											<div class="text-xs font-medium truncate">
-												{formatIst(t.createdAt, {
-													month: 'short',
-													day: 'numeric',
-													year: 'numeric'
-												})}
-											</div>
-											<div class="text-[11px] opacity-60 truncate">
-												{formatIst(t.createdAt, {
-													hour: 'numeric',
-													minute: '2-digit',
-													hour12: true
-												})}
-											</div>
-										</Table.Cell>
-										<Table.Cell
-											class="w-28 font-semibold text-sm tabular-nums whitespace-nowrap {t.amount > 0
-												? 'text-emerald-600 dark:text-emerald-400'
-												: ''}"
-										>
-											{formatInr(t.amount, { signed: true })}
-										</Table.Cell>
-										<Table.Cell class="max-w-0">
-											<div class="text-sm font-medium truncate">
-												{t.merchant || t.notes || 'Transaction'}
-											</div>
-											{#if t.notes && t.notes !== t.merchant}
-												<div class="text-xs opacity-50 truncate">{t.notes}</div>
-											{/if}
-										</Table.Cell>
-										<Table.Cell class="w-28 text-right pr-5">
-											{#if t.tag}
-												<Badge variant="secondary" class="max-w-full truncate">
-													{t.tag}
-												</Badge>
-											{/if}
-										</Table.Cell>
-									</Table.Row>
-								{/each}
-							</Table.Body>
-						</Table.Root>
-					</div>
-
-					{#if totalTxnPages > 1}
-						<div class="flex items-center justify-between px-5 py-2.5 border-t text-xs">
-							<span class="opacity-60 tabular-nums">
-								Showing {txnPage * TXN_PAGE_SIZE + 1}–{Math.min(
-									(txnPage + 1) * TXN_PAGE_SIZE,
-									activeAccountTxns.length
-								)} of {activeAccountTxns.length}
-							</span>
-							<div class="flex items-center gap-1.5">
-								<Button
-									type="button"
-									variant="ghost"
-									size="xs"
-									disabled={txnPage === 0}
-									onclick={() => (txnPage = Math.max(0, txnPage - 1))}
-								>
-									← Prev
-								</Button>
-
-								<span class="px-1.5 font-medium tabular-nums">{txnPage + 1} / {totalTxnPages}</span>
-
-								<Button
-									type="button"
-									variant="ghost"
-									size="xs"
-									disabled={txnPage >= totalTxnPages - 1}
-									onclick={() => (txnPage = Math.min(totalTxnPages - 1, txnPage + 1))}
-								>
-									Next →
-								</Button>
-							</div>
-						</div>
-					{/if}
 				{/if}
 			</div>
 		{/if}

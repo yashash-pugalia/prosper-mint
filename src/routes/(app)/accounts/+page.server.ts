@@ -1,24 +1,22 @@
-import { decryptSecret, encryptSecret } from '#lib/server/crypto.ts';
+import { addDays, isValidIsoDate } from '#lib/dates.ts';
+import { ALL_STATEMENTS_QUERY, getInstitution, inferInstitution } from '#lib/institutions.ts';
 import { loadAccounts } from '#lib/server/accounts.ts';
+import { decryptSecret, encryptSecret } from '#lib/server/crypto.ts';
 import { db } from '#lib/server/db.ts';
-import { syncStatementPaid } from '#lib/server/statementPaid.ts';
 import {
 	extractPdfText,
 	fetchPdfAttachment,
 	getValidAccessToken,
-	withGmailToken,
-	searchGmailMessages
+	searchGmailMessages,
+	withGmailToken
 } from '#lib/server/gmail.ts';
+import { decryptPdfBytes } from '#lib/server/pdfDecrypt.ts';
 import {
 	getCandidatePdfPasswords,
 	getPdfPasswordHint,
 	getSavedAccountPdfPasswords,
 	inferAccountTypeFromHeader
 } from '#lib/server/pdfPasswords.ts';
-import { ALL_STATEMENTS_QUERY, getInstitution, inferInstitution } from '#lib/institutions.ts';
-import { decryptPdfBytes } from '#lib/server/pdfDecrypt.ts';
-import { addDays, isValidIsoDate } from '#lib/dates.ts';
-import { parseStatementPdf, type ParsedAccountCandidate } from '#lib/server/statementParser.ts';
 import {
 	buildStatementStorageKey,
 	deletePdfObject,
@@ -27,19 +25,21 @@ import {
 	sha256Hex
 } from '#lib/server/r2.ts';
 import {
-	findOrCreateStatementAccount,
-	persistStatementRecordAndPdf,
-	syncConnection
-} from '#lib/server/statementSync.ts';
-import {
-	accountTable,
 	accountStatementTable,
+	accountTable,
 	gmailConnectionTable,
 	transactionTable,
 	userTable
 } from '#lib/server/schema.ts';
+import { syncStatementPaid } from '#lib/server/statementPaid.ts';
+import { parseStatementPdf, type ParsedAccountCandidate } from '#lib/server/statementParser.ts';
+import {
+	findOrCreateStatementAccount,
+	persistStatementRecordAndPdf,
+	syncConnection
+} from '#lib/server/statementSync.ts';
 import { fail } from '@sveltejs/kit';
-import { and, desc, eq, gte, inArray, isNull, like, lte, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 
 type DiscoveredStatementFields = {
 	gmailMessageId?: string;
@@ -108,6 +108,26 @@ export const load = async ({ locals }) => {
 			hasAccounts: false
 		};
 
+	// Rank each account's transactions newest first in one pass, so the page can keep just the latest few.
+	const ranked = db
+		.select({
+			id: transactionTable.id,
+			accountId: transactionTable.accountId,
+			amount: transactionTable.amount,
+			createdAt: transactionTable.createdAt,
+			merchant: transactionTable.merchant,
+			notes: transactionTable.notes,
+			tag: transactionTable.tag,
+			excludeFromCashflow: transactionTable.excludeFromCashflow,
+			linkedStatementId: transactionTable.linkedStatementId,
+			rank: sql<number>`row_number() over (partition by ${transactionTable.accountId} order by ${transactionTable.createdAt} desc)`.as(
+				'rank'
+			)
+		})
+		.from(transactionTable)
+		.where(eq(transactionTable.userId, userId))
+		.as('ranked');
+
 	// One parallel batch: statements filter on accounts through a subquery instead of waiting for the account ids first.
 	const [accounts, gmailConnections, hasStatementAccounts, accountTransactions, cardCycles] =
 		await Promise.all([
@@ -128,21 +148,29 @@ export const load = async ({ locals }) => {
 					and(eq(accountTable.userId, userId), inArray(accountTable.type, ['savings', 'credit']))
 				)
 				.limit(1),
-			// Only the columns the page renders; ids and other bookkeeping columns stay on the server.
+			// Not the whole history: the latest 5 per account (the list), 'Credit Bill' and linked rows
+			// (payment matching).
 			db
 				.select({
-					id: transactionTable.id,
-					accountId: transactionTable.accountId,
-					amount: transactionTable.amount,
-					createdAt: transactionTable.createdAt,
-					merchant: transactionTable.merchant,
-					notes: transactionTable.notes,
-					tag: transactionTable.tag,
-					linkedStatementId: transactionTable.linkedStatementId
+					id: ranked.id,
+					accountId: ranked.accountId,
+					amount: ranked.amount,
+					createdAt: ranked.createdAt,
+					merchant: ranked.merchant,
+					notes: ranked.notes,
+					tag: ranked.tag,
+					excludeFromCashflow: ranked.excludeFromCashflow,
+					linkedStatementId: ranked.linkedStatementId
 				})
-				.from(transactionTable)
-				.where(eq(transactionTable.userId, userId))
-				.orderBy(desc(transactionTable.createdAt)),
+				.from(ranked)
+				.where(
+					or(
+						lte(ranked.rank, 5),
+						eq(ranked.tag, 'Credit Bill'),
+						isNotNull(ranked.linkedStatementId)
+					)
+				)
+				.orderBy(desc(ranked.createdAt)),
 			db
 				.select()
 				.from(accountStatementTable)
