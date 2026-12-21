@@ -1,23 +1,23 @@
 <script lang="ts">
-	import { cn, type WithElementRef } from '#lib/utils.js';
-	import type { HTMLAttributes } from 'svelte/elements';
+  import type { HTMLAttributes } from "svelte/elements";
+  import { type WithElementRef, cn } from "#lib/utils.js";
 
-	let {
-		ref = $bindable(null),
-		class: className,
-		children,
-		...restProps
-	}: WithElementRef<HTMLAttributes<HTMLDivElement>> = $props();
+  let {
+    ref = $bindable(null),
+    class: className,
+    children,
+    ...restProps
+  }: WithElementRef<HTMLAttributes<HTMLDivElement>> = $props();
 </script>
 
 <div
-	bind:this={ref}
-	data-slot="card-footer"
-	class={cn(
-		'rounded-b-xl px-(--card-spacing) [.border-t]:pt-(--card-spacing) flex items-center',
-		className
-	)}
-	{...restProps}
+  bind:this={ref}
+  data-slot="card-footer"
+  class={cn(
+    "rounded-b-xl px-(--card-spacing) [.border-t]:pt-(--card-spacing) flex items-center",
+    className,
+  )}
+  {...restProps}
 >
-	{@render children?.()}
+  {@render children?.()}
 </div>

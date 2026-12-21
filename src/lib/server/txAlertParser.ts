@@ -1,167 +1,205 @@
-import { inferTransactionMeta } from '#lib/categories.ts';
-import { indiaDate } from '#lib/dates.ts';
-import { senderFor, type InstitutionKey } from '#lib/institutions.ts';
+import { inferTransactionMeta } from "#lib/categories.ts";
+import { indiaDate } from "#lib/dates.ts";
+import { type InstitutionKey, senderFor } from "#lib/institutions.ts";
 
 export interface ParsedTxAlert {
-	accountType: 'savings' | 'credit';
-	institution: InstitutionKey;
-	last4: string;
-	amount: number; // negative = debit, positive = credit
-	merchant: string;
-	tag: string | null;
-	excludeFromCashflow: boolean;
-	availableBalance: number | null;
-	availableLimit: number | null;
-	date: Date;
+  accountType: "savings" | "credit";
+  institution: InstitutionKey;
+  last4: string;
+  amount: number; // negative = debit, positive = credit
+  merchant: string;
+  tag: string | null;
+  excludeFromCashflow: boolean;
+  availableBalance: number | null;
+  availableLimit: number | null;
+  date: Date;
 }
 
 interface AlertInput {
-	subject: string;
-	from: string;
-	body: string;
-	dateHeader?: string;
+  subject: string;
+  from: string;
+  body: string;
+  dateHeader?: string;
 }
 
-const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
-const num = (s: string) => Number(s.replace(/,/g, ''));
+const squash = (s: string) => s.replace(/\s+/g, " ").trim();
+const num = (s: string) => Number(s.replace(/,/g, ""));
 
 interface Day {
-	d: string; // dd
-	m: string; // mm
-	y: string; // yy or yyyy
+  d: string; // dd
+  m: string; // mm
+  y: string; // yy or yyyy
 }
 
 /** Turns a DMY regex match into a Day. */
-const dayOf = (m: RegExpMatchArray | null): Day | null => m && { d: m[1], m: m[2], y: m[3] };
+const dayOf = (m: RegExpMatchArray | null): Day | null =>
+  m && { d: m[1], m: m[2], y: m[3] };
 
 /**
  * Day (dd-mm-yy(yy)) -> that day in IST at `time` (the alert's own time), else the email's arrival time
  * when it landed the same IST day, else noon. Falls back to the Date header when the date is missing.
  */
 function alertDate(day: Day | null, dateHeader?: string, time?: string): Date {
-	const header = new Date(dateHeader ?? '');
-	const headerOk = !Number.isNaN(header.getTime());
-	if (day) {
-		const { d, m, y } = day;
-		const year = y.length === 2 ? `20${y}` : y;
-		const date = new Date(`${year}-${m}-${d}T${time ?? '12:00:00'}+05:30`);
-		if (!Number.isNaN(date.getTime())) {
-			return !time && headerOk && indiaDate(header) === indiaDate(date) ? header : date;
-		}
-	}
-	return headerOk ? header : new Date();
+  const header = new Date(dateHeader ?? "");
+  const headerOk = !Number.isNaN(header.getTime());
+  if (day) {
+    const { d, m, y } = day;
+    const year = y.length === 2 ? `20${y}` : y;
+    const date = new Date(`${year}-${m}-${d}T${time ?? "12:00:00"}+05:30`);
+    if (!Number.isNaN(date.getTime())) {
+      return !time && headerOk && indiaDate(header) === indiaDate(date)
+        ? header
+        : date;
+    }
+  }
+  return headerOk ? header : new Date();
 }
 
 function build(
-	input: AlertInput,
-	a: Pick<ParsedTxAlert, 'accountType' | 'institution' | 'last4' | 'merchant'> & {
-		amount: number;
-		date: Date;
-	}
+  input: AlertInput,
+  a: Pick<
+    ParsedTxAlert,
+    "accountType" | "institution" | "last4" | "merchant"
+  > & {
+    amount: number;
+    date: Date;
+  },
 ): ParsedTxAlert {
-	const meta = inferTransactionMeta(`${a.merchant} ${input.subject}`, a.amount);
-	return {
-		...a,
-		tag: meta.tag,
-		excludeFromCashflow: meta.excludeFromCashflow,
-		availableBalance: null,
-		availableLimit: null
-	};
+  const meta = inferTransactionMeta(`${a.merchant} ${input.subject}`, a.amount);
+  return {
+    ...a,
+    tag: meta.tag,
+    excludeFromCashflow: meta.excludeFromCashflow,
+    availableBalance: null,
+    availableLimit: null,
+  };
 }
 
 /** Masked UPI ids come with a bank-chosen run of stars; collapse to two so they read the same everywhere. */
-const maskVpa = (vpa: string) => vpa.replace(/^\*+/, '**');
+const maskVpa = (vpa: string) => vpa.replace(/^\*+/, "**");
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTHS = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+];
 const AMT = String.raw`(?:Rs\.?|INR)\s*([\d,]+(?:\.\d{1,2})?)`;
 const DMY = /\b(\d{2})-(\d{2})-(\d{2,4})\b/;
 
 /** HDFC savings: UPI debits and IMPS transfers out, from alerts@hdfcbank.bank.in. */
 function parseHdfcSavingsTxAlert(input: AlertInput): ParsedTxAlert | null {
-	const text = squash(input.body);
-	const m = text.match(
-		new RegExp(`${AMT}\\s+(?:is|has been) debited from your account ending\\s+[x*]*(\\d{4})`, 'i')
-	);
-	if (!m) return null;
-	const upi = text.match(/\bVPA\s+(\S+)/i);
-	const imps = text.match(/credited to the account ending\s+[x*]*(\d{4}) via (\w+)/i);
-	const merchant =
-		(upi && maskVpa(upi[1])) ??
-		(imps ? `${imps[2]} to a/c ${imps[1]}` : input.subject.slice(0, 60));
-	return build(input, {
-		accountType: 'savings',
-		institution: 'HDFC BANK',
-		last4: m[2],
-		amount: -num(m[1]),
-		merchant,
-		date: alertDate(dayOf(text.match(new RegExp(`\\bon\\s+${DMY.source}`))), input.dateHeader)
-	});
+  const text = squash(input.body);
+  const m = text.match(
+    new RegExp(
+      `${AMT}\\s+(?:is|has been) debited from your account ending\\s+[x*]*(\\d{4})`,
+      "i",
+    ),
+  );
+  if (!m) return null;
+  const upi = text.match(/\bVPA\s+(\S+)/i);
+  const imps = text.match(
+    /credited to the account ending\s+[x*]*(\d{4}) via (\w+)/i,
+  );
+  const merchant =
+    (upi && maskVpa(upi[1])) ??
+    (imps ? `${imps[2]} to a/c ${imps[1]}` : input.subject.slice(0, 60));
+  return build(input, {
+    accountType: "savings",
+    institution: "HDFC BANK",
+    last4: m[2],
+    amount: -num(m[1]),
+    merchant,
+    date: alertDate(
+      dayOf(text.match(new RegExp(`\\bon\\s+${DMY.source}`))),
+      input.dateHeader,
+    ),
+  });
 }
 
 /** HDFC credit card debits (UPI "Paid to" and card-swipe "towards X on 06 Dec, 2026" formats), from alerts@hdfcbank.bank.in. */
 function parseHdfcCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
-	const text = squash(input.body);
-	const m = text.match(
-		new RegExp(
-			`${AMT}\\s+has been debited from your (?:RuPay |HDFC Bank )?Credit Card \\(?ending (\\d{4})\\)?`,
-			'i'
-		)
-	);
-	if (!m) return null;
-	const card = text.match(
-		/\btowards (.{1,60}?) on (\d{1,2}) (\w{3}),? (\d{4})(?: at (\d{2}:\d{2}:\d{2}))?/i
-	);
-	const month = card && MONTHS.indexOf(card[3].toLowerCase()) + 1;
-	const cardTime = card?.[5];
-	const cardDay: Day | null = month
-		? { d: card![2].padStart(2, '0'), m: String(month).padStart(2, '0'), y: card![4] }
-		: null;
-	return build(input, {
-		accountType: 'credit',
-		institution: 'HDFC BANK',
-		last4: m[2],
-		amount: -num(m[1]),
-		merchant:
-			card?.[1] ?? maskVpa(text.match(/\bPaid to\s+(\S+)/i)?.[1] ?? input.subject.slice(0, 60)),
-		date: alertDate(
-			cardDay ?? dayOf(text.match(new RegExp(`\\bDate:\\s*${DMY.source}`))),
-			input.dateHeader,
-			cardTime
-		)
-	});
+  const text = squash(input.body);
+  const m = text.match(
+    new RegExp(
+      `${AMT}\\s+has been debited from your (?:RuPay |HDFC Bank )?Credit Card \\(?ending (\\d{4})\\)?`,
+      "i",
+    ),
+  );
+  if (!m) return null;
+  const card = text.match(
+    /\btowards (.{1,60}?) on (\d{1,2}) (\w{3}),? (\d{4})(?: at (\d{2}:\d{2}:\d{2}))?/i,
+  );
+  const month = card && MONTHS.indexOf(card[3].toLowerCase()) + 1;
+  const cardTime = card?.[5];
+  const cardDay: Day | null = month
+    ? {
+        d: card![2].padStart(2, "0"),
+        m: String(month).padStart(2, "0"),
+        y: card![4],
+      }
+    : null;
+  return build(input, {
+    accountType: "credit",
+    institution: "HDFC BANK",
+    last4: m[2],
+    amount: -num(m[1]),
+    merchant:
+      card?.[1] ??
+      maskVpa(
+        text.match(/\bPaid to\s+(\S+)/i)?.[1] ?? input.subject.slice(0, 60),
+      ),
+    date: alertDate(
+      cardDay ?? dayOf(text.match(new RegExp(`\\bDate:\\s*${DMY.source}`))),
+      input.dateHeader,
+      cardTime,
+    ),
+  });
 }
 
 /** Amex "Your transaction update" card alerts, from donotreply@communication.americanexpress.co.in. */
 function parseAmexCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
-	const text = squash(input.body);
-	const last4 = text.match(/Account ending:\s*(\d{4})/i)?.[1];
-	const amount = text.match(/\bAmount:\s*INR\s*([\d,]+(?:\.\d{1,2})?)/i)?.[1];
-	const merchant = text.match(/\bMerchant:\s*(.+?)\s+Amount:/i)?.[1];
-	if (!last4 || !amount || !merchant) return null;
-	return build(input, {
-		accountType: 'credit',
-		institution: 'AMERICAN EXPRESS',
-		last4,
-		amount: -num(amount),
-		merchant,
-		date: alertDate(dayOf(text.match(new RegExp(`\\bDate:\\s*${DMY.source}`))), input.dateHeader)
-	});
+  const text = squash(input.body);
+  const last4 = text.match(/Account ending:\s*(\d{4})/i)?.[1];
+  const amount = text.match(/\bAmount:\s*INR\s*([\d,]+(?:\.\d{1,2})?)/i)?.[1];
+  const merchant = text.match(/\bMerchant:\s*(.+?)\s+Amount:/i)?.[1];
+  if (!last4 || !amount || !merchant) return null;
+  return build(input, {
+    accountType: "credit",
+    institution: "AMERICAN EXPRESS",
+    last4,
+    amount: -num(amount),
+    merchant,
+    date: alertDate(
+      dayOf(text.match(new RegExp(`\\bDate:\\s*${DMY.source}`))),
+      input.dateHeader,
+    ),
+  });
 }
 
 const isFrom = (from: string, address?: string) =>
-	!!address &&
-	(from.trim() === address.toLowerCase() || from.includes(`<${address.toLowerCase()}>`));
+  !!address &&
+  (from.trim() === address.toLowerCase() ||
+    from.includes(`<${address.toLowerCase()}>`));
 
 /** Routes by exact sender address (from the institutions registry); a sender with no parser here yields null (not synced). */
 export function parseTxAlertEmail(input: AlertInput): ParsedTxAlert | null {
-	const from = input.from.toLowerCase();
-	if (isFrom(from, senderFor('HDFC BANK', 'credit', 'txAlertSender'))) {
-		return /credit card/i.test(input.body)
-			? parseHdfcCreditTxAlert(input)
-			: parseHdfcSavingsTxAlert(input);
-	}
-	if (isFrom(from, senderFor('AMERICAN EXPRESS', 'credit', 'txAlertSender'))) {
-		return parseAmexCreditTxAlert(input);
-	}
-	return null;
+  const from = input.from.toLowerCase();
+  if (isFrom(from, senderFor("HDFC BANK", "credit", "txAlertSender"))) {
+    return /credit card/i.test(input.body)
+      ? parseHdfcCreditTxAlert(input)
+      : parseHdfcSavingsTxAlert(input);
+  }
+  if (isFrom(from, senderFor("AMERICAN EXPRESS", "credit", "txAlertSender"))) {
+    return parseAmexCreditTxAlert(input);
+  }
+  return null;
 }
