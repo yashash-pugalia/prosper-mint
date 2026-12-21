@@ -34,8 +34,8 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 # Prosper Mint: owner's preferences (append new ones here as they come up)
 
 - UI: use the shadcn components in `src/lib/components/ui` (e.g. `Button`) over raw elements. Keep stock variants and sizes; no custom height, padding or font-weight classes. Only add classes for layout and positioning.
-- Floating UI on mobile must not cover the bottom nav bar.
 - Verify UI changes in the real logged-in local browser on mobile and desktop widths. Never add temporary test routes or pages.
 - Worktree setup: copy `.env` from the main checkout, run `npm ci`, start the dev server on a free port (main uses 5173), and leave server and browser running.
 - Before calling a PR ready, run `npm run check`, `npm run lint` and `npm test`.
 - Commits and PRs carry no Claude attribution lines.
+- After a change, clean up what it left unused (components, props, imports, helpers, server queries, DB columns) in the same change.
