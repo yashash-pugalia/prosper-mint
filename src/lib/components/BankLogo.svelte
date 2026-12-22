@@ -28,7 +28,7 @@
 <Avatar.Root class="{sizeClass} rounded after:rounded">
   {#if logoSrc}
     <Avatar.Image
-      class="rounded bg-white object-contain"
+      class="rounded object-contain"
       src={logoSrc}
       alt={institution}
     />
