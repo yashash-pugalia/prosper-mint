@@ -328,6 +328,66 @@ UPI Transaction Reference Number: 465310092564`,
   assert.equal(amexAlert.date.toISOString().slice(0, 10), "2026-12-03");
 });
 
+test("parses IDFC, Yes, ICICI credit card and SBI debit card email alerts", () => {
+  const idfc = parseTxAlertEmail({
+    from: "<noreply@idfcfirstbank.com>",
+    subject: "Debit Alert: Your IDFC FIRST Bank Credit Card",
+    body: "Your transaction was successful! INR 2.00 was spent using your IDFC FIRST Bank Credit Card ending XX4534 at DISTRICT DINING on 22 DEC 2026 at 06:26 PM. Available Limit: INR 229998",
+  });
+  assert.ok(idfc);
+  assert.equal(idfc.institution, "IDFC FIRST BANK");
+  assert.equal(idfc.accountType, "credit");
+  assert.equal(idfc.last4, "4534");
+  assert.equal(idfc.amount, -2);
+  assert.equal(idfc.merchant, "DISTRICT DINING");
+  assert.equal(idfc.date.toISOString(), "2026-12-22T12:56:00.000Z");
+
+  const yes = parseTxAlertEmail({
+    from: "YES BANK Alerts <alerts@yes.bank.in>",
+    subject: "YES BANK - Transaction Alert",
+    body: "INR 1,002.50 has been spent on your YES BANK Credit Card ending with 9207 at DISTRICT DINING RZP on 22-12-2026 at 06:38:24 pm. Avl Bal INR 62,998.00.",
+  });
+  assert.ok(yes);
+  assert.equal(yes.institution, "YES BANK");
+  assert.equal(yes.last4, "9207");
+  assert.equal(yes.amount, -1002.5);
+  assert.equal(yes.merchant, "DISTRICT DINING RZP");
+  assert.equal(yes.date.toISOString(), "2026-12-22T13:08:24.000Z");
+
+  const icici = parseTxAlertEmail({
+    from: "credit_cards@icici.bank.in",
+    subject: "Transaction alert for your ICICI Bank Credit Card",
+    dateHeader: "Tue, 22 Dec 2026 18:40:33 +0530",
+    body: "Your ICICI Bank Credit Card XX4005 has been used for a transaction of INR 2.00 on Dec 22, 2026 at 06:34:06. Info: DISTRICT DINING. The Available Credit Limit on your card is INR 1,29,998.00",
+  });
+  assert.ok(icici);
+  assert.equal(icici.institution, "ICICI BANK");
+  assert.equal(icici.last4, "4005");
+  assert.equal(icici.merchant, "DISTRICT DINING");
+  assert.equal(icici.date.toISOString(), "2026-12-22T13:04:06.000Z");
+  assert.equal(
+    parseTxAlertEmail({
+      from: "credit_cards@icici.bank.in",
+      subject: "Your statement",
+      body: "Your ICICI Bank Credit Card statement is attached.",
+    }),
+    null,
+  );
+
+  const sbi = parseTxAlertEmail({
+    from: "donotreply.sbionline@alerts.sbi.co.in",
+    subject: "Transaction alert for your State Bank of India Debit Card",
+    body: "Dear Valued SBI Debit Card Holder, Description Value Terminal Owner Name DISTRICT DINING Terminal Id 89106530 Date &amp; Time Dec 22, 2026, 18:37 Transaction Number 635613390604 Amount (INR) 2.00 Last 4 Digit of Card X7873 Transaction Type PURCHASE",
+  });
+  assert.ok(sbi);
+  assert.equal(sbi.institution, "STATE BANK OF INDIA");
+  assert.equal(sbi.accountType, "savings");
+  assert.equal(sbi.last4, "7873");
+  assert.equal(sbi.amount, -2);
+  assert.equal(sbi.merchant, "DISTRICT DINING");
+  assert.equal(sbi.date.toISOString(), "2026-12-22T13:07:00.000Z");
+});
+
 test("parses SBI YONO savings account statement and generates SBI mobile+DOB password", () => {
   const pwds = getCandidatePdfPasswords({
     name: "Yashash Pugalia",
