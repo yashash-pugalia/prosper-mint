@@ -185,6 +185,117 @@ function parseAmexCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
   });
 }
 
+/** "06:26 PM" / "6:26:10 pm" / "18:37" -> "HH:MM:SS" (24h). */
+function time24(t: string): string {
+  const m = t.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?/i)!;
+  let h = Number(m[1]) % 12;
+  if (!m[4] ? Number(m[1]) >= 12 : /pm/i.test(m[4])) h += 12;
+  return `${String(h).padStart(2, "0")}:${m[2]}:${m[3] ?? "00"}`;
+}
+
+/** "Dec"/"DEC" + day + year -> Day. */
+const monthDay = (mon: string, d: string, y: string): Day => ({
+  d: d.padStart(2, "0"),
+  m: String(MONTHS.indexOf(mon.toLowerCase()) + 1).padStart(2, "0"),
+  y,
+});
+
+const NUM = String.raw`([\d,]+(?:\.\d{1,2})?)`;
+
+/** IDFC FIRST credit card debits, from noreply@idfcfirstbank.com. */
+function parseIdfcCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
+  const m = squash(input.body).match(
+    new RegExp(
+      `INR ${NUM} was spent using your IDFC FIRST Bank Credit Card ending X*(\\d{4}) at (.+?) on (\\d{1,2}) (\\w{3}) (\\d{4}) at (\\d{1,2}:\\d{2} [AP]M)`,
+      "i",
+    ),
+  );
+  if (!m) return null;
+  return build(input, {
+    accountType: "credit",
+    institution: "IDFC FIRST BANK",
+    last4: m[2],
+    amount: -num(m[1]),
+    merchant: m[3],
+    date: alertDate(monthDay(m[5], m[4], m[6]), input.dateHeader, time24(m[7])),
+  });
+}
+
+/** Yes Bank credit card debits, from alerts@yes.bank.in. */
+function parseYesCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
+  const m = squash(input.body).match(
+    new RegExp(
+      `INR ${NUM} has been spent on your YES BANK Credit Card ending with (\\d{4}) at (.+?) on ${DMY.source} at (\\d{1,2}:\\d{2}:\\d{2} [ap]m)`,
+      "i",
+    ),
+  );
+  if (!m) return null;
+  return build(input, {
+    accountType: "credit",
+    institution: "YES BANK",
+    last4: m[2],
+    amount: -num(m[1]),
+    merchant: m[3],
+    date: alertDate(
+      { d: m[4], m: m[5], y: m[6] },
+      input.dateHeader,
+      time24(m[7]),
+    ),
+  });
+}
+
+/** ICICI prints a 12-hour time with no AM/PM; pick the reading closest to (and not after) the email's arrival. */
+function iciciTime(mon: string, d: string, y: string, t: string, header = "") {
+  const day = monthDay(mon, d, y);
+  const at = (time: string) =>
+    new Date(`${y}-${day.m}-${day.d}T${time}+05:30`).getTime();
+  const arrived = new Date(header).getTime();
+  const pm = `${Number(t.slice(0, 2)) + 12}${t.slice(2)}`;
+  return Number(t.slice(0, 2)) < 12 && at(pm) <= arrived ? pm : t;
+}
+
+/** ICICI credit card debits, from credit_cards@icici.bank.in (the statement sender, so most mail there is not an alert). */
+function parseIciciCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
+  const m = squash(input.body).match(
+    new RegExp(
+      `Credit Card X*(\\d{4}) has been used for a transaction of INR ${NUM} on (\\w{3}) (\\d{1,2}), (\\d{4}) at (\\d{2}:\\d{2}:\\d{2})\\. Info: (.+?)\\. The Available`,
+      "i",
+    ),
+  );
+  if (!m) return null;
+  return build(input, {
+    accountType: "credit",
+    institution: "ICICI BANK",
+    last4: m[1],
+    amount: -num(m[2]),
+    merchant: m[7],
+    date: alertDate(
+      monthDay(m[3], m[4], m[5]),
+      input.dateHeader,
+      iciciTime(m[3], m[4], m[5], m[6], input.dateHeader),
+    ),
+  });
+}
+
+/** SBI debit card purchases (the alert has the card's last 4, not the account's, so it stays unmatched until debit cards can be linked to a savings account), from donotreply.sbionline@alerts.sbi.co.in. */
+function parseSbiDebitCardTxAlert(input: AlertInput): ParsedTxAlert | null {
+  const m = squash(input.body).match(
+    new RegExp(
+      `Terminal Owner Name (.+?) Terminal Id .*?Date (?:&amp;|&) Time (\\w{3}) (\\d{1,2}), (\\d{4}), (\\d{2}:\\d{2}) .*?Amount \\(INR\\) ${NUM} Last 4 Digit of Card X*(\\d{4})`,
+      "i",
+    ),
+  );
+  if (!m) return null;
+  return build(input, {
+    accountType: "savings",
+    institution: "STATE BANK OF INDIA",
+    last4: m[7],
+    amount: -num(m[6]),
+    merchant: m[1],
+    date: alertDate(monthDay(m[2], m[3], m[4]), input.dateHeader, time24(m[5])),
+  });
+}
+
 const isFrom = (from: string, address?: string) =>
   !!address &&
   (from.trim() === address.toLowerCase() ||
@@ -200,6 +311,20 @@ export function parseTxAlertEmail(input: AlertInput): ParsedTxAlert | null {
   }
   if (isFrom(from, senderFor("AMERICAN EXPRESS", "credit", "txAlertSender"))) {
     return parseAmexCreditTxAlert(input);
+  }
+  if (isFrom(from, senderFor("IDFC FIRST BANK", "credit", "txAlertSender"))) {
+    return parseIdfcCreditTxAlert(input);
+  }
+  if (isFrom(from, senderFor("YES BANK", "credit", "txAlertSender"))) {
+    return parseYesCreditTxAlert(input);
+  }
+  if (isFrom(from, senderFor("ICICI BANK", "credit", "txAlertSender"))) {
+    return parseIciciCreditTxAlert(input);
+  }
+  if (
+    isFrom(from, senderFor("STATE BANK OF INDIA", "savings", "txAlertSender"))
+  ) {
+    return parseSbiDebitCardTxAlert(input);
   }
   return null;
 }

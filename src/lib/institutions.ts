@@ -95,6 +95,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
     logo: "/institution-logos/icici-bank.png",
     credit: {
       statementSender: "credit_cards@icici.bank.in",
+      txAlertSender: "credit_cards@icici.bank.in",
       pdfPassword: iciciRule,
       pdfPasswordHint:
         "First 4 letters of your name in lowercase + DDMM of your date of birth.",
@@ -129,6 +130,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
     logo: "/institution-logos/idfc-first-bank.png",
     credit: {
       statementSender: "statement@idfcfirst.bank.in",
+      txAlertSender: "noreply@idfcfirstbank.com",
       pdfPassword: idfcRule,
       pdfPasswordHint: "Your date of birth as DDMM or DDMMYYYY.",
     },
@@ -144,8 +146,8 @@ export const INSTITUTIONS: Record<string, Institution> = {
         "First 4 letters of your name + DDMM of your date of birth, or your date of birth as DDMMYYYY.",
     },
     credit: {
-      // TODO: not sure this is the correct sender for Yes Bank statements (an old r/CreditCardsIndia thread said estatement@yesbank.in; moved to bank.in by assumption), verify against a real email
-      statementSender: "estatement@yes.bank.in",
+      statementSender: "estatement@yes.bank.in", // TODO: not sure this is the correct sender for Yes Bank statements (an old r/CreditCardsIndia thread said estatement@yesbank.in; moved to bank.in by assumption), verify against a real email
+      txAlertSender: "alerts@yes.bank.in",
       beta: true,
       pdfPassword: dobYearRule,
       pdfPasswordHint: "Your date of birth as DDMMYYYY.",
@@ -178,6 +180,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
     logo: "/institution-logos/state-bank-of-india.png",
     savings: {
       statementSender: "cbssbi.cas@alerts.sbi.bank.in",
+      txAlertSender: "donotreply.sbionline@alerts.sbi.co.in",
       pdfPassword: sbiRule,
       pdfPasswordHint:
         "Last 5 digits of your registered mobile + DDMMYY of your date of birth, or DDMMYYYY.",
