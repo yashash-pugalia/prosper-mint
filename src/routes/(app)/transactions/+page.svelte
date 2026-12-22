@@ -691,7 +691,7 @@
             <div
               class="w-full border-t pt-2.5 mt-1 flex flex-col gap-1.5 text-xs text-left"
             >
-              <div class="flex items-center gap-2 opacity-75">
+              <div class="flex items-center gap-2 text-muted-foreground">
                 <iconify-icon icon="lucide:calendar" class="text-sm"
                 ></iconify-icon>
                 <span>
@@ -707,7 +707,7 @@
                 </span>
               </div>
               {#if acc}
-                <div class="flex items-center gap-2 opacity-75">
+                <div class="flex items-center gap-2 text-muted-foreground">
                   <BankLogo
                     institution={acc.institution}
                     sizeClass="w-3.5 h-3.5"
@@ -790,7 +790,9 @@
             <label
               class="flex items-center justify-between gap-2 cursor-pointer"
             >
-              <span class="flex items-center gap-1.5 text-xs opacity-75">
+              <span
+                class="flex items-center gap-1.5 text-xs text-muted-foreground"
+              >
                 <iconify-icon icon="lucide:eye-off" class="text-sm"
                 ></iconify-icon>
                 Exclude from Cash Flow
