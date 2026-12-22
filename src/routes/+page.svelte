@@ -8,7 +8,7 @@
     class="flex flex-col gap-4 items-center text-center py-10 sm:py-16 border-b px-2"
   >
     <h1
-      class="text-5xl sm:text-7xl lg:text-8xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500"
+      class="text-5xl sm:text-7xl lg:text-8xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-success to-info"
     >
       Prosper Mint
     </h1>
@@ -36,7 +36,7 @@
       >
         <iconify-icon
           icon="lucide:landmark"
-          class="text-2xl shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400"
+          class="text-2xl shrink-0 mt-0.5 text-success"
         ></iconify-icon>
         <div>
           <div class="font-semibold text-sm">Banks & Cards</div>
@@ -51,7 +51,7 @@
       >
         <iconify-icon
           icon="lucide:receipt-text"
-          class="text-2xl shrink-0 mt-0.5 text-sky-600 dark:text-sky-400"
+          class="text-2xl shrink-0 mt-0.5 text-info"
         ></iconify-icon>
         <div>
           <div class="font-semibold text-sm">Smart Cash Flow</div>
@@ -65,7 +65,7 @@
       >
         <iconify-icon
           icon="lucide:chart-line"
-          class="text-2xl shrink-0 mt-0.5 text-violet-600 dark:text-violet-400"
+          class="text-2xl shrink-0 mt-0.5 text-chart-3"
         ></iconify-icon>
         <div>
           <div class="font-semibold text-sm">Net Worth</div>

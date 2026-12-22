@@ -202,12 +202,12 @@
   const netFlow = $derived(incoming - outgoing);
 
   const CATEGORY_COLORS = [
-    "#10b981",
-    "#3b82f6",
-    "#8b5cf6",
-    "#f59e0b",
-    "#ec4899",
-    "#06b6d4",
+    "var(--chart-1)",
+    "var(--chart-2)",
+    "var(--chart-3)",
+    "var(--chart-4)",
+    "var(--chart-5)",
+    "var(--chart-6)",
   ];
 
   const categoryBreakdown = $derived.by(() => {
@@ -266,7 +266,7 @@
     <!-- Greeting -->
     <div class="px-1 pt-2 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <p class="text-xs font-semibold tracking-widest opacity-60">
+        <p class="text-xs font-semibold tracking-widest text-muted-foreground">
           {greeting}, {firstName}
         </p>
         <h1 class="text-lg sm:text-xl font-bold tracking-wide mt-0.5">
@@ -284,7 +284,7 @@
       >
         <div class="flex items-center justify-between">
           <span
-            class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
+            class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
           >
             <iconify-icon icon="lucide:landmark" class="text-base"
             ></iconify-icon>
@@ -294,14 +294,18 @@
         </div>
 
         {#if cashAccounts.length === 0}
-          <div class="text-xs opacity-60 py-2">
+          <div
+            class="flex flex-col items-start gap-1 text-xs text-muted-foreground py-2"
+          >
             No bank or cash accounts yet.
-            <a
+            <Button
+              variant="link"
+              size="xs"
               href="/accounts"
-              class="text-primary underline underline-offset-4 hover:opacity-80"
+              class="h-auto p-0"
             >
-              Connect Gmail or upload a statement
-            </a>.
+              Connect accounts
+            </Button>
           </div>
         {:else}
           <!-- fixed max height so the layout never shifts; bottom fade + padding hint at scroll -->
@@ -324,7 +328,7 @@
                   <div class="text-xs font-semibold truncate">
                     {account.productName || account.institution}
                   </div>
-                  <div class="text-[11px] opacity-60 font-mono">
+                  <div class="text-[11px] text-muted-foreground font-mono">
                     **{account.accountNo.slice(-4)}
                   </div>
                 </div>
@@ -364,7 +368,7 @@
         <div class="flex items-start justify-between gap-3">
           <div>
             <span
-              class="text-xs font-semibold uppercase tracking-wider opacity-60"
+              class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
             >
               Net Worth History
             </span>
@@ -397,7 +401,7 @@
     >
       <div class="flex items-center justify-between gap-2">
         <span
-          class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
+          class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
         >
           <iconify-icon icon="lucide:arrow-up-down" class="text-base"
           ></iconify-icon>
@@ -416,7 +420,7 @@
           <div class="grid grid-cols-3 sm:grid-cols-1 gap-2">
             <div class="rounded-xl border p-3 flex flex-col gap-1">
               <span
-                class="text-[11px] font-semibold uppercase tracking-wider opacity-60"
+                class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
               >
                 Incoming
               </span>
@@ -426,7 +430,7 @@
             </div>
             <div class="rounded-xl border p-3 flex flex-col gap-1">
               <span
-                class="text-[11px] font-semibold uppercase tracking-wider opacity-60"
+                class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
               >
                 Outgoing
               </span>
@@ -436,7 +440,7 @@
             </div>
             <div class="rounded-xl border p-3 flex flex-col gap-1">
               <span
-                class="text-[11px] font-semibold uppercase tracking-wider opacity-60"
+                class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
               >
                 Net
               </span>
@@ -458,7 +462,7 @@
 
         <div class="flex flex-col justify-center gap-4 sm:border-l sm:pl-5">
           {#if categoryBreakdown.length === 0}
-            <p class="text-sm opacity-60 py-6 text-center">
+            <p class="text-sm text-muted-foreground py-6 text-center">
               No outgoing transactions for this period.
             </p>
           {:else}
@@ -522,7 +526,7 @@
                     class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-3"
                   >
                     <span
-                      class="text-[10px] font-medium uppercase tracking-wider opacity-55 truncate max-w-full"
+                      class="text-[10px] font-medium uppercase tracking-wider text-muted-foreground truncate max-w-full"
                     >
                       {activeCategory?.tag ?? "Total"}
                     </span>
@@ -534,7 +538,9 @@
                       )}
                     </span>
                     {#if activeCategory}
-                      <span class="text-[10px] opacity-60 tabular-nums">
+                      <span
+                        class="text-[10px] text-muted-foreground tabular-nums"
+                      >
                         {activeCategory.pct}%
                       </span>
                     {/if}
@@ -562,7 +568,7 @@
                       </span>
                       <span class="tabular-nums shrink-0 font-semibold">
                         {formatInr(item.total)}
-                        <span class="opacity-50 font-normal ml-0.5">
+                        <span class="text-muted-foreground font-normal ml-0.5">
                           {item.pct}%
                         </span>
                       </span>
@@ -595,7 +601,7 @@
     >
       <div class="flex items-center justify-between gap-2">
         <span
-          class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
+          class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
         >
           <iconify-icon icon="lucide:calendar-clock" class="text-base"
           ></iconify-icon>
@@ -605,7 +611,7 @@
       </div>
 
       {#if latestCardDues.length === 0}
-        <p class="text-sm opacity-60 py-6 text-center">
+        <p class="text-sm text-muted-foreground py-6 text-center">
           No upcoming card bills.
         </p>
       {:else}
@@ -622,7 +628,7 @@
                     <div class="font-medium truncate">
                       {card.productName || card.institution} Bill
                     </div>
-                    <div class="text-xs opacity-60">
+                    <div class="text-xs text-muted-foreground">
                       {cycle.dueDate
                         ? `Due ${formatDate(cycle.dueDate)}`
                         : "Statement due"}
@@ -643,7 +649,7 @@
   <section class="lg:col-span-4 flex flex-col gap-3">
     <div class="flex items-center justify-between">
       <span
-        class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider opacity-60"
+        class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground"
       >
         <iconify-icon icon="lucide:receipt-text" class="text-base"
         ></iconify-icon>
@@ -653,7 +659,7 @@
     </div>
 
     {#if data.transactions.length === 0}
-      <p class="text-sm opacity-60 py-6 text-center">
+      <p class="text-sm text-muted-foreground py-6 text-center">
         No transactions recorded yet.
       </p>
     {:else}

@@ -106,7 +106,7 @@
         {#if tx.excludeFromCashflow}
           <iconify-icon
             icon="lucide:eye-off"
-            class="text-sm opacity-60 shrink-0"
+            class="text-sm text-muted-foreground shrink-0"
           ></iconify-icon>
         {/if}
         {#if account}
@@ -130,7 +130,7 @@
           year: "numeric",
         })}
       </p>
-      <p class="text-xs opacity-65 whitespace-nowrap">
+      <p class="text-xs text-muted-foreground whitespace-nowrap">
         {formatIst(tx.createdAt, {
           hour: "numeric",
           minute: "numeric",
@@ -144,12 +144,14 @@
     <div class="min-w-0">
       <div class="font-medium text-sm truncate">{title}</div>
       {#if tx.notes && tx.notes !== tx.merchant}
-        <div class="text-xs opacity-50 truncate">{tx.notes}</div>
+        <div class="text-xs text-muted-foreground truncate">{tx.notes}</div>
       {/if}
     </div>
     <div class="flex">
       {#if tx.excludeFromCashflow}
-        <iconify-icon icon="lucide:eye-off" class="text-base opacity-60"
+        <iconify-icon
+          icon="lucide:eye-off"
+          class="text-base text-muted-foreground"
         ></iconify-icon>
       {/if}
     </div>
@@ -161,7 +163,7 @@
     <div class="flex items-center gap-1.5">
       {#if account}
         <BankLogo institution={account.institution} />
-        <span class="text-xs font-mono opacity-60">
+        <span class="text-xs font-mono text-muted-foreground">
           **{account.accountNo.slice(-4)}
         </span>
       {/if}
