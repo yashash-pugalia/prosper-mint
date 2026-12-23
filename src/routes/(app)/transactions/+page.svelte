@@ -25,6 +25,7 @@
   let selectedTrIds = $state<number[]>([]);
   let showDetailsId = $state(0);
   let bulkSheetOpen = $state(false);
+  let deleteConfirm = $state<{ ids: number[] } | null>(null);
   const detailsTx = $derived(
     data.transactions.find((t) => t.id === showDetailsId),
   );
@@ -504,32 +505,16 @@
               ></iconify-icon>
               <span>Deselect all</span>
             </Button>
-            <form
-              action="?/bulkDelete"
-              method="post"
-              use:enhance={() => {
-                return async ({ update }) => {
-                  await update();
-                  selectedTrIds = [];
-                  bulkView = "menu";
-                };
-              }}
+            <Button
+              variant="ghost"
+              type="button"
+              onclick={() => (deleteConfirm = { ids: selectedTrIds })}
+              class="w-full justify-start text-destructive hover:text-destructive"
             >
-              <input
-                type="hidden"
-                name="ids"
-                value={JSON.stringify(selectedTrIds)}
-              />
-              <Button
-                variant="ghost"
-                type="submit"
-                class="w-full justify-start text-destructive hover:text-destructive"
-              >
-                <iconify-icon icon="lucide:trash-2" class="text-base"
-                ></iconify-icon>
-                <span>Delete selected</span>
-              </Button>
-            </form>
+              <iconify-icon icon="lucide:trash-2" class="text-base"
+              ></iconify-icon>
+              <span>Delete selected</span>
+            </Button>
           </div>
         {:else if bulkView === "tag"}
           <div class="flex items-center justify-between gap-2">
@@ -845,18 +830,16 @@
           </div>
         </form>
 
-        <form action="?/delete" method="post" use:enhance>
-          <input type="hidden" name="id" value={t.id} />
-          <Button
-            variant="ghost"
-            size="sm"
-            class="w-full text-destructive hover:text-destructive hover:bg-destructive/10"
-            type="submit"
-          >
-            <iconify-icon icon="lucide:trash-2"></iconify-icon>
-            Delete transaction
-          </Button>
-        </form>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="w-full text-destructive hover:text-destructive hover:bg-destructive/10"
+          type="button"
+          onclick={() => (deleteConfirm = { ids: [t.id] })}
+        >
+          <iconify-icon icon="lucide:trash-2"></iconify-icon>
+          Delete transaction
+        </Button>
       </div>
     {/snippet}
 
@@ -930,6 +913,52 @@
 </datalist>
 
 <!-- Add Manual Transaction Modal -->
+<Modal.Root
+  open={!!deleteConfirm}
+  onOpenChange={(open) => {
+    if (!open) deleteConfirm = null;
+  }}
+>
+  <Modal.Content class="sm:max-w-sm">
+    {#if deleteConfirm}
+      {@const count = deleteConfirm.ids.length}
+      <Modal.Header>
+        <Modal.Title>
+          Delete {count === 1 ? "transaction" : `${count} transactions`}?
+        </Modal.Title>
+        <Modal.Description>This can't be undone.</Modal.Description>
+      </Modal.Header>
+      <form
+        action="?/bulkDelete"
+        method="post"
+        class="flex justify-end gap-2"
+        use:enhance={() => {
+          deleteConfirm = null;
+          return async ({ update }) => {
+            await update();
+            selectedTrIds = [];
+            bulkView = "menu";
+          };
+        }}
+      >
+        <input
+          type="hidden"
+          name="ids"
+          value={JSON.stringify(deleteConfirm.ids)}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          onclick={() => (deleteConfirm = null)}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" variant="destructive">Delete</Button>
+      </form>
+    {/if}
+  </Modal.Content>
+</Modal.Root>
+
 <Modal.Root bind:open={addModalOpen}>
   <Modal.Content class="sm:max-w-md">
     <Modal.Header>

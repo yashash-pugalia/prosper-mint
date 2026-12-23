@@ -87,20 +87,24 @@
             {/each}
           </div>
 
-          <a
-            href="/profile"
-            title="Profile"
-            class="rounded-full shrink-0"
-            class:ring-2={page.route.id === "/(app)/profile"}
-            class:ring-offset-2={page.route.id === "/(app)/profile"}
-            class:ring-primary={page.route.id === "/(app)/profile"}
-          >
-            <Avatar.Root size="lg">
-              <Avatar.Fallback>
-                {initial}
-              </Avatar.Fallback>
-            </Avatar.Root>
-          </a>
+          <Tooltip.Root>
+            <Tooltip.Trigger>
+              {#snippet child({ props })}<a
+                  {...props}
+                  href="/profile"
+                  class="rounded-full shrink-0"
+                  class:ring-2={page.route.id === "/(app)/profile"}
+                  class:ring-offset-2={page.route.id === "/(app)/profile"}
+                  class:ring-primary={page.route.id === "/(app)/profile"}
+                >
+                  <Avatar.Root size="lg">
+                    <Avatar.Fallback>
+                      {initial}
+                    </Avatar.Fallback>
+                  </Avatar.Root>
+                </a>{/snippet}
+            </Tooltip.Trigger><Tooltip.Content>Profile</Tooltip.Content>
+          </Tooltip.Root>
         {:else if page.url.pathname !== "/login"}
           <Button href="/login" size="sm">
             <iconify-icon icon="lucide:log-in"></iconify-icon>
@@ -112,20 +116,24 @@
       <!-- Mobile right control -->
       <div class="flex sm:hidden items-center gap-2">
         {#if data.user}
-          <a
-            href="/profile"
-            title="Profile"
-            class="rounded-full shrink-0"
-            class:ring-2={page.route.id === "/(app)/profile"}
-            class:ring-offset-2={page.route.id === "/(app)/profile"}
-            class:ring-primary={page.route.id === "/(app)/profile"}
-          >
-            <Avatar.Root size="default">
-              <Avatar.Fallback>
-                {initial}
-              </Avatar.Fallback>
-            </Avatar.Root>
-          </a>
+          <Tooltip.Root>
+            <Tooltip.Trigger>
+              {#snippet child({ props })}<a
+                  {...props}
+                  href="/profile"
+                  class="rounded-full shrink-0"
+                  class:ring-2={page.route.id === "/(app)/profile"}
+                  class:ring-offset-2={page.route.id === "/(app)/profile"}
+                  class:ring-primary={page.route.id === "/(app)/profile"}
+                >
+                  <Avatar.Root size="default">
+                    <Avatar.Fallback>
+                      {initial}
+                    </Avatar.Fallback>
+                  </Avatar.Root>
+                </a>{/snippet}
+            </Tooltip.Trigger><Tooltip.Content>Profile</Tooltip.Content>
+          </Tooltip.Root>
         {:else if page.url.pathname !== "/login"}
           <Button href="/login" size="sm">
             <iconify-icon icon="lucide:log-in"></iconify-icon>

@@ -14,6 +14,7 @@
   import { Label } from "#lib/components/ui/label/index.js";
   import * as RadioGroup from "#lib/components/ui/radio-group/index.js";
   import { Switch } from "#lib/components/ui/switch/index.js";
+  import * as Tooltip from "#lib/components/ui/tooltip/index.js";
   import { formatDate, indiaDayStart } from "#lib/dates.ts";
   import { formatInr } from "#lib/index.ts";
   import {
@@ -33,6 +34,8 @@
   let selectedConnectionId = $state(0);
   let cashModalOpen = $state(false);
   let editAccountModalOpen = $state(false);
+  let disconnectTarget = $state<{ id: number; email: string } | null>(null);
+  let deleteTarget = $state<{ id: number; name: string } | null>(null);
   let autoDiscoverForm: HTMLFormElement;
   let accountTypeFilter = $state<"all" | "savings" | "credit" | "cash">("all");
 
@@ -403,41 +406,48 @@
                 }}
               >
                 <input type="hidden" name="connectionId" value={conn.id} />
-                <span
-                  title={data.hasAccounts ? "" : "Add an account first"}
-                  class="inline-flex"
-                >
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    type="submit"
-                    disabled={!data.hasAccounts || syncingId === conn.id}
-                  >
-                    {#if syncingId === conn.id}
-                      <iconify-icon
-                        icon="lucide:loader-circle"
-                        class="animate-spin"
-                      ></iconify-icon>
-                      Syncing...
-                    {:else}
-                      <iconify-icon icon="lucide:refresh-cw"></iconify-icon>
-                      Sync
-                    {/if}
-                  </Button>
-                </span>
+                <Tooltip.Root disabled={data.hasAccounts}>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}<span
+                        {...props}
+                        class="inline-flex"
+                      >
+                        <Button
+                          {...props}
+                          variant="secondary"
+                          size="xs"
+                          type="submit"
+                          disabled={!data.hasAccounts || syncingId === conn.id}
+                        >
+                          {#if syncingId === conn.id}
+                            <iconify-icon
+                              icon="lucide:loader-circle"
+                              class="animate-spin"
+                            ></iconify-icon>
+                            Syncing...
+                          {:else}
+                            <iconify-icon icon="lucide:refresh-cw"
+                            ></iconify-icon>
+                            Sync
+                          {/if}
+                        </Button>
+                      </span>{/snippet}
+                  </Tooltip.Trigger><Tooltip.Content>
+                    Add an account first
+                  </Tooltip.Content>
+                </Tooltip.Root>
               </form>
             {/if}
-            <form action="?/disconnectGmail" method="post" use:enhance>
-              <input type="hidden" name="connectionId" value={conn.id} />
-              <Button
-                variant="ghost"
-                size="xs"
-                class="text-destructive"
-                type="submit"
-              >
-                Disconnect
-              </Button>
-            </form>
+            <Button
+              variant="ghost"
+              size="xs"
+              class="text-destructive"
+              type="button"
+              onclick={() =>
+                (disconnectTarget = { id: conn.id, email: conn.email })}
+            >
+              Disconnect
+            </Button>
           </div>
         </div>
       {/each}
@@ -585,34 +595,46 @@
                   </Badge>
                 {/if}
                 <div class="ml-auto flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    title="Edit Account"
-                    onclick={() =>
-                      activeAccount && openEditAccount(activeAccount)}
-                  >
-                    <iconify-icon icon="lucide:pencil" class="text-base"
-                    ></iconify-icon>
-                  </Button>
-                  <form
-                    action="?/delete"
-                    method="post"
-                    use:enhance={deleteAccount}
-                  >
-                    <input type="hidden" value={activeAccount.id} name="id" />
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      class="text-destructive"
-                      type="submit"
-                      title="Remove this Account"
-                    >
-                      <iconify-icon icon="lucide:trash-2" class="text-base"
-                      ></iconify-icon>
-                    </Button>
-                  </form>
+                  <Tooltip.Root>
+                    <Tooltip.Trigger>
+                      {#snippet child({ props })}<Button
+                          {...props}
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onclick={() =>
+                            activeAccount && openEditAccount(activeAccount)}
+                        >
+                          <iconify-icon icon="lucide:pencil" class="text-base"
+                          ></iconify-icon>
+                        </Button>{/snippet}
+                    </Tooltip.Trigger><Tooltip.Content>
+                      Edit account details
+                    </Tooltip.Content>
+                  </Tooltip.Root>
+
+                  <Tooltip.Root>
+                    <Tooltip.Trigger>
+                      {#snippet child({ props })}<Button
+                          {...props}
+                          variant="ghost"
+                          size="icon-xs"
+                          class="text-destructive"
+                          type="button"
+                          onclick={() =>
+                            activeAccount &&
+                            (deleteTarget = {
+                              id: activeAccount.id,
+                              name: activeAccount.institution,
+                            })}
+                        >
+                          <iconify-icon icon="lucide:trash-2" class="text-base"
+                          ></iconify-icon>
+                        </Button>{/snippet}
+                    </Tooltip.Trigger><Tooltip.Content>
+                      Remove this Account
+                    </Tooltip.Content>
+                  </Tooltip.Root>
                 </div>
               </div>
               <div class="px-5 pt-5 pb-3">
@@ -724,9 +746,6 @@
                         size="xs"
                         disabled={openingPdfId === stmt.id}
                         onclick={() => openStatementPdf(stmt.id)}
-                        title={stmt.storageKey
-                          ? "Open saved PDF (R2)"
-                          : "Fetch PDF from Gmail"}
                       >
                         {#if openingPdfId === stmt.id}
                           <iconify-icon
@@ -811,34 +830,46 @@
                   Transactions →
                 </Button>
                 <div class="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    title="Edit Card"
-                    onclick={() =>
-                      activeAccount && openEditAccount(activeAccount)}
-                  >
-                    <iconify-icon icon="lucide:pencil" class="text-base"
-                    ></iconify-icon>
-                  </Button>
-                  <form
-                    action="?/delete"
-                    method="post"
-                    use:enhance={deleteAccount}
-                  >
-                    <input type="hidden" value={activeAccount.id} name="id" />
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      class="text-destructive"
-                      type="submit"
-                      title="Remove this Card"
-                    >
-                      <iconify-icon icon="lucide:trash-2" class="text-base"
-                      ></iconify-icon>
-                    </Button>
-                  </form>
+                  <Tooltip.Root>
+                    <Tooltip.Trigger>
+                      {#snippet child({ props })}<Button
+                          {...props}
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onclick={() =>
+                            activeAccount && openEditAccount(activeAccount)}
+                        >
+                          <iconify-icon icon="lucide:pencil" class="text-base"
+                          ></iconify-icon>
+                        </Button>{/snippet}
+                    </Tooltip.Trigger><Tooltip.Content>
+                      Edit card details
+                    </Tooltip.Content>
+                  </Tooltip.Root>
+
+                  <Tooltip.Root>
+                    <Tooltip.Trigger>
+                      {#snippet child({ props })}<Button
+                          {...props}
+                          variant="ghost"
+                          size="icon-xs"
+                          class="text-destructive"
+                          type="button"
+                          onclick={() =>
+                            activeAccount &&
+                            (deleteTarget = {
+                              id: activeAccount.id,
+                              name: activeAccount.institution,
+                            })}
+                        >
+                          <iconify-icon icon="lucide:trash-2" class="text-base"
+                          ></iconify-icon>
+                        </Button>{/snippet}
+                    </Tooltip.Trigger><Tooltip.Content>
+                      Remove this Card
+                    </Tooltip.Content>
+                  </Tooltip.Root>
                 </div>
               </div>
             </div>
@@ -949,9 +980,6 @@
                         size="xs"
                         disabled={openingPdfId === cycle.id}
                         onclick={() => openStatementPdf(cycle.id)}
-                        title={cycle.storageKey
-                          ? "Open saved PDF (R2)"
-                          : "Fetch PDF from Gmail"}
                       >
                         {#if openingPdfId === cycle.id}
                           <iconify-icon
@@ -1010,29 +1038,44 @@
               {formatInr(activeAccount.balance)}
             </div>
             <div class="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                title="Edit"
-                onclick={() => activeAccount && openEditAccount(activeAccount)}
-              >
-                <iconify-icon icon="lucide:pencil" class="text-lg"
-                ></iconify-icon>
-              </Button>
-              <form action="?/delete" method="post" use:enhance={deleteAccount}>
-                <input type="hidden" value={activeAccount.id} name="id" />
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  class="text-destructive"
-                  type="submit"
-                  title="Delete"
-                >
-                  <iconify-icon icon="lucide:trash-2" class="text-lg"
-                  ></iconify-icon>
-                </Button>
-              </form>
+              <Tooltip.Root>
+                <Tooltip.Trigger>
+                  {#snippet child({ props })}<Button
+                      {...props}
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onclick={() =>
+                        activeAccount && openEditAccount(activeAccount)}
+                    >
+                      <iconify-icon icon="lucide:pencil" class="text-lg"
+                      ></iconify-icon>
+                    </Button>{/snippet}
+                </Tooltip.Trigger><Tooltip.Content>
+                  Edit details
+                </Tooltip.Content>
+              </Tooltip.Root>
+
+              <Tooltip.Root>
+                <Tooltip.Trigger>
+                  {#snippet child({ props })}<Button
+                      {...props}
+                      variant="ghost"
+                      size="icon-sm"
+                      class="text-destructive"
+                      type="button"
+                      onclick={() =>
+                        activeAccount &&
+                        (deleteTarget = {
+                          id: activeAccount.id,
+                          name: activeAccount.institution,
+                        })}
+                    >
+                      <iconify-icon icon="lucide:trash-2" class="text-lg"
+                      ></iconify-icon>
+                    </Button>{/snippet}
+                </Tooltip.Trigger><Tooltip.Content>Delete</Tooltip.Content>
+              </Tooltip.Root>
             </div>
           </div>
         </div>
@@ -1243,7 +1286,6 @@
         class="flex flex-col gap-3"
         action="?/updateAccountMeta"
         method="post"
-        use:enhance={deleteAccount}
         onchange={(e) => {
           if (e.currentTarget.dataset.skipAutoSave) return;
           e.currentTarget.requestSubmit();
@@ -1357,12 +1399,18 @@
 
         <div class="flex justify-between gap-2 mt-2">
           <Button
-            type="submit"
-            formaction="?/delete"
+            type="button"
             variant="ghost"
             size="sm"
             class="text-destructive"
-            onclick={() => (editAccountModalOpen = false)}
+            onclick={() => {
+              if (!editingAccount) return;
+              deleteTarget = {
+                id: editingAccount.id,
+                name: editingAccount.institution,
+              };
+              editAccountModalOpen = false;
+            }}
           >
             Delete
           </Button>
@@ -1375,6 +1423,82 @@
             Done
           </Button>
         </div>
+      </form>
+    {/if}
+  </Modal.Content>
+</Modal.Root>
+
+<!-- Confirm Disconnect Gmail Modal -->
+<Modal.Root
+  open={!!disconnectTarget}
+  onOpenChange={(open) => {
+    if (!open) disconnectTarget = null;
+  }}
+>
+  <Modal.Content class="sm:max-w-sm">
+    {#if disconnectTarget}
+      <Modal.Header>
+        <Modal.Title>Disconnect {disconnectTarget.email}?</Modal.Title>
+        <Modal.Description>
+          Your accounts and transactions stay, but this Gmail will no longer be
+          synced.
+        </Modal.Description>
+      </Modal.Header>
+      <form
+        action="?/disconnectGmail"
+        method="post"
+        class="flex justify-end gap-2"
+        use:enhance={() => {
+          disconnectTarget = null;
+        }}
+      >
+        <input type="hidden" name="connectionId" value={disconnectTarget.id} />
+        <Button
+          type="button"
+          variant="outline"
+          onclick={() => (disconnectTarget = null)}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" variant="destructive">Disconnect</Button>
+      </form>
+    {/if}
+  </Modal.Content>
+</Modal.Root>
+
+<!-- Confirm Delete Modal -->
+<Modal.Root
+  open={!!deleteTarget}
+  onOpenChange={(open) => {
+    if (!open) deleteTarget = null;
+  }}
+>
+  <Modal.Content class="sm:max-w-sm">
+    {#if deleteTarget}
+      <Modal.Header>
+        <Modal.Title>Delete {deleteTarget.name}?</Modal.Title>
+        <Modal.Description>
+          This removes the account and its transactions. This can't be undone.
+        </Modal.Description>
+      </Modal.Header>
+      <form
+        action="?/delete"
+        method="post"
+        class="flex justify-end gap-2"
+        use:enhance={(input) => {
+          deleteTarget = null;
+          return deleteAccount(input);
+        }}
+      >
+        <input type="hidden" name="id" value={deleteTarget.id} />
+        <Button
+          type="button"
+          variant="outline"
+          onclick={() => (deleteTarget = null)}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" variant="destructive">Delete</Button>
       </form>
     {/if}
   </Modal.Content>
@@ -1577,13 +1701,13 @@
         <span class="text-sm font-semibold">{selectedProvider.label}</span>
       </div>
 
-      <p class="text-base font-medium leading-snug">
+      <Modal.Title class="text-base font-medium leading-snug">
         We'll use the following email to look for your
         {selectedProvider.id === "ALL"
           ? "bank & credit card"
           : selectedProvider.label}
         transaction and statement emails.
-      </p>
+      </Modal.Title>
 
       {#if data.gmailConnections.length > 0}
         <div class="bg-muted/60 rounded-xl p-3 flex flex-col gap-2.5">
@@ -1690,9 +1814,9 @@
           ></iconify-icon>
         </div>
         <div>
-          <h3 class="text-lg font-bold tracking-tight">
+          <Modal.Title class="text-lg font-bold tracking-tight">
             Discovering your accounts..
-          </h3>
+          </Modal.Title>
           <p class="text-xs text-muted-foreground mt-1">
             Scanning {selectedConnection?.email ?? "Gmail"} for statement PDFs. This
             may take a while.
@@ -1711,7 +1835,7 @@
         <div class="w-10 h-10 rounded-xl bg-muted grid place-items-center mb-1">
           <iconify-icon icon="lucide:landmark" class="text-xl"></iconify-icon>
         </div>
-        <h3 class="text-lg font-bold tracking-tight">
+        <Modal.Title class="text-lg font-bold tracking-tight">
           {#if isManualUpload && actionableAccounts.length > 0}
             Statement parsed
           {:else if actionableAccounts.length > 0}
@@ -1724,7 +1848,7 @@
           {:else}
             No new accounts found
           {/if}
-        </h3>
+        </Modal.Title>
         <p class="text-xs text-muted-foreground max-w-sm">
           {#if actionableAccounts.length > 0}
             Verify the details below before adding to your workspace.
