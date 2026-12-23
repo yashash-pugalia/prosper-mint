@@ -853,13 +853,6 @@
               <div
                 class="flex flex-wrap items-center justify-between gap-2 mt-3"
               >
-                <Button
-                  variant="link"
-                  size="xs"
-                  href="/transactions?accountId={activeAccount.id}"
-                >
-                  Transactions →
-                </Button>
                 <div class="flex items-center gap-1">
                   <Tooltip.Root>
                     <Tooltip.Trigger>
