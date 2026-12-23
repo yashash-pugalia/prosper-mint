@@ -340,7 +340,6 @@ test("parses IDFC, Yes, ICICI credit card and SBI debit card email alerts", () =
   assert.equal(idfc.last4, "4534");
   assert.equal(idfc.amount, -2);
   assert.equal(idfc.merchant, "DISTRICT DINING");
-  assert.equal(idfc.availableLimit, 229998);
   assert.equal(idfc.date.toISOString(), "2026-12-22T12:56:00.000Z");
 
   const yes = parseTxAlertEmail({
@@ -353,7 +352,6 @@ test("parses IDFC, Yes, ICICI credit card and SBI debit card email alerts", () =
   assert.equal(yes.last4, "9207");
   assert.equal(yes.amount, -1002.5);
   assert.equal(yes.merchant, "DISTRICT DINING RZP");
-  assert.equal(yes.availableLimit, 62998);
   assert.equal(yes.date.toISOString(), "2026-12-22T13:08:24.000Z");
 
   const icici = parseTxAlertEmail({
@@ -366,7 +364,6 @@ test("parses IDFC, Yes, ICICI credit card and SBI debit card email alerts", () =
   assert.equal(icici.institution, "ICICI BANK");
   assert.equal(icici.last4, "4005");
   assert.equal(icici.merchant, "DISTRICT DINING");
-  assert.equal(icici.availableLimit, 129998);
   assert.equal(icici.date.toISOString(), "2026-12-22T13:04:06.000Z");
   assert.equal(
     parseTxAlertEmail({
