@@ -160,15 +160,10 @@
   const bankAccounts = $derived(accounts.filter((a) => a.type === "savings"));
   const creditCards = $derived(accounts.filter((a) => a.type === "credit"));
   const cashAccounts = $derived(accounts.filter((a) => a.type === "cash"));
-  const allSelectableAccounts = $derived([
-    ...bankAccounts,
-    ...creditCards,
-    ...cashAccounts,
-  ]);
   const visibleAccounts = $derived(
     accountTypeFilter === "all"
-      ? allSelectableAccounts
-      : allSelectableAccounts.filter((a) => a.type === accountTypeFilter),
+      ? accounts
+      : accounts.filter((a) => a.type === accountTypeFilter),
   );
   const activeAccount = $derived(
     visibleAccounts.find((a) => a.id === selectedAccountId) ??
@@ -463,7 +458,7 @@
   {/if}
 
   <!-- Unified Single-Select Account Strip (Bank Accounts, Credit Cards, Cash) -->
-  {#if allSelectableAccounts.length === 0}
+  {#if accounts.length === 0}
     <div
       class="bg-card rounded-xl border p-6 text-sm text-muted-foreground shadow-sm"
     >
@@ -476,7 +471,7 @@
         <div
           class="inline-flex items-center gap-1 bg-card border rounded-xl p-1 shadow-xs overflow-x-auto max-w-full"
         >
-          {#each [{ value: "all", label: `All (${allSelectableAccounts.length})` }, { value: "savings", label: `Banks (${bankAccounts.length})` }, { value: "credit", label: `Cards (${creditCards.length})` }, { value: "cash", label: `Cash (${cashAccounts.length})` }] as tab}
+          {#each [{ value: "all", label: `All (${accounts.length})` }, { value: "savings", label: `Banks (${bankAccounts.length})` }, { value: "credit", label: `Cards (${creditCards.length})` }, { value: "cash", label: `Cash (${cashAccounts.length})` }] as tab}
             {@const active = accountTypeFilter === tab.value}
             <Button
               size="xs"
