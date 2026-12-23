@@ -202,6 +202,7 @@ Payment/DP116307130145hUbggq   81,094.36 CR
   assert.equal(idfc.productName, "FIRST Select");
   assert.equal(idfc.balance, 14602.82);
   assert.equal(idfc.minimumDue, 293);
+  assert.equal(idfc.availableLimit, 230000 - 14602.82);
   assert.equal(idfc.dueDate, "2026-12-16");
   assert.equal(idfc.periodStart, "2026-11-02");
   assert.equal(idfc.transactions.length, 2);

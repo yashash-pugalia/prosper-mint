@@ -446,7 +446,8 @@ export function parseIdfcCreditCardStatement(
     accountNo,
     balance,
     creditLimit,
-    availableLimit: null,
+    // the statement prints no available limit; this is the figure at statement date
+    availableLimit: creditLimit === null ? null : creditLimit - balance,
     productName,
     minimumDue,
     dueDate,
