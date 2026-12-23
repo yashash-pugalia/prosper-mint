@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as Avatar from "#lib/components/ui/avatar/index.js";
+  import * as Tooltip from "#lib/components/ui/tooltip/index.js";
   import { getInstitution } from "#lib/institutions.ts";
 
   let {
@@ -33,10 +34,16 @@
       alt={institution}
     />
   {/if}
-  <Avatar.Fallback
-    class="rounded text-[10px] font-bold tracking-tight {colors[upper] ?? ''}"
-    title={institution}
-  >
-    {initials}
-  </Avatar.Fallback>
+  <Tooltip.Root>
+    <Tooltip.Trigger>
+      {#snippet child({ props })}
+        <Avatar.Fallback
+          {...props}
+          class="rounded text-[10px] font-bold tracking-tight {colors[upper] ??
+            ''}"
+        >
+          {initials}
+        </Avatar.Fallback>{/snippet}
+    </Tooltip.Trigger><Tooltip.Content>{institution}</Tooltip.Content>
+  </Tooltip.Root>
 </Avatar.Root>

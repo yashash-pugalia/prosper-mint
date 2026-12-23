@@ -1,6 +1,11 @@
 <script lang="ts">
+  import { MediaQuery } from "svelte/reactivity";
   import { page } from "$app/state";
   import { Button } from "#lib/components/ui/button/index.js";
+  import * as Tooltip from "#lib/components/ui/tooltip/index.js";
+
+  // Labels show from lg up, so the tooltip is only for the icon-only view.
+  const labelsVisible = new MediaQuery("min-width: 1024px");
 </script>
 
 <div class="mx-auto w-full">
@@ -111,16 +116,23 @@
 
     <div class="flex items-center">
       {#each [{ icon: "lucide:github", label: "GitHub", href: "https://github.com/yashash-pugalia" }, { icon: "lucide:linkedin", label: "LinkedIn", href: "https://www.linkedin.com/in/yashash-pugalia" }, { icon: "lucide:twitter", label: "X (Twitter)", href: "https://x.com/yashash_pugalia" }, { icon: "ic:outline-discord", label: "Discord", href: "https://discord.com/users/759823534100316200" }, { icon: "lucide:youtube", label: "YouTube", href: "https://www.youtube.com/@yashashpugalia" }, { icon: "lucide:mail", label: "Email", href: "mailto:yashash1511@gmail.com" }] as e}
-        <Button
-          variant="link"
-          size="sm"
-          href={e.href}
-          aria-label={e.label}
-          title={e.label}
-        >
-          <iconify-icon icon={e.icon}></iconify-icon>
-          <span class="hidden lg:inline">{e.label}</span>
-        </Button>
+        <Tooltip.Root disabled={labelsVisible.current}>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <Button
+                {...props}
+                variant="link"
+                size="sm"
+                href={e.href}
+                aria-label={e.label}
+              >
+                <iconify-icon icon={e.icon}></iconify-icon>
+                <span class="hidden lg:inline">{e.label}</span>
+              </Button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content>{e.label}</Tooltip.Content>
+        </Tooltip.Root>
       {/each}
     </div>
   </footer>

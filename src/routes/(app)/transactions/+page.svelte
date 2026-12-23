@@ -8,9 +8,9 @@
   import { queryParameters, ssp } from "sveltekit-search-params";
   import BankLogo from "#lib/components/BankLogo.svelte";
   import TransactionItem from "#lib/components/TransactionItem.svelte";
+  import * as Modal from "#lib/components/modal/index.js";
   import { Badge } from "#lib/components/ui/badge/index.js";
   import { Button } from "#lib/components/ui/button/index.js";
-  import * as Dialog from "#lib/components/ui/dialog/index.js";
   import { Input } from "#lib/components/ui/input/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
   import * as NativeSelect from "#lib/components/ui/native-select/index.js";
@@ -25,6 +25,15 @@
   let selectedTrIds = $state<number[]>([]);
   let showDetailsId = $state(0);
   let bulkSheetOpen = $state(false);
+  let deleteConfirm = $state<{ ids: number[] } | null>(null);
+  const detailsTx = $derived(
+    data.transactions.find((t) => t.id === showDetailsId),
+  );
+  // Keep the last transaction rendered so the sheet's close animation has content.
+  let lastDetailsTx = $state<(typeof data.transactions)[number]>();
+  $effect(() => {
+    if (detailsTx) lastDetailsTx = detailsTx;
+  });
   $effect(() => {
     if (!selectedTrIds.length) bulkSheetOpen = false;
   });
@@ -234,7 +243,7 @@
     </Button>
   </div>
 
-  <div class="flex flex-col lg:flex-row gap-4 w-full items-start">
+  <div class="flex flex-col sm:flex-row gap-4 w-full items-start">
     <div class="flex flex-col w-full min-w-0 gap-3">
       <!-- Search + filter modal trigger -->
       <div
@@ -496,32 +505,16 @@
               ></iconify-icon>
               <span>Deselect all</span>
             </Button>
-            <form
-              action="?/bulkDelete"
-              method="post"
-              use:enhance={() => {
-                return async ({ update }) => {
-                  await update();
-                  selectedTrIds = [];
-                  bulkView = "menu";
-                };
-              }}
+            <Button
+              variant="ghost"
+              type="button"
+              onclick={() => (deleteConfirm = { ids: selectedTrIds })}
+              class="w-full justify-start text-destructive hover:text-destructive"
             >
-              <input
-                type="hidden"
-                name="ids"
-                value={JSON.stringify(selectedTrIds)}
-              />
-              <Button
-                variant="ghost"
-                type="submit"
-                class="w-full justify-start text-destructive hover:text-destructive"
-              >
-                <iconify-icon icon="lucide:trash-2" class="text-base"
-                ></iconify-icon>
-                <span>Delete selected</span>
-              </Button>
-            </form>
+              <iconify-icon icon="lucide:trash-2" class="text-base"
+              ></iconify-icon>
+              <span>Delete selected</span>
+            </Button>
           </div>
         {:else if bulkView === "tag"}
           <div class="flex items-center justify-between gap-2">
@@ -797,9 +790,7 @@
               </div>
             {/if}
 
-            <label
-              class="flex items-center justify-between gap-2 cursor-pointer"
-            >
+            <Label class="justify-between">
               <span
                 class="flex items-center gap-1.5 text-xs text-muted-foreground"
               >
@@ -823,7 +814,7 @@
                   }
                 }}
               />
-            </label>
+            </Label>
 
             <div class="flex flex-col gap-1.5 border-t pt-4">
               <Label for="txn-notes">Notes</Label>
@@ -839,25 +830,23 @@
           </div>
         </form>
 
-        <form action="?/delete" method="post" use:enhance>
-          <input type="hidden" name="id" value={t.id} />
-          <Button
-            variant="ghost"
-            size="sm"
-            class="w-full text-destructive hover:text-destructive hover:bg-destructive/10"
-            type="submit"
-          >
-            <iconify-icon icon="lucide:trash-2"></iconify-icon>
-            Delete transaction
-          </Button>
-        </form>
+        <Button
+          variant="ghost"
+          size="sm"
+          class="w-full text-destructive hover:text-destructive hover:bg-destructive/10"
+          type="button"
+          onclick={() => (deleteConfirm = { ids: [t.id] })}
+        >
+          <iconify-icon icon="lucide:trash-2"></iconify-icon>
+          Delete transaction
+        </Button>
       </div>
     {/snippet}
 
     <!-- Desktop sticky side panel -->
     {#if selectedTrIds.length}
       <div
-        class="hidden lg:flex bg-card flex-col gap-2 w-96 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto shrink-0"
+        class="hidden sm:flex bg-card flex-col gap-2 w-96 max-w-1/2 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto shrink-0"
         in:fly={{ y: 24, duration: 150 }}
       >
         {@render bulkPanel()}
@@ -866,56 +855,54 @@
       {#if !bulkSheetOpen}
         <Button
           size="lg"
-          class="lg:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 shadow-2xl"
+          variant="outline"
+          class="sm:hidden fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 rounded-full shadow-2xl"
           onclick={() => (bulkSheetOpen = true)}
         >
           {selectedTrIds.length} selected
           <iconify-icon icon="lucide:chevron-up"></iconify-icon>
         </Button>
-      {:else}
-        <div
-          class="lg:hidden fixed inset-0 z-50 bg-overlay backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
-          role="presentation"
-          onclick={(e) => {
-            if (e.target === e.currentTarget) bulkSheetOpen = false;
-          }}
-        >
-          <div
-            class="bg-card border-t sm:border rounded-t-3xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl"
-          >
-            <div
-              class="sm:hidden mx-auto -mt-2 mb-2.5 h-1.5 w-10 rounded-full bg-muted-foreground/25"
-            ></div>
-            {@render bulkPanel()}
-          </div>
-        </div>
       {/if}
     {:else}
       {#each data.transactions.filter((t) => t.id === showDetailsId) as t (t.id)}
         <div
-          class="hidden lg:flex bg-card flex-col w-96 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto shrink-0"
+          class="hidden sm:flex bg-card flex-col w-96 max-w-1/2 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto shrink-0"
           in:fly={{ y: 24, duration: 150 }}
         >
           {@render detailsPanel(t, "desktop")}
         </div>
-        <div
-          class="lg:hidden fixed inset-0 z-50 bg-overlay backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
-          role="presentation"
-          onclick={(e) => {
-            if (e.target === e.currentTarget) showDetailsId = 0;
-          }}
-        >
-          <div
-            class="bg-card border-t sm:border rounded-t-3xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl"
-          >
-            <div
-              class="sm:hidden mx-auto -mt-2 mb-2.5 h-1.5 w-10 rounded-full bg-muted-foreground/25"
-            ></div>
-            {@render detailsPanel(t, "mobile")}
-          </div>
-        </div>
       {/each}
     {/if}
+
+    <Modal.Root
+      mobileOnly
+      open={bulkSheetOpen && selectedTrIds.length > 0}
+      onOpenChange={(open) => (bulkSheetOpen = open)}
+    >
+      <Modal.Content showCloseButton={false}>
+        <Modal.Header class="sr-only">
+          <Modal.Title>Bulk actions</Modal.Title>
+        </Modal.Header>
+        {@render bulkPanel()}
+      </Modal.Content>
+    </Modal.Root>
+
+    <Modal.Root
+      mobileOnly
+      open={!!detailsTx && !selectedTrIds.length}
+      onOpenChange={(open) => {
+        if (!open) showDetailsId = 0;
+      }}
+    >
+      <Modal.Content showCloseButton={false}>
+        <Modal.Header class="sr-only">
+          <Modal.Title>Transaction details</Modal.Title>
+        </Modal.Header>
+        {#if lastDetailsTx}
+          {@render detailsPanel(lastDetailsTx, "mobile")}
+        {/if}
+      </Modal.Content>
+    </Modal.Root>
   </div>
 </div>
 
@@ -926,11 +913,57 @@
 </datalist>
 
 <!-- Add Manual Transaction Modal -->
-<Dialog.Root bind:open={addModalOpen}>
-  <Dialog.Content class="sm:max-w-md">
-    <Dialog.Header>
-      <Dialog.Title>Add Manual Transaction</Dialog.Title>
-    </Dialog.Header>
+<Modal.Root
+  open={!!deleteConfirm}
+  onOpenChange={(open) => {
+    if (!open) deleteConfirm = null;
+  }}
+>
+  <Modal.Content class="sm:max-w-sm">
+    {#if deleteConfirm}
+      {@const count = deleteConfirm.ids.length}
+      <Modal.Header>
+        <Modal.Title>
+          Delete {count === 1 ? "transaction" : `${count} transactions`}?
+        </Modal.Title>
+        <Modal.Description>This can't be undone.</Modal.Description>
+      </Modal.Header>
+      <form
+        action="?/bulkDelete"
+        method="post"
+        class="flex justify-end gap-2"
+        use:enhance={() => {
+          deleteConfirm = null;
+          return async ({ update }) => {
+            await update();
+            selectedTrIds = [];
+            bulkView = "menu";
+          };
+        }}
+      >
+        <input
+          type="hidden"
+          name="ids"
+          value={JSON.stringify(deleteConfirm.ids)}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          onclick={() => (deleteConfirm = null)}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" variant="destructive">Delete</Button>
+      </form>
+    {/if}
+  </Modal.Content>
+</Modal.Root>
+
+<Modal.Root bind:open={addModalOpen}>
+  <Modal.Content class="sm:max-w-md">
+    <Modal.Header>
+      <Modal.Title>Add Manual Transaction</Modal.Title>
+    </Modal.Header>
     <form
       class="flex flex-col gap-3"
       action="?/add"
@@ -1049,15 +1082,15 @@
 
       <Button class="mt-1" type="submit">Save Transaction</Button>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>
 
 <!-- Filter Modal -->
-<Dialog.Root bind:open={filtersOpen}>
-  <Dialog.Content class="sm:max-w-md">
-    <Dialog.Header>
-      <Dialog.Title>Filter transactions</Dialog.Title>
-    </Dialog.Header>
+<Modal.Root bind:open={filtersOpen}>
+  <Modal.Content class="sm:max-w-md">
+    <Modal.Header>
+      <Modal.Title>Filter transactions</Modal.Title>
+    </Modal.Header>
 
     <div class="flex flex-col gap-4">
       <!-- Source / Accounts -->
@@ -1231,5 +1264,5 @@
         </Button>
       </div>
     </div>
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>
