@@ -773,7 +773,7 @@
         {/if}
       {:else if activeAccount.type === "credit"}
         <div class="bg-card rounded-xl border shadow-sm overflow-hidden">
-          <div class="grid grid-cols-2 sm:grid-cols-5">
+          <div class="grid grid-cols-2 sm:grid-cols-6">
             <div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
               <div class="text-xs font-medium text-muted-foreground">Limit</div>
               <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
@@ -800,7 +800,7 @@
                 {/if}
               </div>
             </div>
-            <div class="p-4 sm:p-5 border-r sm:border-b-0">
+            <div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
               <div class="text-xs font-medium text-muted-foreground">
                 Unbilled
               </div>
@@ -815,7 +815,18 @@
                 {/if}
               </div>
             </div>
-            <div class="p-4 sm:p-5 sm:border-r">
+            <div class="p-4 sm:p-5 border-b sm:border-b-0 sm:border-r">
+              <div class="text-xs font-medium text-muted-foreground">
+                Outstanding
+              </div>
+              <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
+                {formatInr(billedDue + unbilled)}
+              </div>
+              <div class="text-xs text-muted-foreground mt-1">
+                Billed + unbilled
+              </div>
+            </div>
+            <div class="p-4 sm:p-5 col-span-2 sm:col-span-1 sm:border-r">
               <div class="text-xs font-medium text-muted-foreground">Left</div>
               <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
                 {activeAccount.creditLimit !== null
