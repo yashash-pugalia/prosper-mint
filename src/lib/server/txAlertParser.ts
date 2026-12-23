@@ -219,6 +219,25 @@ function parseIdfcCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
   });
 }
 
+/** IDFC FIRST credit card refunds ("Transaction reversal!"), from noreply@idfcfirstbank.com. The merchant is blank and the date is the original purchase, so it is dated by arrival. */
+function parseIdfcReversalAlert(input: AlertInput): ParsedTxAlert | null {
+  const m = squash(input.body).match(
+    new RegExp(
+      `Transaction of INR ${NUM} made at.*?has been refunded to your IDFC FIRST Bank Credit Card ending X*(\\d{4})`,
+      "i",
+    ),
+  );
+  if (!m) return null;
+  return build(input, {
+    accountType: "credit",
+    institution: "IDFC FIRST BANK",
+    last4: m[2],
+    amount: num(m[1]),
+    merchant: "Refund",
+    date: alertDate(null, input.dateHeader),
+  });
+}
+
 /** Yes Bank credit card debits, from alerts@yes.bank.in. */
 function parseYesCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
   const m = squash(input.body).match(
@@ -311,7 +330,7 @@ export function parseTxAlertEmail(input: AlertInput): ParsedTxAlert | null {
     return parseAmexCreditTxAlert(input);
   }
   if (isFrom(from, senderFor("IDFC FIRST BANK", "credit", "txAlertSender"))) {
-    return parseIdfcCreditTxAlert(input);
+    return parseIdfcCreditTxAlert(input) ?? parseIdfcReversalAlert(input);
   }
   if (isFrom(from, senderFor("YES BANK", "credit", "txAlertSender"))) {
     return parseYesCreditTxAlert(input);
