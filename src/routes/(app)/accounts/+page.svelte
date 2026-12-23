@@ -76,7 +76,6 @@
     accountNo: string;
     balance: number;
     creditLimit: number | null;
-    availableLimit: number | null;
     productName: string | null;
     minimumDue: number | null;
     dueDate: string | null;
@@ -160,15 +159,10 @@
   const bankAccounts = $derived(accounts.filter((a) => a.type === "savings"));
   const creditCards = $derived(accounts.filter((a) => a.type === "credit"));
   const cashAccounts = $derived(accounts.filter((a) => a.type === "cash"));
-  const allSelectableAccounts = $derived([
-    ...bankAccounts,
-    ...creditCards,
-    ...cashAccounts,
-  ]);
   const visibleAccounts = $derived(
     accountTypeFilter === "all"
-      ? allSelectableAccounts
-      : allSelectableAccounts.filter((a) => a.type === accountTypeFilter),
+      ? accounts
+      : accounts.filter((a) => a.type === accountTypeFilter),
   );
   const activeAccount = $derived(
     visibleAccounts.find((a) => a.id === selectedAccountId) ??
@@ -203,6 +197,27 @@
       activeLatestCycle.totalAmountDue > 0
       ? activeLatestCycle
       : null,
+  );
+  const unbilled = $derived(
+    activeAccount ? (data.unbilled[activeAccount.id] ?? 0) : 0,
+  );
+  // "Dec 1st", as Fold labels the unbilled tile (the statement date; spend after it is unbilled).
+  const sinceLabel = (ymd: string) => {
+    const day = Number(ymd.slice(8));
+    const suffix =
+      day % 10 === 1 && day !== 11
+        ? "st"
+        : day % 10 === 2 && day !== 12
+          ? "nd"
+          : day % 10 === 3 && day !== 13
+            ? "rd"
+            : "th";
+    return `${new Date(`${ymd}T00:00:00Z`).toLocaleString("en-IN", { timeZone: "UTC", month: "short" })} ${day}${suffix}`;
+  };
+  const billedDue = $derived(
+    unpaidCycle
+      ? Math.max(0, unpaidCycle.totalAmountDue - unpaidCycle.amountPaid)
+      : 0,
   );
   // shortcut: next statement = one month after the latest one ended; the card's real statement day would make it exact.
   const nextStatement = $derived.by(() => {
@@ -455,7 +470,7 @@
   {/if}
 
   <!-- Unified Single-Select Account Strip (Bank Accounts, Credit Cards, Cash) -->
-  {#if allSelectableAccounts.length === 0}
+  {#if accounts.length === 0}
     <div
       class="bg-card rounded-xl border p-6 text-sm text-muted-foreground shadow-sm"
     >
@@ -468,7 +483,7 @@
         <div
           class="inline-flex items-center gap-1 bg-card border rounded-xl p-1 shadow-xs overflow-x-auto max-w-full"
         >
-          {#each [{ value: "all", label: `All (${allSelectableAccounts.length})` }, { value: "savings", label: `Banks (${bankAccounts.length})` }, { value: "credit", label: `Cards (${creditCards.length})` }, { value: "cash", label: `Cash (${cashAccounts.length})` }] as tab}
+          {#each [{ value: "all", label: `All (${accounts.length})` }, { value: "savings", label: `Banks (${bankAccounts.length})` }, { value: "credit", label: `Cards (${creditCards.length})` }, { value: "cash", label: `Cash (${cashAccounts.length})` }] as tab}
             {@const active = accountTypeFilter === tab.value}
             <Button
               size="xs"
@@ -765,7 +780,7 @@
         {/if}
       {:else if activeAccount.type === "credit"}
         <div class="bg-card rounded-xl border shadow-sm overflow-hidden">
-          <div class="grid grid-cols-2 sm:grid-cols-4">
+          <div class="grid grid-cols-2 sm:grid-cols-6">
             <div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
               <div class="text-xs font-medium text-muted-foreground">Limit</div>
               <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
@@ -774,39 +789,56 @@
                   : "—"}
               </div>
               <div class="text-xs text-muted-foreground mt-1">
-                Total credit limit
+                Available to spend
               </div>
             </div>
             <div class="p-4 sm:p-5 border-b sm:border-b-0 sm:border-r">
               <div class="text-xs font-medium text-muted-foreground">
-                Billed
+                Unbilled
               </div>
               <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
-                {formatInr(activeAccount.balance ?? 0)}
+                {formatInr(unbilled)}
               </div>
               <div class="text-xs text-muted-foreground mt-1">
-                {#if activeLatestCycle?.minimumAmountDue != null}
-                  Min due {formatInr(activeLatestCycle.minimumAmountDue)}
+                {#if activeLatestCycle?.periodEnd}
+                  Since {sinceLabel(activeLatestCycle.periodEnd)}
                 {:else}
-                  Statement due
+                  Not yet billed
                 {/if}
               </div>
             </div>
-            <div class="p-4 sm:p-5 border-r sm:border-r-0">
-              <div class="text-xs font-medium text-muted-foreground">Left</div>
+            <div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
+              <div class="text-xs font-medium text-muted-foreground">
+                Billed
+              </div>
               <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
-                {activeAccount.availableLimit !== null
-                  ? formatInr(activeAccount.availableLimit)
-                  : "—"}
+                {formatInr(billedDue)}
+              </div>
+              <div class="text-xs text-muted-foreground mt-1">Unpaid dues</div>
+            </div>
+            <div class="p-4 sm:p-5 border-b sm:border-b-0 sm:border-r">
+              <div class="text-xs font-medium text-muted-foreground">
+                Outstanding
+              </div>
+              <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
+                {formatInr(billedDue + unbilled)}
               </div>
               <div class="text-xs text-muted-foreground mt-1">
-                {activeAccount.creditLimit &&
-                activeAccount.availableLimit !== null
-                  ? `${Math.round((Math.max(0, activeAccount.creditLimit - activeAccount.availableLimit) / activeAccount.creditLimit) * 100)}% used`
-                  : "Balance"}
+                Billed + unbilled
               </div>
             </div>
-            <div class="p-4 sm:p-5 flex flex-col justify-between sm:border-l">
+            <div class="p-4 sm:p-5 col-span-2 sm:col-span-1 sm:border-r">
+              <div class="text-xs font-medium text-muted-foreground">Left</div>
+              <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
+                {activeAccount.creditLimit !== null
+                  ? formatInr(activeAccount.creditLimit - billedDue - unbilled)
+                  : "—"}
+              </div>
+              <div class="text-xs text-muted-foreground mt-1">Balance</div>
+            </div>
+            <div
+              class="p-4 sm:p-5 flex flex-col justify-between border-t sm:border-t-0 col-span-2 sm:col-span-1"
+            >
               <div>
                 <div class="text-xs font-medium text-muted-foreground truncate">
                   {activeAccount.productName || activeAccount.institution}
@@ -818,13 +850,6 @@
               <div
                 class="flex flex-wrap items-center justify-between gap-2 mt-3"
               >
-                <Button
-                  variant="link"
-                  size="xs"
-                  href="/transactions?accountId={activeAccount.id}"
-                >
-                  Transactions →
-                </Button>
                 <div class="flex items-center gap-1">
                   <Tooltip.Root>
                     <Tooltip.Trigger>
@@ -1313,6 +1338,19 @@
             value={editingAccount.balance}
           />
         </div>
+
+        {#if editingAccount.type === "savings"}
+          <div class="flex flex-col gap-1">
+            <Label for="edit-swift">Swift BIC</Label>
+            <Input
+              id="edit-swift"
+              type="text"
+              name="swift"
+              value={editingAccount.swift ?? ""}
+              placeholder="Optional"
+            />
+          </div>
+        {/if}
 
         {#if editingAccount.type === "savings" || editingAccount.type === "credit"}
           <div class="flex flex-col gap-1">

@@ -11,7 +11,6 @@ export interface ParsedTxAlert {
   tag: string | null;
   excludeFromCashflow: boolean;
   availableBalance: number | null;
-  availableLimit: number | null;
   date: Date;
 }
 
@@ -71,7 +70,6 @@ function build(
     tag: meta.tag,
     excludeFromCashflow: meta.excludeFromCashflow,
     availableBalance: null,
-    availableLimit: null,
   };
 }
 

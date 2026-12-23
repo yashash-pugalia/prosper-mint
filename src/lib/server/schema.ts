@@ -61,7 +61,6 @@ export const accountTable = pgTable("accountTable", {
     .notNull()
     .references(() => userTable.id, { onDelete: "cascade" }),
   creditLimit: money("creditLimit"),
-  availableLimit: money("availableLimit"),
   productName: text("productName"),
   includeInNetWorth: boolean("includeInNetWorth").default(true).notNull(),
   status: text("status")

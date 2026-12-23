@@ -17,7 +17,6 @@ export interface ParsedAccountCandidate {
   ifsc?: string | null;
   balance: number;
   creditLimit: number | null;
-  availableLimit: number | null;
   productName: string | null;
   minimumDue: number | null;
   dueDate: string | null; // YYYY-MM-DD
@@ -193,13 +192,11 @@ export function parseHdfcCreditCardStatement(
   const accountNo = cardMatch[1];
 
   let creditLimit: number | null = null;
-  let availableLimit: number | null = null;
   const limitMatch = text.match(
     /TOTAL CREDIT LIMIT[\s\S]{0,120}?AVAILABLE CASH LIMIT\s+[C₹]?\s*([\d,]+(?:\.\d+)?)\s+[C₹]?\s*([\d,]+(?:\.\d+)?)/i,
   );
   if (limitMatch) {
     creditLimit = parseIndianNumber(limitMatch[1]);
-    availableLimit = parseIndianNumber(limitMatch[2]);
   }
 
   const balance =
@@ -245,7 +242,6 @@ export function parseHdfcCreditCardStatement(
     accountNo,
     balance,
     creditLimit,
-    availableLimit,
     productName,
     minimumDue,
     dueDate,
@@ -270,7 +266,6 @@ export function parseIndusIndCreditCardStatement(
     /\b([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+[\d,]+\.\d{2}\s+[\d,]+\.\d{2}\b/,
   );
   const creditLimit = limitMatch ? parseIndianNumber(limitMatch[1]) : null;
-  const availableLimit = limitMatch ? parseIndianNumber(limitMatch[2]) : null;
 
   const periodMatch = text.match(
     /(\d{2}\/\d{2}\/\d{4})\s+To\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})/i,
@@ -310,7 +305,6 @@ export function parseIndusIndCreditCardStatement(
     accountNo,
     balance,
     creditLimit,
-    availableLimit,
     productName,
     minimumDue,
     dueDate,
@@ -348,7 +342,6 @@ export function parseAxisCreditCardStatement(
     /\d{6}[*X]+\d{4}\s+([\d,]+\.\d{2})\s+([\d,]+\.\d{2})\s+[\d,]+\.\d{2}/,
   );
   const creditLimit = limitMatch ? parseIndianNumber(limitMatch[1]) : null;
-  const availableLimit = limitMatch ? parseIndianNumber(limitMatch[2]) : null;
 
   const productNameMatch =
     text.match(/([A-Za-z0-9 ]{3,30}?)\s+Credit Card Statement/i) ??
@@ -371,7 +364,6 @@ export function parseAxisCreditCardStatement(
     accountNo,
     balance,
     creditLimit,
-    availableLimit,
     productName,
     minimumDue,
     dueDate,
@@ -446,7 +438,6 @@ export function parseIdfcCreditCardStatement(
     accountNo,
     balance,
     creditLimit,
-    availableLimit: null,
     productName,
     minimumDue,
     dueDate,
@@ -478,10 +469,6 @@ export function parseKotakCreditCardStatement(
   const creditLimit = extractAmountAfterLabel(
     text,
     /Credit limit\s+₹\s*([\d,]+\.\d{2})/i,
-  );
-  const availableLimit = extractAmountAfterLabel(
-    text,
-    /Available Credit limit\s+₹\s*([\d,]+\.\d{2})/i,
   );
   const periodEnd = extractDateAfterLabel(
     text,
@@ -518,7 +505,6 @@ export function parseKotakCreditCardStatement(
     accountNo,
     balance,
     creditLimit,
-    availableLimit,
     productName,
     minimumDue,
     dueDate,
@@ -583,12 +569,6 @@ export function parseIciciCreditCardStatement(
         text,
         /CREDIT LIMIT[\s:]*(?:INR|Rs\.?|₹|`)?\s*([\d,]+(?:\.\d+)?)/i,
       );
-  const availableLimit = limitMatch
-    ? parseIndianNumber(limitMatch[2])
-    : extractAmountAfterLabel(
-        text,
-        /AVAILABLE CREDIT LIMIT[\s:]*(?:INR|Rs\.?|₹|`)?\s*([\d,]+(?:\.\d+)?)/i,
-      );
 
   const iciciTxnRegex =
     /^(\d{2}\/\d{2}\/\d{4})\s+\d+\s+(.+?)\s+\d+\s+([\d,]+\.\d{2})(?:\s+(CR|DR))?\s*$/gm;
@@ -616,7 +596,6 @@ export function parseIciciCreditCardStatement(
     accountNo,
     balance,
     creditLimit,
-    availableLimit,
     productName,
     minimumDue,
     dueDate,
@@ -834,7 +813,6 @@ export function parseSbiSavingsStatement(
     ifsc,
     balance,
     creditLimit: null,
-    availableLimit: null,
     productName: null,
     minimumDue: null,
     dueDate: null,
@@ -888,7 +866,6 @@ export function parseDcbSavingsStatement(
       lastBalance ??
       0,
     creditLimit: null,
-    availableLimit: null,
     productName: null,
     minimumDue: null,
     dueDate: null,
@@ -928,7 +905,6 @@ export function parseHdfcSavingsStatement(
       ? parseIndianNumber(summary[2])
       : (parsed.lastBalance ?? 0),
     creditLimit: null,
-    availableLimit: null,
     productName: null,
     minimumDue: null,
     dueDate: null,
@@ -1010,10 +986,6 @@ export function parseSbiCreditCardStatement(
     accountNo,
     balance,
     creditLimit,
-    availableLimit: extractAmountAfterLabel(
-      text,
-      new RegExp(String.raw`Available\s+Credit\s+Limit\s*${amt}`, "i"),
-    ),
     productName,
     minimumDue,
     dueDate: null,
@@ -1091,7 +1063,6 @@ export function parseFederalCreditCardStatement(
     accountNo,
     balance,
     creditLimit,
-    availableLimit: dueAmt(String.raw`Available\s+(?:Credit\s+)?Limit`),
     productName,
     minimumDue,
     dueDate: null,
@@ -1150,7 +1121,6 @@ export function parseYesCreditCardStatement(
     accountNo,
     balance,
     creditLimit: amt(String.raw`(?<!Available\s)Credit\s+Limit`)?.value ?? null,
-    availableLimit: amt(String.raw`Available\s+Credit\s+Limit`)?.value ?? null,
     productName,
     minimumDue: amt(String.raw`Minimum\s+Amount\s+Due`)?.value ?? null,
     dueDate: null,
