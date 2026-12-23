@@ -7,6 +7,7 @@
   import { Button } from "#lib/components/ui/button/index.js";
   import * as Dialog from "#lib/components/ui/dialog/index.js";
   import { Input } from "#lib/components/ui/input/index.js";
+  import * as Item from "#lib/components/ui/item/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
 
   let { data, form } = $props();
@@ -27,8 +28,8 @@
     data.accounts.filter((a) => a.type === "cash").length,
   );
 
-  const pdfUnlockConfigured = $derived(
-    Boolean(data.user?.dob || data.user?.phone),
+  const profileComplete = $derived(
+    Boolean(data.user?.name && data.user?.dob && data.user?.phone),
   );
 
   const totalTxns = $derived(data.txnStats.total);
@@ -106,100 +107,99 @@
   </div>
 
   <!-- Grouped Settings & Account Actions -->
-  <div class="bg-card rounded-xl border shadow-sm divide-y overflow-hidden">
-    <button
-      type="button"
-      onclick={() => (editProfileOpen = true)}
-      class="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-muted/50 transition-colors"
-    >
-      <div class="flex items-center gap-3 min-w-0">
-        <iconify-icon
-          icon="lucide:id-card"
-          class="text-xl text-muted-foreground shrink-0"
-        ></iconify-icon>
-        <div class="min-w-0">
-          <div class="text-sm font-medium">Profile</div>
-          <div class="text-[11px] text-muted-foreground truncate">
-            Complete DOB & mobile to auto-unlock password-protected statements
-          </div>
-        </div>
-      </div>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <Badge
-          variant="secondary"
-          class={pdfUnlockConfigured
-            ? "bg-success/15 text-success text-[10px]"
-            : "bg-warning/15 text-warning text-[10px]"}
+  <Item.Group class="bg-card rounded-xl border shadow-sm gap-0 overflow-hidden">
+    <Item.Root class="rounded-none">
+      {#snippet child({ props })}
+        <button
+          {...props}
+          type="button"
+          class="{props.class} flex-nowrap text-left hover:bg-muted"
+          onclick={() => (editProfileOpen = true)}
         >
-          {pdfUnlockConfigured ? "Configured" : "Setup"}
-        </Badge>
-        <iconify-icon
-          icon="lucide:chevron-right"
-          class="text-lg text-muted-foreground"
-        ></iconify-icon>
-      </div>
-    </button>
-
-    <a
-      href="/accounts"
-      class="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-muted/50 transition-colors"
-    >
-      <div class="flex items-center gap-3 min-w-0">
-        <iconify-icon
-          icon="mdi:gmail"
-          class="text-xl text-muted-foreground shrink-0"
-        ></iconify-icon>
-        <span class="text-sm font-medium">Gmail Sync</span>
-      </div>
-      <div class="flex items-center gap-1.5 min-w-0">
-        <span class="text-xs text-muted-foreground truncate max-w-44">
-          {data.gmailConnections[0]?.email ?? "Not connected"}
-        </span>
-        <iconify-icon
-          icon="lucide:chevron-right"
-          class="text-lg text-muted-foreground shrink-0"
-        ></iconify-icon>
-      </div>
-    </a>
-
-    <button
-      type="button"
-      onclick={cycleTheme}
-      class="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-muted/50 transition-colors"
-    >
-      <div class="flex items-center gap-3">
-        <iconify-icon
-          icon="lucide:contrast"
-          class="text-xl text-muted-foreground shrink-0"
-        ></iconify-icon>
-        <span class="text-sm font-medium">Appearance</span>
-      </div>
-      <div class="flex items-center gap-1.5">
-        <span class="text-xs text-muted-foreground capitalize">
-          {userPrefersMode.current ?? "system"}
-        </span>
-        <iconify-icon
-          icon="lucide:chevron-right"
-          class="text-lg text-muted-foreground"
-        ></iconify-icon>
-      </div>
-    </button>
-
-    <a
-      href="/logout"
-      class="flex items-center justify-between gap-3 px-4 py-3.5 text-destructive hover:bg-destructive/5 transition-colors"
-    >
-      <div class="flex items-center gap-3">
-        <iconify-icon icon="lucide:log-out" class="text-xl shrink-0"
-        ></iconify-icon>
-        <span class="text-sm font-medium">Logout</span>
-      </div>
-      <iconify-icon
-        icon="lucide:chevron-right"
-        class="text-lg text-muted-foreground"
-      ></iconify-icon>
-    </a>
-  </div>
+          <Item.Media variant="icon">
+            <iconify-icon icon="lucide:id-card" class="text-xl"></iconify-icon>
+          </Item.Media>
+          <Item.Content>
+            <Item.Title>Profile</Item.Title>
+          </Item.Content>
+          <Item.Actions>
+            {#if profileComplete}
+              <Badge variant="success">Complete</Badge>
+            {:else}
+              <Badge variant="warning">
+                <iconify-icon icon="lucide:triangle-alert"></iconify-icon>
+                Incomplete
+              </Badge>
+            {/if}
+            <iconify-icon icon="lucide:chevron-right" class="text-lg"
+            ></iconify-icon>
+          </Item.Actions>
+        </button>
+      {/snippet}
+    </Item.Root>
+    <Item.Separator class="my-0" />
+    <Item.Root class="rounded-none">
+      {#snippet child({ props })}
+        <a {...props} href="/accounts">
+          <Item.Media variant="icon">
+            <iconify-icon icon="mdi:gmail" class="text-xl"></iconify-icon>
+          </Item.Media>
+          <Item.Content>
+            <Item.Title>Gmail Sync</Item.Title>
+          </Item.Content>
+          <Item.Actions>
+            <span class="text-xs text-muted-foreground truncate max-w-44">
+              {data.gmailConnections[0]?.email ?? "Not connected"}
+            </span>
+            <iconify-icon icon="lucide:chevron-right" class="text-lg"
+            ></iconify-icon>
+          </Item.Actions>
+        </a>
+      {/snippet}
+    </Item.Root>
+    <Item.Separator class="my-0" />
+    <Item.Root class="rounded-none">
+      {#snippet child({ props })}
+        <button
+          {...props}
+          type="button"
+          class="{props.class} text-left hover:bg-muted"
+          onclick={cycleTheme}
+        >
+          <Item.Media variant="icon">
+            <iconify-icon icon="lucide:contrast" class="text-xl"></iconify-icon>
+          </Item.Media>
+          <Item.Content>
+            <Item.Title>Appearance</Item.Title>
+          </Item.Content>
+          <Item.Actions>
+            <span class="text-xs text-muted-foreground capitalize">
+              {userPrefersMode.current ?? "system"}
+            </span>
+            <iconify-icon icon="lucide:chevron-right" class="text-lg"
+            ></iconify-icon>
+          </Item.Actions>
+        </button>
+      {/snippet}
+    </Item.Root>
+    <Item.Separator class="my-0" />
+    <Item.Root class="rounded-none text-destructive">
+      {#snippet child({ props })}
+        <a {...props} href="/logout">
+          <Item.Media variant="icon">
+            <iconify-icon icon="lucide:log-out" class="text-xl"></iconify-icon>
+          </Item.Media>
+          <Item.Content>
+            <Item.Title>Logout</Item.Title>
+          </Item.Content>
+          <Item.Actions>
+            <iconify-icon icon="lucide:chevron-right" class="text-lg"
+            ></iconify-icon>
+          </Item.Actions>
+        </a>
+      {/snippet}
+    </Item.Root>
+  </Item.Group>
 
   <!-- 2-Column Summary Grid -->
   <div class="grid grid-cols-2 gap-3">
@@ -231,62 +231,55 @@
       </span>
     </div>
 
-    <div class="bg-card rounded-xl border shadow-sm divide-y overflow-hidden">
-      <a
-        href={taggedPct < 100 && totalTxns > 0
-          ? "/transactions?untagged=1"
-          : "/transactions"}
-        class="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-muted/50 transition-colors"
-      >
-        <div class="flex items-center gap-3.5">
-          <div
-            class="w-10 h-10 rounded-full bg-success/15 text-success grid place-items-center shrink-0"
+    <Item.Group
+      class="bg-card rounded-xl border shadow-sm gap-0 overflow-hidden"
+    >
+      <Item.Root class="rounded-none">
+        {#snippet child({ props })}
+          <a
+            {...props}
+            href={taggedPct < 100 && totalTxns > 0
+              ? "/transactions?untagged=1"
+              : "/transactions"}
           >
-            <iconify-icon icon="lucide:tag" class="text-xl"></iconify-icon>
-          </div>
-          <div>
-            <div class="text-lg font-bold tabular-nums leading-tight">
-              {taggedPct}%
-            </div>
-            <div class="text-xs text-muted-foreground">Transactions tagged</div>
-          </div>
-        </div>
-        <iconify-icon
-          icon="lucide:chevron-right"
-          class="text-lg text-muted-foreground shrink-0"
-        ></iconify-icon>
-      </a>
-
-      <a
-        href={merchantPct < 100 && totalTxns > 0
-          ? "/transactions?noMerchant=1"
-          : "/transactions"}
-        class="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-muted/50 transition-colors"
-      >
-        <div class="flex items-center gap-3.5">
-          <div
-            class="w-10 h-10 rounded-full bg-muted grid place-items-center shrink-0"
+            <Item.Media variant="icon">
+              <iconify-icon icon="lucide:tag" class="text-xl"></iconify-icon>
+            </Item.Media>
+            <Item.Content>
+              <Item.Title>Transactions tagged</Item.Title>
+            </Item.Content>
+            <Item.Actions>
+              <span class="text-sm tabular-nums">{taggedPct}%</span>
+              <iconify-icon icon="lucide:chevron-right" class="text-lg"
+              ></iconify-icon>
+            </Item.Actions>
+          </a>
+        {/snippet}
+      </Item.Root>
+      <Item.Separator class="my-0" />
+      <Item.Root class="rounded-none">
+        {#snippet child({ props })}
+          <a
+            {...props}
+            href={merchantPct < 100 && totalTxns > 0
+              ? "/transactions?noMerchant=1"
+              : "/transactions"}
           >
-            <iconify-icon
-              icon="lucide:store"
-              class="text-xl text-muted-foreground"
-            ></iconify-icon>
-          </div>
-          <div>
-            <div class="text-lg font-bold tabular-nums leading-tight">
-              {merchantPct}%
-            </div>
-            <div class="text-xs text-muted-foreground">
-              Transactions have merchants
-            </div>
-          </div>
-        </div>
-        <iconify-icon
-          icon="lucide:chevron-right"
-          class="text-lg text-muted-foreground shrink-0"
-        ></iconify-icon>
-      </a>
-    </div>
+            <Item.Media variant="icon">
+              <iconify-icon icon="lucide:store" class="text-xl"></iconify-icon>
+            </Item.Media>
+            <Item.Content>
+              <Item.Title>Transactions have merchants</Item.Title>
+            </Item.Content>
+            <Item.Actions>
+              <span class="text-sm tabular-nums">{merchantPct}%</span>
+              <iconify-icon icon="lucide:chevron-right" class="text-lg"
+              ></iconify-icon>
+            </Item.Actions>
+          </a>
+        {/snippet}
+      </Item.Root>
+    </Item.Group>
   </section>
 </div>
 
@@ -296,8 +289,8 @@
     <Dialog.Header>
       <Dialog.Title>Profile</Dialog.Title>
       <Dialog.Description>
-        Completing your name, date of birth, and registered mobile number helps
-        auto-unlock password-protected statements for most supported banks.
+        Helps auto-unlock password-protected statements for most supported
+        banks.
       </Dialog.Description>
     </Dialog.Header>
     <form
@@ -339,10 +332,6 @@
           name="dob"
           value={data.user?.dob ?? ""}
         />
-        <span class="text-[11px] text-muted-foreground">
-          Helps auto-unlock password-protected statements for most supported
-          banks.
-        </span>
       </div>
 
       <div class="flex flex-col gap-1">
@@ -357,10 +346,6 @@
           value={data.user?.phone ?? ""}
           placeholder="e.g. 9876512345"
         />
-        <span class="text-[11px] text-muted-foreground">
-          Helps auto-unlock password-protected statements for most supported
-          banks.
-        </span>
       </div>
 
       <div class="flex justify-end mt-1">
