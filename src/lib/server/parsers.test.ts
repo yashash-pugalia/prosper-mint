@@ -340,6 +340,17 @@ test("parses IDFC, Yes, ICICI credit card and SBI debit card email alerts", () =
   assert.equal(idfc.merchant, "DISTRICT DINING");
   assert.equal(idfc.date.toISOString(), "2026-12-22T12:56:00.000Z");
 
+  const idfcRefund = parseTxAlertEmail({
+    from: "noreply@idfcfirstbank.com",
+    subject: "Transaction reversal!",
+    dateHeader: "Wed, 23 Dec 2026 13:39:56 +0530",
+    body: "Dear Cardmember, Transaction of INR 2.00 made at on 22-12-2026 has been refunded to your IDFC FIRST Bank Credit Card ending XX4534. As per RBI guidelines...",
+  });
+  assert.ok(idfcRefund);
+  assert.equal(idfcRefund.last4, "4534");
+  assert.equal(idfcRefund.amount, 2);
+  assert.equal(idfcRefund.date.toISOString(), "2026-12-23T08:09:56.000Z");
+
   const yes = parseTxAlertEmail({
     from: "YES BANK Alerts <alerts@yes.bank.in>",
     subject: "YES BANK - Transaction Alert",
