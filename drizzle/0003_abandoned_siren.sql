@@ -1,0 +1,1 @@
+ALTER TABLE "accountTable" DROP COLUMN "availableLimit";

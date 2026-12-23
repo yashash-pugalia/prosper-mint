@@ -11,7 +11,6 @@ export interface ParsedTxAlert {
   tag: string | null;
   excludeFromCashflow: boolean;
   availableBalance: number | null;
-  availableLimit: number | null;
   date: Date;
 }
 
@@ -55,14 +54,6 @@ function alertDate(day: Day | null, dateHeader?: string, time?: string): Date {
   return headerOk ? header : new Date();
 }
 
-/** Card alerts end with the remaining limit ("Avl Bal INR 62,998.00", "Available Limit: INR 229998", ...). */
-function availableLimit(body: string): number | null {
-  const m = squash(body).match(
-    new RegExp(`(?:Avl Bal|Available (?:Credit )?Limit)\\D*?INR ${NUM}`, "i"),
-  );
-  return m ? num(m[1]) : null;
-}
-
 function build(
   input: AlertInput,
   a: Pick<
@@ -79,8 +70,6 @@ function build(
     tag: meta.tag,
     excludeFromCashflow: meta.excludeFromCashflow,
     availableBalance: null,
-    availableLimit:
-      a.accountType === "credit" ? availableLimit(input.body) : null,
   };
 }
 

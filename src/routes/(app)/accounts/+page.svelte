@@ -76,7 +76,6 @@
     accountNo: string;
     balance: number;
     creditLimit: number | null;
-    availableLimit: number | null;
     productName: string | null;
     minimumDue: number | null;
     dueDate: string | null;
@@ -1339,6 +1338,19 @@
             value={editingAccount.balance}
           />
         </div>
+
+        {#if editingAccount.type === "savings"}
+          <div class="flex flex-col gap-1">
+            <Label for="edit-swift">Swift BIC</Label>
+            <Input
+              id="edit-swift"
+              type="text"
+              name="swift"
+              value={editingAccount.swift ?? ""}
+              placeholder="Optional"
+            />
+          </div>
+        {/if}
 
         {#if editingAccount.type === "savings" || editingAccount.type === "credit"}
           <div class="flex flex-col gap-1">

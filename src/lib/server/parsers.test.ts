@@ -59,7 +59,6 @@ test("parses HDFC Millennia credit card statement with due dates, productName, a
   assert.equal(parsed.dueDate, "2026-12-02");
   assert.equal(parsed.periodEnd, "2026-11-12");
   assert.equal(parsed.creditLimit, 187000);
-  assert.equal(parsed.availableLimit, 186765);
   assert.equal(parsed.transactions.length, 3);
   assert.equal(parsed.transactions[0].amount, 926);
   assert.equal(parsed.transactions[0].tag, "Credit Bill");
@@ -144,7 +143,6 @@ INDUSIND BANK TIGER CREDIT CARD STATEMENT
   assert.equal(indus.periodEnd, "2026-12-03");
   assert.equal(indus.periodStart, "2026-11-04");
   assert.equal(indus.creditLimit, 178000);
-  assert.equal(indus.availableLimit, 177221.88);
   assert.equal(indus.transactions.length, 2);
   assert.equal(indus.transactions[0].amount, 2);
   assert.equal(indus.transactions[1].amount, -778.18);
@@ -202,7 +200,6 @@ Payment/DP116307130145hUbggq   81,094.36 CR
   assert.equal(idfc.productName, "FIRST Select");
   assert.equal(idfc.balance, 14602.82);
   assert.equal(idfc.minimumDue, 293);
-  assert.equal(idfc.availableLimit, 230000 - 14602.82);
   assert.equal(idfc.dueDate, "2026-12-16");
   assert.equal(idfc.periodStart, "2026-11-02");
   assert.equal(idfc.transactions.length, 2);
@@ -341,7 +338,6 @@ test("parses IDFC, Yes, ICICI credit card and SBI debit card email alerts", () =
   assert.equal(idfc.last4, "4534");
   assert.equal(idfc.amount, -2);
   assert.equal(idfc.merchant, "DISTRICT DINING");
-  assert.equal(idfc.availableLimit, 229998);
   assert.equal(idfc.date.toISOString(), "2026-12-22T12:56:00.000Z");
 
   const yes = parseTxAlertEmail({
@@ -354,7 +350,6 @@ test("parses IDFC, Yes, ICICI credit card and SBI debit card email alerts", () =
   assert.equal(yes.last4, "9207");
   assert.equal(yes.amount, -1002.5);
   assert.equal(yes.merchant, "DISTRICT DINING RZP");
-  assert.equal(yes.availableLimit, 62998);
   assert.equal(yes.date.toISOString(), "2026-12-22T13:08:24.000Z");
 
   const icici = parseTxAlertEmail({
@@ -367,7 +362,6 @@ test("parses IDFC, Yes, ICICI credit card and SBI debit card email alerts", () =
   assert.equal(icici.institution, "ICICI BANK");
   assert.equal(icici.last4, "4005");
   assert.equal(icici.merchant, "DISTRICT DINING");
-  assert.equal(icici.availableLimit, 129998);
   assert.equal(icici.date.toISOString(), "2026-12-22T13:04:06.000Z");
   assert.equal(
     parseTxAlertEmail({
@@ -986,7 +980,6 @@ for Statement Period: 18 Dec 25 to 17 Jan 26
   assert.equal(parsed.balance, 12345.67);
   assert.equal(parsed.minimumDue, 617);
   assert.equal(parsed.creditLimit, 212000);
-  assert.equal(parsed.availableLimit, 199654.33);
   assert.equal(parsed.periodStart, "2025-12-18");
   assert.equal(parsed.periodEnd, "2026-01-17");
   assert.equal(parsed.dueDate, "2026-02-04");
@@ -1060,7 +1053,6 @@ YES BANK Niyo Credit Card SMS "Help"`;
   assert.equal(parsed.balance, 1250.5);
   assert.equal(parsed.minimumDue, 125);
   assert.equal(parsed.creditLimit, 63000);
-  assert.equal(parsed.availableLimit, 61749.5);
   assert.equal(parsed.periodStart, "2026-11-02");
   assert.equal(parsed.periodEnd, "2026-12-01");
   assert.equal(parsed.dueDate, null);

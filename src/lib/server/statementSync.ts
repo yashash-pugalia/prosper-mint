@@ -143,7 +143,6 @@ export async function findOrCreateStatementAccount(opts: {
           ? {
               balance: opts.item.balance,
               creditLimit: opts.item.creditLimit ?? match.creditLimit,
-              availableLimit: opts.item.availableLimit ?? match.availableLimit,
             }
           : {}),
         productName: match.productName ?? opts.item.productName,
@@ -172,7 +171,6 @@ export async function findOrCreateStatementAccount(opts: {
       ifsc: opts.item.ifsc ?? null,
       balance: opts.item.balance ?? 0,
       creditLimit: opts.item.creditLimit ?? null,
-      availableLimit: opts.item.availableLimit ?? null,
       productName: opts.item.productName ?? null,
       pdfPassword: encryptedPdfPassword,
       lastSyncedAt: new Date(),
@@ -632,14 +630,12 @@ export async function syncTxAlertsForConnection(opts: {
   const insertedKeys = new Set(inserted.map((r) => r.gmailMessageId));
   const insertedCount = inserted.length;
 
-  // Alerts are in time order, so the latest non-null balance / limit per account wins, as before.
+  // Alerts are in time order, so the latest non-null balance per account wins, as before.
   const patches = new Map<number, Partial<typeof accountTable.$inferInsert>>();
   for (const { alert, account, row } of pending) {
     if (!insertedKeys.has(row.gmailMessageId!)) continue;
     const patch = patches.get(account.id) ?? { lastSyncedAt: new Date() };
     if (alert.availableBalance !== null) patch.balance = alert.availableBalance;
-    if (alert.availableLimit !== null)
-      patch.availableLimit = alert.availableLimit;
     patches.set(account.id, patch);
   }
   await Promise.all(

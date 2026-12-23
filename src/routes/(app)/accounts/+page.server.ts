@@ -364,6 +364,9 @@ export const actions = {
       patch.productName =
         formData.get("productName")?.toString().trim() || null;
     }
+    if (formData.has("swift")) {
+      patch.swift = formData.get("swift")?.toString().trim() || null;
+    }
     if (formData.has("balance")) {
       const bal = Number(formData.get("balance"));
       if (!Number.isNaN(bal)) patch.balance = bal;
