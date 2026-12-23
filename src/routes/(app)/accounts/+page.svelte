@@ -15,7 +15,7 @@
   import * as RadioGroup from "#lib/components/ui/radio-group/index.js";
   import { Switch } from "#lib/components/ui/switch/index.js";
   import * as Tooltip from "#lib/components/ui/tooltip/index.js";
-  import { addDays, formatDate, indiaDayStart } from "#lib/dates.ts";
+  import { formatDate, indiaDayStart } from "#lib/dates.ts";
   import { formatInr } from "#lib/index.ts";
   import {
     ALL_STATEMENTS_QUERY,
@@ -202,6 +202,19 @@
   const unbilled = $derived(
     activeAccount ? (data.unbilled[activeAccount.id] ?? 0) : 0,
   );
+  // "Dec 1st", as Fold labels the unbilled tile (the statement date; spend after it is unbilled).
+  const sinceLabel = (ymd: string) => {
+    const day = Number(ymd.slice(8));
+    const suffix =
+      day % 10 === 1 && day !== 11
+        ? "st"
+        : day % 10 === 2 && day !== 12
+          ? "nd"
+          : day % 10 === 3 && day !== 13
+            ? "rd"
+            : "th";
+    return `${new Date(`${ymd}T00:00:00Z`).toLocaleString("en-IN", { timeZone: "UTC", month: "short" })} ${day}${suffix}`;
+  };
   const billedDue = $derived(
     unpaidCycle
       ? Math.max(0, unpaidCycle.totalAmountDue - unpaidCycle.amountPaid)
@@ -777,25 +790,10 @@
                   : "—"}
               </div>
               <div class="text-xs text-muted-foreground mt-1">
-                Total credit limit
+                Available to spend
               </div>
             </div>
             <div class="p-4 sm:p-5 border-b sm:border-b-0 sm:border-r">
-              <div class="text-xs font-medium text-muted-foreground">
-                Billed
-              </div>
-              <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
-                {formatInr(billedDue)}
-              </div>
-              <div class="text-xs text-muted-foreground mt-1">
-                {#if unpaidCycle?.minimumAmountDue != null}
-                  Min due {formatInr(unpaidCycle.minimumAmountDue)}
-                {:else}
-                  Unpaid dues
-                {/if}
-              </div>
-            </div>
-            <div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
               <div class="text-xs font-medium text-muted-foreground">
                 Unbilled
               </div>
@@ -804,11 +802,20 @@
               </div>
               <div class="text-xs text-muted-foreground mt-1">
                 {#if activeLatestCycle?.periodEnd}
-                  Since {formatDate(addDays(activeLatestCycle.periodEnd, 1))}
+                  Since {sinceLabel(activeLatestCycle.periodEnd)}
                 {:else}
                   Not yet billed
                 {/if}
               </div>
+            </div>
+            <div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
+              <div class="text-xs font-medium text-muted-foreground">
+                Billed
+              </div>
+              <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
+                {formatInr(billedDue)}
+              </div>
+              <div class="text-xs text-muted-foreground mt-1">Unpaid dues</div>
             </div>
             <div class="p-4 sm:p-5 border-b sm:border-b-0 sm:border-r">
               <div class="text-xs font-medium text-muted-foreground">
@@ -828,11 +835,7 @@
                   ? formatInr(activeAccount.creditLimit - billedDue - unbilled)
                   : "—"}
               </div>
-              <div class="text-xs text-muted-foreground mt-1">
-                {activeAccount.creditLimit
-                  ? `${Math.round((Math.max(0, billedDue + unbilled) / activeAccount.creditLimit) * 100)}% used`
-                  : "Limit unknown"}
-              </div>
+              <div class="text-xs text-muted-foreground mt-1">Balance</div>
             </div>
             <div
               class="p-4 sm:p-5 flex flex-col justify-between border-t sm:border-t-0 col-span-2 sm:col-span-1"
