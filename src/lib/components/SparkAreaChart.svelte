@@ -56,7 +56,7 @@
   const chartConfig = $derived({
     series: {
       label: seriesLabel,
-      theme: { light: "#16a34a", dark: "#22c55e" },
+      color: "var(--success)",
     },
   } satisfies Chart.ChartConfig);
 </script>
@@ -84,7 +84,7 @@
     padding={{ top: 8, right: 0, bottom: 24, left: 0 }}
     points={{
       r: 3,
-      class: "fill-emerald-600 dark:fill-emerald-500 stroke-none opacity-80",
+      class: "fill-success stroke-none opacity-80",
     }}
     props={{
       xAxis: {
@@ -96,7 +96,7 @@
         lines: { class: "stroke-foreground/30 [stroke-dasharray:3_3]" },
         points: {
           r: 5,
-          class: "fill-emerald-600 dark:fill-emerald-500 stroke-card stroke-2",
+          class: "fill-success stroke-card stroke-2",
         },
       },
     }}

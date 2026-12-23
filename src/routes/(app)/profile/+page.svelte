@@ -91,7 +91,9 @@
       onclick={() => (editProfileOpen = true)}
     >
       <span>{data.user?.name || "Set your name"}</span>
-      <iconify-icon icon="lucide:chevron-right" class="text-base opacity-60"
+      <iconify-icon
+        icon="lucide:chevron-right"
+        class="text-base text-muted-foreground"
       ></iconify-icon>
     </Button>
     {#if data.user?.email}
@@ -111,7 +113,9 @@
       class="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-muted/50 transition-colors"
     >
       <div class="flex items-center gap-3 min-w-0">
-        <iconify-icon icon="lucide:id-card" class="text-xl opacity-75 shrink-0"
+        <iconify-icon
+          icon="lucide:id-card"
+          class="text-xl text-muted-foreground shrink-0"
         ></iconify-icon>
         <div class="min-w-0">
           <div class="text-sm font-medium">Profile</div>
@@ -124,12 +128,14 @@
         <Badge
           variant="secondary"
           class={pdfUnlockConfigured
-            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px]"
-            : "bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px]"}
+            ? "bg-success/15 text-success text-[10px]"
+            : "bg-warning/15 text-warning text-[10px]"}
         >
           {pdfUnlockConfigured ? "Configured" : "Setup"}
         </Badge>
-        <iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45"
+        <iconify-icon
+          icon="lucide:chevron-right"
+          class="text-lg text-muted-foreground"
         ></iconify-icon>
       </div>
     </button>
@@ -139,7 +145,9 @@
       class="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-muted/50 transition-colors"
     >
       <div class="flex items-center gap-3 min-w-0">
-        <iconify-icon icon="mdi:gmail" class="text-xl opacity-75 shrink-0"
+        <iconify-icon
+          icon="mdi:gmail"
+          class="text-xl text-muted-foreground shrink-0"
         ></iconify-icon>
         <span class="text-sm font-medium">Gmail Sync</span>
       </div>
@@ -149,7 +157,7 @@
         </span>
         <iconify-icon
           icon="lucide:chevron-right"
-          class="text-lg opacity-45 shrink-0"
+          class="text-lg text-muted-foreground shrink-0"
         ></iconify-icon>
       </div>
     </a>
@@ -160,7 +168,9 @@
       class="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-muted/50 transition-colors"
     >
       <div class="flex items-center gap-3">
-        <iconify-icon icon="lucide:contrast" class="text-xl opacity-75 shrink-0"
+        <iconify-icon
+          icon="lucide:contrast"
+          class="text-xl text-muted-foreground shrink-0"
         ></iconify-icon>
         <span class="text-sm font-medium">Appearance</span>
       </div>
@@ -168,7 +178,9 @@
         <span class="text-xs text-muted-foreground capitalize">
           {userPrefersMode.current ?? "system"}
         </span>
-        <iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45"
+        <iconify-icon
+          icon="lucide:chevron-right"
+          class="text-lg text-muted-foreground"
         ></iconify-icon>
       </div>
     </button>
@@ -182,7 +194,9 @@
         ></iconify-icon>
         <span class="text-sm font-medium">Logout</span>
       </div>
-      <iconify-icon icon="lucide:chevron-right" class="text-lg opacity-45"
+      <iconify-icon
+        icon="lucide:chevron-right"
+        class="text-lg text-muted-foreground"
       ></iconify-icon>
     </a>
   </div>
@@ -196,7 +210,7 @@
       >
         <div class="flex items-start justify-between gap-2">
           <div class="w-8 h-8 rounded-xl bg-muted/80 grid place-items-center">
-            <iconify-icon icon={tile.icon} class="text-lg opacity-80"
+            <iconify-icon icon={tile.icon} class="text-lg text-muted-foreground"
             ></iconify-icon>
           </div>
           <span class="text-xl font-bold tabular-nums">{tile.count}</span>
@@ -226,7 +240,7 @@
       >
         <div class="flex items-center gap-3.5">
           <div
-            class="w-10 h-10 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 grid place-items-center shrink-0"
+            class="w-10 h-10 rounded-full bg-success/15 text-success grid place-items-center shrink-0"
           >
             <iconify-icon icon="lucide:tag" class="text-xl"></iconify-icon>
           </div>
@@ -239,7 +253,7 @@
         </div>
         <iconify-icon
           icon="lucide:chevron-right"
-          class="text-lg opacity-45 shrink-0"
+          class="text-lg text-muted-foreground shrink-0"
         ></iconify-icon>
       </a>
 
@@ -253,7 +267,9 @@
           <div
             class="w-10 h-10 rounded-full bg-muted grid place-items-center shrink-0"
           >
-            <iconify-icon icon="lucide:store" class="text-xl opacity-75"
+            <iconify-icon
+              icon="lucide:store"
+              class="text-xl text-muted-foreground"
             ></iconify-icon>
           </div>
           <div>
@@ -267,7 +283,7 @@
         </div>
         <iconify-icon
           icon="lucide:chevron-right"
-          class="text-lg opacity-45 shrink-0"
+          class="text-lg text-muted-foreground shrink-0"
         ></iconify-icon>
       </a>
     </div>

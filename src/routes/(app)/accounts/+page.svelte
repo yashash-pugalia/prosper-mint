@@ -342,7 +342,7 @@
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="text-2xl font-bold tracking-tight">Accounts</h1>
-      <p class="text-xs opacity-60 mt-0.5">
+      <p class="text-xs text-muted-foreground mt-0.5">
         Gmail sync, bank accounts, credit card cycles, and cash on hand
       </p>
     </div>
@@ -359,19 +359,21 @@
           class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-4 py-2.5 shadow-sm"
         >
           <div class="flex flex-wrap items-center gap-2.5">
-            <iconify-icon icon="lucide:mail" class="text-lg opacity-80"
+            <iconify-icon
+              icon="lucide:mail"
+              class="text-lg text-muted-foreground"
             ></iconify-icon>
             <span class="font-medium text-sm">{conn.email}</span>
             <Badge
               variant={conn.status === "active" ? "secondary" : "destructive"}
               class={conn.status === "active"
-                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                ? "bg-success/15 text-success"
                 : ""}
             >
               {conn.status}
             </Badge>
             {#if conn.lastSyncedAt}
-              <span class="text-[11px] opacity-60">
+              <span class="text-[11px] text-muted-foreground">
                 Synced {formatDate(conn.lastSyncedAt)}
               </span>
             {/if}
@@ -443,7 +445,9 @@
 
   <!-- Unified Single-Select Account Strip (Bank Accounts, Credit Cards, Cash) -->
   {#if allSelectableAccounts.length === 0}
-    <div class="bg-card rounded-xl border p-6 text-sm opacity-60 shadow-sm">
+    <div
+      class="bg-card rounded-xl border p-6 text-sm text-muted-foreground shadow-sm"
+    >
       No accounts added yet. Connect Gmail, upload a statement PDF, or add cash
       on hand.
     </div>
@@ -467,7 +471,7 @@
             </Button>
           {/each}
         </div>
-        <span class="hidden sm:inline text-xs opacity-50">
+        <span class="hidden sm:inline text-xs text-muted-foreground">
           Select an account to view details & transactions
         </span>
       </div>
@@ -508,13 +512,13 @@
                 <div class="flex items-center gap-1.5 min-w-0">
                   <BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
                   <span
-                    class="text-[11px] font-medium uppercase tracking-wide opacity-75 truncate"
+                    class="text-[11px] font-medium uppercase tracking-wide text-current/70 truncate"
                   >
                     {acc.institution}
                   </span>
                 </div>
                 {#if acc.type === "savings" || acc.type === "credit"}
-                  <span class="font-mono text-xs opacity-75 shrink-0">
+                  <span class="font-mono text-xs text-current/70 shrink-0">
                     **{acc.accountNo.slice(-4)}
                   </span>
                 {/if}
@@ -528,7 +532,7 @@
                       : acc.institution)}
               </div>
               <div class="flex items-center justify-between gap-2 mt-0.5">
-                <span class="text-xs opacity-75 tabular-nums truncate">
+                <span class="text-xs text-current/70 tabular-nums truncate">
                   {typeLabel[acc.type] ?? acc.type}{acc.type !== "credit"
                     ? ` · ${formatInr(acc.balance ?? 0)}`
                     : hasDue
@@ -539,7 +543,7 @@
                   <span
                     class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 {isSelected
                       ? 'bg-primary-foreground/20 text-primary-foreground'
-                      : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}"
+                      : 'bg-warning/15 text-warning'}"
                   >
                     Due
                   </span>
@@ -569,7 +573,7 @@
                     {activeAccount.productName || activeAccount.institution}
                   </span>
                   {#if activeAccount.productName}
-                    <span class="text-xs opacity-60 ml-1.5">
+                    <span class="text-xs text-muted-foreground ml-1.5">
                       {activeAccount.institution}
                     </span>
                   {/if}
@@ -580,7 +584,7 @@
                 {#if !activeAccount.includeInNetWorth}
                   <Badge
                     variant="outline"
-                    class="border-amber-500/40 text-amber-600 dark:text-amber-400"
+                    class="border-warning/40 text-warning"
                   >
                     Excluded
                   </Badge>
@@ -618,19 +622,19 @@
               </div>
               <div class="px-5 pt-5 pb-3">
                 <div class="text-3xl font-bold tabular-nums">
-                  <span class="text-lg align-top opacity-70 mr-0.5">
+                  <span class="text-lg align-top text-muted-foreground mr-0.5">
                     ₹
                   </span>{formatInr(activeAccount.balance, { symbol: false })}
                 </div>
                 {#if activeAccount.lastSyncedAt}
-                  <div class="text-[11px] opacity-55 mt-1">
+                  <div class="text-[11px] text-muted-foreground mt-1">
                     Updated {formatDate(activeAccount.lastSyncedAt)}
                   </div>
                 {/if}
               </div>
             </div>
             <div
-              class="h-16 w-full bg-gradient-to-t from-emerald-500/20 to-transparent"
+              class="h-16 w-full bg-gradient-to-t from-success/20 to-transparent"
             ></div>
           </div>
 
@@ -642,7 +646,7 @@
                 class="flex gap-2 justify-between items-center text-sm min-w-0"
               >
                 <span
-                  class="uppercase text-xs font-medium tracking-wider opacity-60 shrink-0"
+                  class="uppercase text-xs font-medium tracking-wider text-muted-foreground shrink-0"
                 >
                   {name}
                 </span>
@@ -658,7 +662,9 @@
                   }}
                 >
                   <span class="truncate">{value || "—"}</span>
-                  <iconify-icon icon="lucide:copy" class="opacity-60 shrink-0"
+                  <iconify-icon
+                    icon="lucide:copy"
+                    class="text-muted-foreground shrink-0"
                   ></iconify-icon>
                 </Button>
               </div>
@@ -685,7 +691,7 @@
           <div class="bg-card rounded-xl border shadow-sm overflow-hidden">
             <div class="flex items-center justify-between px-5 py-3 border-b">
               <span class="font-semibold text-sm">Monthly Statements</span>
-              <span class="text-xs opacity-60">
+              <span class="text-xs text-muted-foreground">
                 {activeSavingsStatements.length} statement(s)
               </span>
             </div>
@@ -706,7 +712,7 @@
                         {stmt.filename || "Bank Statement"}
                       {/if}
                     </div>
-                    <div class="text-xs opacity-60">
+                    <div class="text-xs text-muted-foreground">
                       {stmt.filename || "Statement PDF"}
                     </div>
                   </div>
@@ -751,20 +757,24 @@
         <div class="bg-card rounded-xl border shadow-sm overflow-hidden">
           <div class="grid grid-cols-2 sm:grid-cols-4">
             <div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
-              <div class="text-xs font-medium opacity-60">Limit</div>
+              <div class="text-xs font-medium text-muted-foreground">Limit</div>
               <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
                 {activeAccount.creditLimit !== null
                   ? formatInr(activeAccount.creditLimit)
                   : "—"}
               </div>
-              <div class="text-xs opacity-50 mt-1">Total credit limit</div>
+              <div class="text-xs text-muted-foreground mt-1">
+                Total credit limit
+              </div>
             </div>
             <div class="p-4 sm:p-5 border-b sm:border-b-0 sm:border-r">
-              <div class="text-xs font-medium opacity-60">Billed</div>
+              <div class="text-xs font-medium text-muted-foreground">
+                Billed
+              </div>
               <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
                 {formatInr(activeAccount.balance ?? 0)}
               </div>
-              <div class="text-xs opacity-50 mt-1">
+              <div class="text-xs text-muted-foreground mt-1">
                 {#if activeLatestCycle?.minimumAmountDue != null}
                   Min due {formatInr(activeLatestCycle.minimumAmountDue)}
                 {:else}
@@ -773,13 +783,13 @@
               </div>
             </div>
             <div class="p-4 sm:p-5 border-r sm:border-r-0">
-              <div class="text-xs font-medium opacity-60">Left</div>
+              <div class="text-xs font-medium text-muted-foreground">Left</div>
               <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
                 {activeAccount.availableLimit !== null
                   ? formatInr(activeAccount.availableLimit)
                   : "—"}
               </div>
-              <div class="text-xs opacity-50 mt-1">
+              <div class="text-xs text-muted-foreground mt-1">
                 {activeAccount.creditLimit &&
                 activeAccount.availableLimit !== null
                   ? `${Math.round((Math.max(0, activeAccount.creditLimit - activeAccount.availableLimit) / activeAccount.creditLimit) * 100)}% used`
@@ -788,7 +798,7 @@
             </div>
             <div class="p-4 sm:p-5 flex flex-col justify-between sm:border-l">
               <div>
-                <div class="text-xs font-medium opacity-60 truncate">
+                <div class="text-xs font-medium text-muted-foreground truncate">
                   {activeAccount.productName || activeAccount.institution}
                 </div>
                 <div class="font-mono font-semibold text-lg mt-1">
@@ -885,7 +895,7 @@
           <div class="bg-card rounded-xl border shadow-sm overflow-hidden">
             <div class="flex items-center justify-between px-5 py-3 border-b">
               <span class="font-semibold text-sm">Statement Cycles</span>
-              <span class="text-xs opacity-60">
+              <span class="text-xs text-muted-foreground">
                 {activeCardCycles.length} cycle(s)
               </span>
             </div>
@@ -909,7 +919,7 @@
                         {cycle.filename || "Statement Cycle"}
                       {/if}
                     </div>
-                    <div class="text-xs opacity-60">
+                    <div class="text-xs text-muted-foreground">
                       Due {formatDate(cycle.dueDate)}
                       {#if cycle.minimumAmountDue !== null}
                         · Min {formatInr(cycle.minimumAmountDue)}
@@ -924,9 +934,7 @@
                       type="button"
                       variant={cycle.paid ? "secondary" : "outline"}
                       size="xs"
-                      class={cycle.paid
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                        : ""}
+                      class={cycle.paid ? "bg-success/15 text-success" : ""}
                       onclick={() => (linkCycleId = cycle.id)}
                     >
                       {#if cycle.paid}
@@ -991,13 +999,13 @@
                 {#if !activeAccount.includeInNetWorth}
                   <Badge
                     variant="outline"
-                    class="border-amber-500/40 text-amber-600 dark:text-amber-400"
+                    class="border-warning/40 text-warning"
                   >
                     Excluded
                   </Badge>
                 {/if}
               </div>
-              <div class="text-xs opacity-60 mt-0.5">
+              <div class="text-xs text-muted-foreground mt-0.5">
                 Manually maintained cash balance
               </div>
             </div>
@@ -1055,7 +1063,9 @@
         </div>
 
         {#if activeAccountTxns.length === 0}
-          <p class="p-5 text-sm opacity-60 bg-card rounded-xl border shadow-sm">
+          <p
+            class="p-5 text-sm text-muted-foreground bg-card rounded-xl border shadow-sm"
+          >
             No transactions recorded for this account yet.
           </p>
         {:else}
@@ -1108,7 +1118,7 @@
               method="post"
               use:enhance
               class="flex items-center justify-between gap-3 px-3 py-2.5 text-sm {linked
-                ? 'bg-emerald-500/10'
+                ? 'bg-success/10'
                 : ''}"
             >
               <input type="hidden" name="cycleId" value={linkCycle.id} />
@@ -1127,7 +1137,7 @@
                     acct?.institution}
                 </div>
                 {#if t.merchant && t.notes && t.notes !== t.merchant}
-                  <div class="truncate text-xs text-muted-foreground/70">
+                  <div class="truncate text-xs text-muted-foreground">
                     {t.notes}
                   </div>
                 {/if}
@@ -1481,7 +1491,9 @@
               <span
                 class="w-6 h-6 rounded bg-muted grid place-items-center shrink-0"
               >
-                <iconify-icon icon="lucide:sparkles" class="text-sm opacity-75"
+                <iconify-icon
+                  icon="lucide:sparkles"
+                  class="text-sm text-muted-foreground"
                 ></iconify-icon>
               </span>
             {:else}
@@ -1602,7 +1614,7 @@
                   variant="secondary"
                   class="mt-1 text-[10px] uppercase tracking-wider {conn.status ===
                   'active'
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    ? 'bg-success/15 text-success'
                     : 'bg-destructive/15 text-destructive'}"
                 >
                   {conn.status === "active" ? "Signed in" : conn.status}
@@ -1666,7 +1678,7 @@
         <div
           class="bg-muted/60 rounded-xl p-5 text-center flex flex-col items-center gap-3"
         >
-          <iconify-icon icon="mdi:gmail" class="text-3xl opacity-75"
+          <iconify-icon icon="mdi:gmail" class="text-3xl text-muted-foreground"
           ></iconify-icon>
           <div class="text-sm text-muted-foreground">
             Connect your Gmail account to scan statement PDFs automatically.
@@ -1736,11 +1748,11 @@
         <div class="flex flex-wrap justify-center gap-2">
           {#each existingFound as acc}
             <span
-              class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-800 dark:text-emerald-200 px-3 py-1.5 text-xs font-semibold"
+              class="inline-flex items-center gap-1.5 rounded-full bg-success/15 border border-success/35 text-success px-3 py-1.5 text-xs font-semibold"
             >
               <iconify-icon
                 icon="lucide:circle-check"
-                class="text-base text-emerald-600 dark:text-emerald-400"
+                class="text-base text-success"
               ></iconify-icon>
               <BankLogo institution={acc.institution} sizeClass="w-4 h-4" />
               <span class="font-mono">**{acc.accountNo.slice(-4)}</span>
@@ -1772,7 +1784,7 @@
           </p>
           {#if discovery.lockedSubjects.length > 0}
             <div
-              class="w-full text-xs text-amber-800 dark:text-amber-200 bg-amber-500/15 px-2.5 py-1.5 rounded-lg flex flex-col gap-1"
+              class="w-full text-xs text-warning bg-warning/15 px-2.5 py-1.5 rounded-lg flex flex-col gap-1"
             >
               <strong>
                 {discovery.lockedItems.length}
@@ -1782,7 +1794,9 @@
               </strong>
               {#if discovery.lockedHints?.length}
                 {#each discovery.lockedHints as hint}
-                  <div class="text-[11px] opacity-90">Hint: {hint}</div>
+                  <div class="text-[11px] text-muted-foreground">
+                    Hint: {hint}
+                  </div>
                 {/each}
               {/if}
             </div>
@@ -1853,15 +1867,14 @@
                     **{acc.accountNo.slice(-4)}
                   </span>
                   {#if acc.alreadyAdded}
-                    <Badge
-                      variant="secondary"
-                      class="bg-sky-500/15 text-sky-700 dark:text-sky-300"
-                    >
+                    <Badge variant="secondary" class="bg-info/15 text-info">
                       Existing account
                     </Badge>
                   {/if}
                 </div>
-                <div class="text-xs opacity-75 mt-1">{acc.label}</div>
+                <div class="text-xs text-muted-foreground mt-1">
+                  {acc.label}
+                </div>
                 <div class="flex flex-wrap gap-3 text-xs mt-2 tabular-nums">
                   <span>
                     {acc.type === "credit" ? "Due" : "Balance"}:

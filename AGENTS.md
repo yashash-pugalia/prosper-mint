@@ -41,3 +41,5 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 - Commits and PRs carry no Claude attribution lines.
 - After a change, clean up what it left unused (components, props, imports, helpers, server queries, DB columns) in the same change.
 - The local `.env` points at a dev DB: when testing, you may add, edit and delete real rows (transactions, mark-paid, links) in the browser. Undo what you can afterwards.
+- Never use opacity to dim text or icons; change the text colour instead (e.g. `text-muted-foreground`), because opacity also fades children like bank logos. Opacity is only for real states (disabled, blur, overlays, loading).
+- Colours: only semantic tokens (`text-muted-foreground`, `bg-success/15 text-success`, `text-warning`, `text-info`, `bg-overlay`, `chart-N`, etc., defined in `src/routes/app.css`). Never raw palette colours (`emerald-600`), hex values, `dark:` colour pairs, `text-white` or `bg-black`. Add a token if none fits.

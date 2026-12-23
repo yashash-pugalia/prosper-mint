@@ -244,7 +244,7 @@
           <div class="relative grow">
             <iconify-icon
               icon="lucide:search"
-              class="text-base opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              class="text-base text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             ></iconify-icon>
             <Input
               class="w-full pl-9"
@@ -264,7 +264,7 @@
             ></iconify-icon>
             {#if activeFilterCount > 0}
               <span
-                class="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold grid place-items-center"
+                class="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold grid place-items-center"
               >
                 {activeFilterCount}
               </span>
@@ -292,7 +292,7 @@
       </div>
 
       {#if visibleTransactions.length === 0}
-        <div class="py-10 text-center text-sm opacity-60">
+        <div class="py-10 text-center text-sm text-muted-foreground">
           No transactions match the selected filters.
         </div>
       {:else}
@@ -325,11 +325,9 @@
                   account={data.accounts.find((a) => a.id === t.accountId)}
                   checked={selectedTrIds.includes(t.id)}
                   active={showDetailsId === t.id}
-                  class={t.excludeFromCashflow
-                    ? "opacity-65"
-                    : showDetailsId && showDetailsId !== t.id
-                      ? "opacity-50 blur-[2px] saturate-[0.2] transition-[filter,opacity]"
-                      : ""}
+                  class={showDetailsId && showDetailsId !== t.id
+                    ? "opacity-50 blur-[2px] saturate-[0.2] transition-[filter,opacity]"
+                    : ""}
                   onselect={() => toggleSelectedTxn(t.id)}
                   onclick={() => {
                     if (selectedTrIds.length) toggleSelectedTxn(t.id);
@@ -386,12 +384,14 @@
               }}
               class="w-full justify-start"
             >
-              <iconify-icon icon="lucide:tag" class="text-base opacity-70"
+              <iconify-icon
+                icon="lucide:tag"
+                class="text-base text-muted-foreground"
               ></iconify-icon>
               <span class="grow text-left">Tag all</span>
               <iconify-icon
                 icon="lucide:chevron-right"
-                class="text-base opacity-40"
+                class="text-base text-muted-foreground"
               ></iconify-icon>
             </Button>
             <Button
@@ -401,7 +401,9 @@
               onclick={() => runBulkAction("removeTag")}
               class="w-full justify-start"
             >
-              <iconify-icon icon="lucide:tag" class="text-base opacity-70"
+              <iconify-icon
+                icon="lucide:tag"
+                class="text-base text-muted-foreground"
               ></iconify-icon>
               <span>Remove tag</span>
             </Button>
@@ -420,12 +422,14 @@
               }}
               class="w-full justify-start"
             >
-              <iconify-icon icon="lucide:store" class="text-base opacity-70"
+              <iconify-icon
+                icon="lucide:store"
+                class="text-base text-muted-foreground"
               ></iconify-icon>
               <span class="grow text-left">Edit merchant</span>
               <iconify-icon
                 icon="lucide:chevron-right"
-                class="text-base opacity-40"
+                class="text-base text-muted-foreground"
               ></iconify-icon>
             </Button>
             <Button
@@ -437,7 +441,7 @@
             >
               <iconify-icon
                 icon="lucide:building-2"
-                class="text-base opacity-70"
+                class="text-base text-muted-foreground"
               ></iconify-icon>
               <span>Remove merchant</span>
             </Button>
@@ -453,7 +457,9 @@
               onclick={() => runBulkAction("exclude")}
               class="w-full justify-start"
             >
-              <iconify-icon icon="lucide:eye-off" class="text-base opacity-70"
+              <iconify-icon
+                icon="lucide:eye-off"
+                class="text-base text-muted-foreground"
               ></iconify-icon>
               <span>Exclude from cash flow</span>
             </Button>
@@ -464,7 +470,9 @@
               onclick={() => runBulkAction("include")}
               class="w-full justify-start"
             >
-              <iconify-icon icon="lucide:eye" class="text-base opacity-70"
+              <iconify-icon
+                icon="lucide:eye"
+                class="text-base text-muted-foreground"
               ></iconify-icon>
               <span>Include in cash flow</span>
             </Button>
@@ -482,7 +490,9 @@
               }}
               class="w-full justify-start"
             >
-              <iconify-icon icon="lucide:ban" class="text-base opacity-70"
+              <iconify-icon
+                icon="lucide:ban"
+                class="text-base text-muted-foreground"
               ></iconify-icon>
               <span>Deselect all</span>
             </Button>
@@ -525,7 +535,7 @@
               Back
             </Button>
             <span
-              class="text-xs font-semibold uppercase tracking-wider opacity-60"
+              class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
             >
               Tag all
             </span>
@@ -533,7 +543,7 @@
           <div class="relative">
             <iconify-icon
               icon="lucide:search"
-              class="text-base opacity-50 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              class="text-base text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
             ></iconify-icon>
             <Input
               type="text"
@@ -575,7 +585,7 @@
               Back
             </Button>
             <span
-              class="text-xs font-semibold uppercase tracking-wider opacity-60"
+              class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
             >
               Edit merchant
             </span>
@@ -634,7 +644,7 @@
       <div class="flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
           <span
-            class="text-xs font-semibold uppercase tracking-wider opacity-55"
+            class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
           >
             Transaction Details
           </span>
@@ -864,7 +874,7 @@
         </Button>
       {:else}
         <div
-          class="lg:hidden fixed inset-0 z-50 bg-black/35 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
+          class="lg:hidden fixed inset-0 z-50 bg-overlay backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
           role="presentation"
           onclick={(e) => {
             if (e.target === e.currentTarget) bulkSheetOpen = false;
@@ -889,7 +899,7 @@
           {@render detailsPanel(t, "desktop")}
         </div>
         <div
-          class="lg:hidden fixed inset-0 z-50 bg-black/35 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
+          class="lg:hidden fixed inset-0 z-50 bg-overlay backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
           role="presentation"
           onclick={(e) => {
             if (e.target === e.currentTarget) showDetailsId = 0;
@@ -1052,7 +1062,9 @@
     <div class="flex flex-col gap-4">
       <!-- Source / Accounts -->
       <div class="flex flex-col gap-2">
-        <span class="text-xs font-semibold uppercase tracking-wider opacity-60">
+        <span
+          class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+        >
           Source
         </span>
         <div class="flex flex-wrap gap-1.5">
@@ -1086,7 +1098,9 @@
 
       <!-- Transaction Type -->
       <div class="flex flex-col gap-2">
-        <span class="text-xs font-semibold uppercase tracking-wider opacity-60">
+        <span
+          class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+        >
           Transaction type
         </span>
         <div class="grid grid-cols-3 gap-1 bg-muted p-1 rounded-xl">
@@ -1165,7 +1179,9 @@
 
       <!-- Quick toggles -->
       <div class="flex flex-col gap-2">
-        <span class="text-xs font-semibold uppercase tracking-wider opacity-60">
+        <span
+          class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+        >
           Quick filters
         </span>
         <div class="flex flex-wrap gap-1.5">

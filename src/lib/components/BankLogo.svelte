@@ -8,7 +8,7 @@
   }: { institution: string; sizeClass?: string } = $props();
 
   const colors: Record<string, string> = {
-    CASH: "bg-emerald-700 text-white",
+    CASH: "bg-success text-background",
   };
 
   const upper = $derived((institution || "").toUpperCase().trim());
