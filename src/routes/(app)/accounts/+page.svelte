@@ -1470,11 +1470,9 @@
         <Modal.Title>Delete {kind}?</Modal.Title>
         <Modal.Description>
           <span class="font-medium text-foreground">
-            {deleteTarget.institution}{deleteTarget.productName
-              ? ` ${deleteTarget.productName}`
-              : ""}{deleteTarget.type === "cash"
-              ? ""
-              : ` **${deleteTarget.accountNo.slice(-4)}`}
+            {deleteTarget.type === "cash"
+              ? deleteTarget.productName || "Cash"
+              : `${deleteTarget.institution}${deleteTarget.productName ? ` ${deleteTarget.productName}` : ""} **${deleteTarget.accountNo.slice(-4)}`}
           </span>
           and all its transactions{deleteTarget.type === "cash"
             ? ""
