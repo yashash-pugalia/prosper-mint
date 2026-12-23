@@ -432,7 +432,7 @@
                           {/if}
                         </Button>
                       </span>{/snippet}
-                  </Tooltip.Trigger><Tooltip.Content>
+                  </Tooltip.Trigger><Tooltip.Content collisionPadding={8}>
                     Add an account first
                   </Tooltip.Content>
                 </Tooltip.Root>
