@@ -268,28 +268,6 @@ export const actions = {
     }
   },
 
-  delete: async ({ request, locals }) => {
-    const formData = await request.formData();
-    const id = Number(formData.get("id"));
-    if (!id) return fail(400, { message: "Transaction ID is required." });
-
-    try {
-      const [deleted] = await db
-        .delete(transactionTable)
-        .where(
-          and(
-            eq(transactionTable.id, id),
-            eq(transactionTable.userId, locals.user?.id!),
-          ),
-        )
-        .returning({ linkedStatementId: transactionTable.linkedStatementId });
-      await syncStatementPaid([deleted?.linkedStatementId]);
-      return { message: "Transaction deleted successfully" };
-    } catch (e) {
-      return fail(500, { message: `Error deleting Transaction: ${e}` });
-    }
-  },
-
   bulkUpdate: async ({ request, locals }) => {
     const userId = locals.user?.id!;
     const formData = await request.formData();

@@ -326,10 +326,7 @@
             class:bg-muted={includeCards}
             class:opacity-50={!includeCards}
           >
-            <Label
-              class="grow min-w-0 cursor-pointer"
-              title="Include cards in net worth"
-            >
+            <Label class="grow min-w-0 cursor-pointer">
               <Checkbox bind:checked={includeCards} />
               <iconify-icon icon="lucide:credit-card" class="text-xl shrink-0"
               ></iconify-icon>

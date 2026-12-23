@@ -6,13 +6,15 @@
   import { toast } from "svelte-sonner";
   import BankLogo from "#lib/components/BankLogo.svelte";
   import TransactionItem from "#lib/components/TransactionItem.svelte";
+  import * as Modal from "#lib/components/modal/index.js";
   import { Badge } from "#lib/components/ui/badge/index.js";
   import { Button } from "#lib/components/ui/button/index.js";
   import { Checkbox } from "#lib/components/ui/checkbox/index.js";
-  import * as Dialog from "#lib/components/ui/dialog/index.js";
   import { Input } from "#lib/components/ui/input/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
+  import * as RadioGroup from "#lib/components/ui/radio-group/index.js";
   import { Switch } from "#lib/components/ui/switch/index.js";
+  import * as Tooltip from "#lib/components/ui/tooltip/index.js";
   import { formatDate, indiaDayStart } from "#lib/dates.ts";
   import { formatInr } from "#lib/index.ts";
   import {
@@ -32,6 +34,8 @@
   let selectedConnectionId = $state(0);
   let cashModalOpen = $state(false);
   let editAccountModalOpen = $state(false);
+  let disconnectTarget = $state<{ id: number; email: string } | null>(null);
+  let deleteTarget = $state<AccountRow | null>(null);
   let autoDiscoverForm: HTMLFormElement;
   let accountTypeFilter = $state<"all" | "savings" | "credit" | "cash">("all");
 
@@ -402,41 +406,48 @@
                 }}
               >
                 <input type="hidden" name="connectionId" value={conn.id} />
-                <span
-                  title={data.hasAccounts ? "" : "Add an account first"}
-                  class="inline-flex"
-                >
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    type="submit"
-                    disabled={!data.hasAccounts || syncingId === conn.id}
-                  >
-                    {#if syncingId === conn.id}
-                      <iconify-icon
-                        icon="lucide:loader-circle"
-                        class="animate-spin"
-                      ></iconify-icon>
-                      Syncing...
-                    {:else}
-                      <iconify-icon icon="lucide:refresh-cw"></iconify-icon>
-                      Sync
-                    {/if}
-                  </Button>
-                </span>
+                <Tooltip.Root disabled={data.hasAccounts}>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}<span
+                        {...props}
+                        class="inline-flex"
+                      >
+                        <Button
+                          {...props}
+                          variant="secondary"
+                          size="xs"
+                          type="submit"
+                          disabled={!data.hasAccounts || syncingId === conn.id}
+                        >
+                          {#if syncingId === conn.id}
+                            <iconify-icon
+                              icon="lucide:loader-circle"
+                              class="animate-spin"
+                            ></iconify-icon>
+                            Syncing...
+                          {:else}
+                            <iconify-icon icon="lucide:refresh-cw"
+                            ></iconify-icon>
+                            Sync
+                          {/if}
+                        </Button>
+                      </span>{/snippet}
+                  </Tooltip.Trigger><Tooltip.Content collisionPadding={8}>
+                    Add an account first
+                  </Tooltip.Content>
+                </Tooltip.Root>
               </form>
             {/if}
-            <form action="?/disconnectGmail" method="post" use:enhance>
-              <input type="hidden" name="connectionId" value={conn.id} />
-              <Button
-                variant="ghost"
-                size="xs"
-                class="text-destructive"
-                type="submit"
-              >
-                Disconnect
-              </Button>
-            </form>
+            <Button
+              variant="ghost"
+              size="xs"
+              class="text-destructive"
+              type="button"
+              onclick={() =>
+                (disconnectTarget = { id: conn.id, email: conn.email })}
+            >
+              Disconnect
+            </Button>
           </div>
         </div>
       {/each}
@@ -540,13 +551,7 @@
                       : ""}
                 </span>
                 {#if hasDue}
-                  <span
-                    class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 {isSelected
-                      ? 'bg-primary-foreground/20 text-primary-foreground'
-                      : 'bg-warning/15 text-warning'}"
-                  >
-                    Due
-                  </span>
+                  <Badge variant="warning">Due</Badge>
                 {/if}
               </div>
             </button>
@@ -590,34 +595,42 @@
                   </Badge>
                 {/if}
                 <div class="ml-auto flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    title="Edit Account"
-                    onclick={() =>
-                      activeAccount && openEditAccount(activeAccount)}
-                  >
-                    <iconify-icon icon="lucide:pencil" class="text-base"
-                    ></iconify-icon>
-                  </Button>
-                  <form
-                    action="?/delete"
-                    method="post"
-                    use:enhance={deleteAccount}
-                  >
-                    <input type="hidden" value={activeAccount.id} name="id" />
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      class="text-destructive"
-                      type="submit"
-                      title="Remove this Account"
-                    >
-                      <iconify-icon icon="lucide:trash-2" class="text-base"
-                      ></iconify-icon>
-                    </Button>
-                  </form>
+                  <Tooltip.Root>
+                    <Tooltip.Trigger>
+                      {#snippet child({ props })}<Button
+                          {...props}
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onclick={() =>
+                            activeAccount && openEditAccount(activeAccount)}
+                        >
+                          <iconify-icon icon="lucide:pencil" class="text-base"
+                          ></iconify-icon>
+                        </Button>{/snippet}
+                    </Tooltip.Trigger><Tooltip.Content>
+                      Edit account details
+                    </Tooltip.Content>
+                  </Tooltip.Root>
+
+                  <Tooltip.Root>
+                    <Tooltip.Trigger>
+                      {#snippet child({ props })}<Button
+                          {...props}
+                          variant="ghost"
+                          size="icon-xs"
+                          class="text-destructive"
+                          type="button"
+                          onclick={() =>
+                            activeAccount && (deleteTarget = activeAccount)}
+                        >
+                          <iconify-icon icon="lucide:trash-2" class="text-base"
+                          ></iconify-icon>
+                        </Button>{/snippet}
+                    </Tooltip.Trigger><Tooltip.Content>
+                      Remove this Account
+                    </Tooltip.Content>
+                  </Tooltip.Root>
                 </div>
               </div>
               <div class="px-5 pt-5 pb-3">
@@ -729,9 +742,6 @@
                         size="xs"
                         disabled={openingPdfId === stmt.id}
                         onclick={() => openStatementPdf(stmt.id)}
-                        title={stmt.storageKey
-                          ? "Open saved PDF (R2)"
-                          : "Fetch PDF from Gmail"}
                       >
                         {#if openingPdfId === stmt.id}
                           <iconify-icon
@@ -816,34 +826,42 @@
                   Transactions →
                 </Button>
                 <div class="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    title="Edit Card"
-                    onclick={() =>
-                      activeAccount && openEditAccount(activeAccount)}
-                  >
-                    <iconify-icon icon="lucide:pencil" class="text-base"
-                    ></iconify-icon>
-                  </Button>
-                  <form
-                    action="?/delete"
-                    method="post"
-                    use:enhance={deleteAccount}
-                  >
-                    <input type="hidden" value={activeAccount.id} name="id" />
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      class="text-destructive"
-                      type="submit"
-                      title="Remove this Card"
-                    >
-                      <iconify-icon icon="lucide:trash-2" class="text-base"
-                      ></iconify-icon>
-                    </Button>
-                  </form>
+                  <Tooltip.Root>
+                    <Tooltip.Trigger>
+                      {#snippet child({ props })}<Button
+                          {...props}
+                          type="button"
+                          variant="ghost"
+                          size="icon-xs"
+                          onclick={() =>
+                            activeAccount && openEditAccount(activeAccount)}
+                        >
+                          <iconify-icon icon="lucide:pencil" class="text-base"
+                          ></iconify-icon>
+                        </Button>{/snippet}
+                    </Tooltip.Trigger><Tooltip.Content>
+                      Edit card details
+                    </Tooltip.Content>
+                  </Tooltip.Root>
+
+                  <Tooltip.Root>
+                    <Tooltip.Trigger>
+                      {#snippet child({ props })}<Button
+                          {...props}
+                          variant="ghost"
+                          size="icon-xs"
+                          class="text-destructive"
+                          type="button"
+                          onclick={() =>
+                            activeAccount && (deleteTarget = activeAccount)}
+                        >
+                          <iconify-icon icon="lucide:trash-2" class="text-base"
+                          ></iconify-icon>
+                        </Button>{/snippet}
+                    </Tooltip.Trigger><Tooltip.Content>
+                      Remove this Card
+                    </Tooltip.Content>
+                  </Tooltip.Root>
                 </div>
               </div>
             </div>
@@ -954,9 +972,6 @@
                         size="xs"
                         disabled={openingPdfId === cycle.id}
                         onclick={() => openStatementPdf(cycle.id)}
-                        title={cycle.storageKey
-                          ? "Open saved PDF (R2)"
-                          : "Fetch PDF from Gmail"}
                       >
                         {#if openingPdfId === cycle.id}
                           <iconify-icon
@@ -1015,29 +1030,40 @@
               {formatInr(activeAccount.balance)}
             </div>
             <div class="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                title="Edit"
-                onclick={() => activeAccount && openEditAccount(activeAccount)}
-              >
-                <iconify-icon icon="lucide:pencil" class="text-lg"
-                ></iconify-icon>
-              </Button>
-              <form action="?/delete" method="post" use:enhance={deleteAccount}>
-                <input type="hidden" value={activeAccount.id} name="id" />
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  class="text-destructive"
-                  type="submit"
-                  title="Delete"
-                >
-                  <iconify-icon icon="lucide:trash-2" class="text-lg"
-                  ></iconify-icon>
-                </Button>
-              </form>
+              <Tooltip.Root>
+                <Tooltip.Trigger>
+                  {#snippet child({ props })}<Button
+                      {...props}
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onclick={() =>
+                        activeAccount && openEditAccount(activeAccount)}
+                    >
+                      <iconify-icon icon="lucide:pencil" class="text-lg"
+                      ></iconify-icon>
+                    </Button>{/snippet}
+                </Tooltip.Trigger><Tooltip.Content>
+                  Edit details
+                </Tooltip.Content>
+              </Tooltip.Root>
+
+              <Tooltip.Root>
+                <Tooltip.Trigger>
+                  {#snippet child({ props })}<Button
+                      {...props}
+                      variant="ghost"
+                      size="icon-sm"
+                      class="text-destructive"
+                      type="button"
+                      onclick={() =>
+                        activeAccount && (deleteTarget = activeAccount)}
+                    >
+                      <iconify-icon icon="lucide:trash-2" class="text-lg"
+                      ></iconify-icon>
+                    </Button>{/snippet}
+                </Tooltip.Trigger><Tooltip.Content>Delete</Tooltip.Content>
+              </Tooltip.Root>
             </div>
           </div>
         </div>
@@ -1084,25 +1110,25 @@
   {/if}
 </div>
 
-<Dialog.Root
+<Modal.Root
   open={linkCycle !== null}
   onOpenChange={(o) => !o && (linkCycleId = null)}
 >
-  <Dialog.Content class="sm:max-w-md">
+  <Modal.Content class="sm:max-w-md">
     {#if linkCycle}
       {@const hasLinked = linkCandidates.some(
         (t) => t.linkedStatementId === linkCycle.id,
       )}
-      <Dialog.Header>
-        <Dialog.Title>
+      <Modal.Header>
+        <Modal.Title>
           {linkCycle.paid ? "Payments" : "Mark as paid"}
-        </Dialog.Title>
-        <Dialog.Description>
+        </Modal.Title>
+        <Modal.Description>
           Due {formatInr(linkCycle.totalAmountDue)} · Paid {formatInr(
             linkCycle.amountPaid,
           )}
-        </Dialog.Description>
-      </Dialog.Header>
+        </Modal.Description>
+      </Modal.Header>
       <div class="flex min-w-0 flex-col gap-2">
         <p
           class="text-xs font-medium uppercase tracking-wide text-muted-foreground"
@@ -1190,15 +1216,15 @@
         </form>
       {/if}
     {/if}
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>
 
 <!-- Add Cash Modal -->
-<Dialog.Root bind:open={cashModalOpen}>
-  <Dialog.Content class="sm:max-w-sm">
-    <Dialog.Header>
-      <Dialog.Title>Add Cash</Dialog.Title>
-    </Dialog.Header>
+<Modal.Root bind:open={cashModalOpen}>
+  <Modal.Content class="sm:max-w-sm">
+    <Modal.Header>
+      <Modal.Title>Add Cash</Modal.Title>
+    </Modal.Header>
     <form
       class="flex flex-col gap-3"
       action="?/addCash"
@@ -1233,22 +1259,21 @@
       </div>
       <Button class="mt-1" type="submit">Save</Button>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>
 
 <!-- Edit Account Metadata Modal -->
-<Dialog.Root bind:open={editAccountModalOpen}>
-  <Dialog.Content class="sm:max-w-sm">
+<Modal.Root bind:open={editAccountModalOpen}>
+  <Modal.Content class="sm:max-w-sm">
     {#if editingAccount}
-      <Dialog.Header>
-        <Dialog.Title>Edit {editingAccount.institution}</Dialog.Title>
-      </Dialog.Header>
+      <Modal.Header>
+        <Modal.Title>Edit {editingAccount.institution}</Modal.Title>
+      </Modal.Header>
       <form
         id="account-edit-form"
         class="flex flex-col gap-3"
         action="?/updateAccountMeta"
         method="post"
-        use:enhance={deleteAccount}
         onchange={(e) => {
           if (e.currentTarget.dataset.skipAutoSave) return;
           e.currentTarget.requestSubmit();
@@ -1315,7 +1340,7 @@
           </div>
         {/if}
 
-        <label class="flex items-center justify-between py-1 cursor-pointer">
+        <Label class="justify-between py-1">
           <span class="text-sm">Include in Net Worth & Cash</span>
           <Switch
             size="sm"
@@ -1336,9 +1361,9 @@
             name="includeInNetWorth"
             value={String(editingAccount.includeInNetWorth)}
           />
-        </label>
+        </Label>
 
-        <label class="flex items-center justify-between py-1 cursor-pointer">
+        <Label class="justify-between py-1">
           <span class="text-sm">Mark Account Closed</span>
           <Switch
             size="sm"
@@ -1358,16 +1383,19 @@
             }}
           />
           <input type="hidden" name="status" value={editingAccount.status} />
-        </label>
+        </Label>
 
         <div class="flex justify-between gap-2 mt-2">
           <Button
-            type="submit"
-            formaction="?/delete"
+            type="button"
             variant="ghost"
             size="sm"
             class="text-destructive"
-            onclick={() => (editAccountModalOpen = false)}
+            onclick={() => {
+              if (!editingAccount) return;
+              deleteTarget = editingAccount;
+              editAccountModalOpen = false;
+            }}
           >
             Delete
           </Button>
@@ -1382,20 +1410,109 @@
         </div>
       </form>
     {/if}
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>
+
+<!-- Confirm Disconnect Gmail Modal -->
+<Modal.Root
+  open={!!disconnectTarget}
+  onOpenChange={(open) => {
+    if (!open) disconnectTarget = null;
+  }}
+>
+  <Modal.Content class="sm:max-w-sm">
+    {#if disconnectTarget}
+      <Modal.Header>
+        <Modal.Title>Disconnect {disconnectTarget.email}?</Modal.Title>
+        <Modal.Description>
+          Your accounts and transactions stay, but this Gmail will no longer be
+          synced.
+        </Modal.Description>
+      </Modal.Header>
+      <form
+        action="?/disconnectGmail"
+        method="post"
+        class="flex justify-end gap-2"
+        use:enhance={() => {
+          disconnectTarget = null;
+        }}
+      >
+        <input type="hidden" name="connectionId" value={disconnectTarget.id} />
+        <Button
+          type="button"
+          variant="outline"
+          onclick={() => (disconnectTarget = null)}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" variant="destructive">Disconnect</Button>
+      </form>
+    {/if}
+  </Modal.Content>
+</Modal.Root>
+
+<!-- Confirm Delete Modal -->
+<Modal.Root
+  open={!!deleteTarget}
+  onOpenChange={(open) => {
+    if (!open) deleteTarget = null;
+  }}
+>
+  <Modal.Content class="sm:max-w-sm">
+    {#if deleteTarget}
+      {@const isCard = deleteTarget.type === "credit"}
+      {@const kind = isCard
+        ? "credit card"
+        : deleteTarget.type === "cash"
+          ? "cash account"
+          : "savings account"}
+      <Modal.Header>
+        <Modal.Title>Delete {kind}?</Modal.Title>
+        <Modal.Description>
+          <span class="font-medium text-foreground">
+            {deleteTarget.type === "cash"
+              ? deleteTarget.productName || "Cash"
+              : `${deleteTarget.institution}${deleteTarget.productName ? ` ${deleteTarget.productName}` : ""} **${deleteTarget.accountNo.slice(-4)}`}
+          </span>
+          and all its transactions{deleteTarget.type === "cash"
+            ? ""
+            : " and statements"} will be permanently removed. This can't be undone.
+        </Modal.Description>
+      </Modal.Header>
+      <form
+        action="?/delete"
+        method="post"
+        class="flex justify-end gap-2"
+        use:enhance={(input) => {
+          deleteTarget = null;
+          return deleteAccount(input);
+        }}
+      >
+        <input type="hidden" name="id" value={deleteTarget.id} />
+        <Button
+          type="button"
+          variant="outline"
+          onclick={() => (deleteTarget = null)}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" variant="destructive">Delete</Button>
+      </form>
+    {/if}
+  </Modal.Content>
+</Modal.Root>
 
 <!-- Upload Statement PDF Modal -->
-<Dialog.Root bind:open={uploadPdfModalOpen}>
-  <Dialog.Content class="sm:max-w-md">
-    <Dialog.Header>
-      <Dialog.Title>Upload Statement PDF</Dialog.Title>
-      <Dialog.Description>
+<Modal.Root bind:open={uploadPdfModalOpen}>
+  <Modal.Content class="sm:max-w-md">
+    <Modal.Header>
+      <Modal.Title>Upload Statement PDF</Modal.Title>
+      <Modal.Description>
         Your saved <a href="/profile" class="underline hover:text-foreground">
           Profile
         </a> details (DOB & mobile) are used automatically if needed.
-      </Dialog.Description>
-    </Dialog.Header>
+      </Modal.Description>
+    </Modal.Header>
     <form
       class="flex flex-col gap-3"
       action="?/uploadPdf"
@@ -1427,8 +1544,8 @@
 
       <Button class="mt-1" type="submit">Parse Statement</Button>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>
 
 <form
   class="hidden"
@@ -1448,45 +1565,38 @@
 </form>
 
 <!-- Guided Add / Discover Account Drawer & Modal (Fold-inspired) -->
-<Dialog.Root
+<Modal.Root
   bind:open={addAccountOpen}
   onOpenChange={(open) => {
     if (!open && addStep === "loading") discovering = false;
   }}
 >
-  <Dialog.Content class="sm:max-w-lg grid-cols-[minmax(0,1fr)]">
+  <Modal.Content class="sm:max-w-lg grid-cols-[minmax(0,1fr)]">
     {#if addStep === "provider"}
-      <Dialog.Header class="text-center sm:text-left">
+      <Modal.Header class="pe-8 text-center sm:text-left">
         <p
           class="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"
         >
           Before we proceed
         </p>
-        <Dialog.Title class="text-lg">
+        <Modal.Title class="text-lg">
           Who's your bank or card provider?
-        </Dialog.Title>
-      </Dialog.Header>
+        </Modal.Title>
+      </Modal.Header>
 
-      <div class="flex flex-col gap-2 max-h-72 overflow-y-auto pr-0.5">
+      <RadioGroup.Root
+        bind:value={selectedProviderId}
+        class="max-h-72 overflow-y-auto pr-0.5"
+      >
         {#each PROVIDERS as provider}
           {@const checked = selectedProviderId === provider.id}
-          <button
-            type="button"
-            onclick={() => (selectedProviderId = provider.id)}
-            class="flex items-center gap-3 w-full rounded-xl border px-3.5 py-2.5 text-left transition-colors {checked
+          <Label
+            for="provider-{provider.id}"
+            class="w-full rounded-xl border px-3.5 py-2.5 font-normal {checked
               ? 'border-primary bg-primary/5'
               : 'bg-card hover:bg-muted/50'}"
           >
-            <span
-              class="w-4 h-4 rounded-full border grid place-items-center shrink-0 {checked
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-muted-foreground/40'}"
-            >
-              {#if checked}
-                <iconify-icon icon="lucide:check" class="text-xs"
-                ></iconify-icon>
-              {/if}
-            </span>
+            <RadioGroup.Item id="provider-{provider.id}" value={provider.id} />
             {#if provider.id === "ALL"}
               <span
                 class="w-6 h-6 rounded bg-muted grid place-items-center shrink-0"
@@ -1509,9 +1619,9 @@
                 </Badge>
               {/each}
             </span>
-          </button>
+          </Label>
         {/each}
-      </div>
+      </RadioGroup.Root>
 
       <div
         class="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-2.5"
@@ -1589,45 +1699,47 @@
         <span class="text-sm font-semibold">{selectedProvider.label}</span>
       </div>
 
-      <p class="text-base font-medium leading-snug">
+      <Modal.Title class="text-base font-medium leading-snug">
         We'll use the following email to look for your
         {selectedProvider.id === "ALL"
           ? "bank & credit card"
           : selectedProvider.label}
         transaction and statement emails.
-      </p>
+      </Modal.Title>
 
       {#if data.gmailConnections.length > 0}
         <div class="bg-muted/60 rounded-xl p-3 flex flex-col gap-2.5">
-          {#each data.gmailConnections as conn}
-            {@const isChosen = selectedConnection?.id === conn.id}
-            <button
-              type="button"
-              onclick={() => (selectedConnectionId = conn.id)}
-              class="flex items-center justify-between gap-3 w-full bg-card border rounded-xl px-3.5 py-3 text-left transition-colors {isChosen
-                ? 'border-primary ring-1 ring-primary/30'
-                : 'hover:bg-muted/40'}"
-            >
-              <div class="min-w-0">
-                <div class="font-semibold text-sm truncate">{conn.email}</div>
-                <Badge
-                  variant="secondary"
-                  class="mt-1 text-[10px] uppercase tracking-wider {conn.status ===
-                  'active'
-                    ? 'bg-success/15 text-success'
-                    : 'bg-destructive/15 text-destructive'}"
-                >
-                  {conn.status === "active" ? "Signed in" : conn.status}
-                </Badge>
-              </div>
-              {#if isChosen}
-                <iconify-icon
-                  icon="lucide:check"
-                  class="text-xl text-primary shrink-0"
-                ></iconify-icon>
-              {/if}
-            </button>
-          {/each}
+          <RadioGroup.Root
+            value={String(selectedConnection?.id)}
+            onValueChange={(v) => (selectedConnectionId = Number(v))}
+          >
+            {#each data.gmailConnections as conn}
+              {@const isChosen = selectedConnection?.id === conn.id}
+              <Label
+                for="connection-{conn.id}"
+                class="w-full justify-between bg-card border rounded-xl px-3.5 py-3 font-normal {isChosen
+                  ? 'border-primary'
+                  : 'hover:bg-muted/40'}"
+              >
+                <div class="min-w-0">
+                  <div class="font-semibold text-sm truncate">{conn.email}</div>
+                  <Badge
+                    variant="secondary"
+                    class="mt-1 text-[10px] uppercase tracking-wider {conn.status ===
+                    'active'
+                      ? 'bg-success/15 text-success'
+                      : 'bg-destructive/15 text-destructive'}"
+                  >
+                    {conn.status === "active" ? "Signed in" : conn.status}
+                  </Badge>
+                </div>
+                <RadioGroup.Item
+                  id="connection-{conn.id}"
+                  value={String(conn.id)}
+                />
+              </Label>
+            {/each}
+          </RadioGroup.Root>
 
           <div class="flex justify-center">
             <Button href="/api/gmail/connect" variant="secondary" size="xs">
@@ -1700,9 +1812,9 @@
           ></iconify-icon>
         </div>
         <div>
-          <h3 class="text-lg font-bold tracking-tight">
+          <Modal.Title class="text-lg font-bold tracking-tight">
             Discovering your accounts..
-          </h3>
+          </Modal.Title>
           <p class="text-xs text-muted-foreground mt-1">
             Scanning {selectedConnection?.email ?? "Gmail"} for statement PDFs. This
             may take a while.
@@ -1721,7 +1833,7 @@
         <div class="w-10 h-10 rounded-xl bg-muted grid place-items-center mb-1">
           <iconify-icon icon="lucide:landmark" class="text-xl"></iconify-icon>
         </div>
-        <h3 class="text-lg font-bold tracking-tight">
+        <Modal.Title class="text-lg font-bold tracking-tight">
           {#if isManualUpload && actionableAccounts.length > 0}
             Statement parsed
           {:else if actionableAccounts.length > 0}
@@ -1734,7 +1846,7 @@
           {:else}
             No new accounts found
           {/if}
-        </h3>
+        </Modal.Title>
         <p class="text-xs text-muted-foreground max-w-sm">
           {#if actionableAccounts.length > 0}
             Verify the details below before adding to your workspace.
@@ -1964,5 +2076,5 @@
         {actionableAccounts.length > 0 ? "Done" : "Exit"}
       </Button>
     {/if}
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>
