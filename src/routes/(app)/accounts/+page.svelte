@@ -795,6 +795,11 @@
                   ? `${Math.round((Math.max(0, activeAccount.creditLimit - activeAccount.availableLimit) / activeAccount.creditLimit) * 100)}% used`
                   : "Balance"}
               </div>
+              {#if activeAccount.availableLimit !== null && activeAccount.lastSyncedAt}
+                <div class="text-xs text-muted-foreground">
+                  Updated {formatDate(activeAccount.lastSyncedAt)}
+                </div>
+              {/if}
             </div>
             <div class="p-4 sm:p-5 flex flex-col justify-between sm:border-l">
               <div>
