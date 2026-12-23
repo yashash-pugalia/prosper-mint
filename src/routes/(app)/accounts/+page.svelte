@@ -12,6 +12,7 @@
   import * as Dialog from "#lib/components/ui/dialog/index.js";
   import { Input } from "#lib/components/ui/input/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
+  import * as RadioGroup from "#lib/components/ui/radio-group/index.js";
   import { Switch } from "#lib/components/ui/switch/index.js";
   import { formatDate, indiaDayStart } from "#lib/dates.ts";
   import { formatInr } from "#lib/index.ts";
@@ -540,13 +541,7 @@
                       : ""}
                 </span>
                 {#if hasDue}
-                  <span
-                    class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 {isSelected
-                      ? 'bg-primary-foreground/20 text-primary-foreground'
-                      : 'bg-warning/15 text-warning'}"
-                  >
-                    Due
-                  </span>
+                  <Badge variant="warning">Due</Badge>
                 {/if}
               </div>
             </button>
@@ -1315,7 +1310,7 @@
           </div>
         {/if}
 
-        <label class="flex items-center justify-between py-1 cursor-pointer">
+        <Label class="justify-between py-1">
           <span class="text-sm">Include in Net Worth & Cash</span>
           <Switch
             size="sm"
@@ -1336,9 +1331,9 @@
             name="includeInNetWorth"
             value={String(editingAccount.includeInNetWorth)}
           />
-        </label>
+        </Label>
 
-        <label class="flex items-center justify-between py-1 cursor-pointer">
+        <Label class="justify-between py-1">
           <span class="text-sm">Mark Account Closed</span>
           <Switch
             size="sm"
@@ -1358,7 +1353,7 @@
             }}
           />
           <input type="hidden" name="status" value={editingAccount.status} />
-        </label>
+        </Label>
 
         <div class="flex justify-between gap-2 mt-2">
           <Button
@@ -1467,26 +1462,19 @@
         </Dialog.Title>
       </Dialog.Header>
 
-      <div class="flex flex-col gap-2 max-h-72 overflow-y-auto pr-0.5">
+      <RadioGroup.Root
+        bind:value={selectedProviderId}
+        class="max-h-72 overflow-y-auto pr-0.5"
+      >
         {#each PROVIDERS as provider}
           {@const checked = selectedProviderId === provider.id}
-          <button
-            type="button"
-            onclick={() => (selectedProviderId = provider.id)}
-            class="flex items-center gap-3 w-full rounded-xl border px-3.5 py-2.5 text-left transition-colors {checked
+          <Label
+            for="provider-{provider.id}"
+            class="w-full rounded-xl border px-3.5 py-2.5 font-normal {checked
               ? 'border-primary bg-primary/5'
               : 'bg-card hover:bg-muted/50'}"
           >
-            <span
-              class="w-4 h-4 rounded-full border grid place-items-center shrink-0 {checked
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-muted-foreground/40'}"
-            >
-              {#if checked}
-                <iconify-icon icon="lucide:check" class="text-xs"
-                ></iconify-icon>
-              {/if}
-            </span>
+            <RadioGroup.Item id="provider-{provider.id}" value={provider.id} />
             {#if provider.id === "ALL"}
               <span
                 class="w-6 h-6 rounded bg-muted grid place-items-center shrink-0"
@@ -1509,9 +1497,9 @@
                 </Badge>
               {/each}
             </span>
-          </button>
+          </Label>
         {/each}
-      </div>
+      </RadioGroup.Root>
 
       <div
         class="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-2.5"
@@ -1599,35 +1587,37 @@
 
       {#if data.gmailConnections.length > 0}
         <div class="bg-muted/60 rounded-xl p-3 flex flex-col gap-2.5">
-          {#each data.gmailConnections as conn}
-            {@const isChosen = selectedConnection?.id === conn.id}
-            <button
-              type="button"
-              onclick={() => (selectedConnectionId = conn.id)}
-              class="flex items-center justify-between gap-3 w-full bg-card border rounded-xl px-3.5 py-3 text-left transition-colors {isChosen
-                ? 'border-primary ring-1 ring-primary/30'
-                : 'hover:bg-muted/40'}"
-            >
-              <div class="min-w-0">
-                <div class="font-semibold text-sm truncate">{conn.email}</div>
-                <Badge
-                  variant="secondary"
-                  class="mt-1 text-[10px] uppercase tracking-wider {conn.status ===
-                  'active'
-                    ? 'bg-success/15 text-success'
-                    : 'bg-destructive/15 text-destructive'}"
-                >
-                  {conn.status === "active" ? "Signed in" : conn.status}
-                </Badge>
-              </div>
-              {#if isChosen}
-                <iconify-icon
-                  icon="lucide:check"
-                  class="text-xl text-primary shrink-0"
-                ></iconify-icon>
-              {/if}
-            </button>
-          {/each}
+          <RadioGroup.Root
+            value={String(selectedConnection?.id)}
+            onValueChange={(v) => (selectedConnectionId = Number(v))}
+          >
+            {#each data.gmailConnections as conn}
+              {@const isChosen = selectedConnection?.id === conn.id}
+              <Label
+                for="connection-{conn.id}"
+                class="w-full justify-between bg-card border rounded-xl px-3.5 py-3 font-normal {isChosen
+                  ? 'border-primary'
+                  : 'hover:bg-muted/40'}"
+              >
+                <div class="min-w-0">
+                  <div class="font-semibold text-sm truncate">{conn.email}</div>
+                  <Badge
+                    variant="secondary"
+                    class="mt-1 text-[10px] uppercase tracking-wider {conn.status ===
+                    'active'
+                      ? 'bg-success/15 text-success'
+                      : 'bg-destructive/15 text-destructive'}"
+                  >
+                    {conn.status === "active" ? "Signed in" : conn.status}
+                  </Badge>
+                </div>
+                <RadioGroup.Item
+                  id="connection-{conn.id}"
+                  value={String(conn.id)}
+                />
+              </Label>
+            {/each}
+          </RadioGroup.Root>
 
           <div class="flex justify-center">
             <Button href="/api/gmail/connect" variant="secondary" size="xs">
