@@ -35,7 +35,7 @@
   let cashModalOpen = $state(false);
   let editAccountModalOpen = $state(false);
   let disconnectTarget = $state<{ id: number; email: string } | null>(null);
-  let deleteTarget = $state<{ id: number; name: string } | null>(null);
+  let deleteTarget = $state<AccountRow | null>(null);
   let autoDiscoverForm: HTMLFormElement;
   let accountTypeFilter = $state<"all" | "savings" | "credit" | "cash">("all");
 
@@ -622,11 +622,7 @@
                           class="text-destructive"
                           type="button"
                           onclick={() =>
-                            activeAccount &&
-                            (deleteTarget = {
-                              id: activeAccount.id,
-                              name: activeAccount.institution,
-                            })}
+                            activeAccount && (deleteTarget = activeAccount)}
                         >
                           <iconify-icon icon="lucide:trash-2" class="text-base"
                           ></iconify-icon>
@@ -857,11 +853,7 @@
                           class="text-destructive"
                           type="button"
                           onclick={() =>
-                            activeAccount &&
-                            (deleteTarget = {
-                              id: activeAccount.id,
-                              name: activeAccount.institution,
-                            })}
+                            activeAccount && (deleteTarget = activeAccount)}
                         >
                           <iconify-icon icon="lucide:trash-2" class="text-base"
                           ></iconify-icon>
@@ -1065,11 +1057,7 @@
                       class="text-destructive"
                       type="button"
                       onclick={() =>
-                        activeAccount &&
-                        (deleteTarget = {
-                          id: activeAccount.id,
-                          name: activeAccount.institution,
-                        })}
+                        activeAccount && (deleteTarget = activeAccount)}
                     >
                       <iconify-icon icon="lucide:trash-2" class="text-lg"
                       ></iconify-icon>
@@ -1405,10 +1393,7 @@
             class="text-destructive"
             onclick={() => {
               if (!editingAccount) return;
-              deleteTarget = {
-                id: editingAccount.id,
-                name: editingAccount.institution,
-              };
+              deleteTarget = editingAccount;
               editAccountModalOpen = false;
             }}
           >
@@ -1475,10 +1460,25 @@
 >
   <Modal.Content class="sm:max-w-sm">
     {#if deleteTarget}
+      {@const isCard = deleteTarget.type === "credit"}
+      {@const kind = isCard
+        ? "credit card"
+        : deleteTarget.type === "cash"
+          ? "cash account"
+          : "savings account"}
       <Modal.Header>
-        <Modal.Title>Delete {deleteTarget.name}?</Modal.Title>
+        <Modal.Title>Delete {kind}?</Modal.Title>
         <Modal.Description>
-          This removes the account and its transactions. This can't be undone.
+          <span class="font-medium text-foreground">
+            {deleteTarget.institution}{deleteTarget.productName
+              ? ` ${deleteTarget.productName}`
+              : ""}{deleteTarget.type === "cash"
+              ? ""
+              : ` **${deleteTarget.accountNo.slice(-4)}`}
+          </span>
+          and all its transactions{deleteTarget.type === "cash"
+            ? ""
+            : " and statements"} will be permanently removed. This can't be undone.
         </Modal.Description>
       </Modal.Header>
       <form

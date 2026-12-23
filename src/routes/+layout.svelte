@@ -150,15 +150,23 @@
       >
         {#each navItems as item}
           {@const active = page.route.id === item.routeId}
-          <Button
-            href={item.href}
-            size="icon-lg"
-            variant={active ? "default" : "ghost"}
-            aria-label={item.label}
-            class="flex-1"
-          >
-            <iconify-icon icon={item.icon} class="text-xl"></iconify-icon>
-          </Button>
+          <Tooltip.Root>
+            <Tooltip.Trigger>
+              {#snippet child({ props })}
+                <Button
+                  {...props}
+                  href={item.href}
+                  size="icon-lg"
+                  variant={active ? "default" : "ghost"}
+                  aria-label={item.label}
+                  class="flex-1"
+                >
+                  <iconify-icon icon={item.icon} class="text-xl"></iconify-icon>
+                </Button>
+              {/snippet}
+            </Tooltip.Trigger>
+            <Tooltip.Content>{item.label}</Tooltip.Content>
+          </Tooltip.Root>
         {/each}
       </div>
     {/if}
