@@ -1,11 +1,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
+  import AreaChart from "#lib/components/AreaChart.svelte";
   import BankLogo from "#lib/components/BankLogo.svelte";
-  import CategoryDonut, {
-    categoryColor,
-  } from "#lib/components/CategoryDonut.svelte";
-  import SparkAreaChart from "#lib/components/SparkAreaChart.svelte";
+  import DonutChart, { chartColor } from "#lib/components/DonutChart.svelte";
   import TransactionItem from "#lib/components/TransactionItem.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
   import { Checkbox } from "#lib/components/ui/checkbox/index.js";
@@ -366,7 +364,7 @@
         </div>
 
         <div class="mt-4 -mx-4 sm:-mx-5 h-36">
-          <SparkAreaChart
+          <AreaChart
             data={netWorthHistory.points}
             yKey="netWorth"
             seriesLabel="Net worth"
@@ -451,8 +449,10 @@
             <div>
               <div class="flex flex-col items-center gap-4">
                 <div class="relative size-36 shrink-0">
-                  <CategoryDonut
+                  <DonutChart
                     data={categoryBreakdown}
+                    labelKey="tag"
+                    valueKey="total"
                     bind:context={pieChartCtx}
                     onSliceClick={(slice) => goto(categoryHref(slice.tag))}
                   />
@@ -496,7 +496,7 @@
                       <span class="flex items-center gap-2 min-w-0">
                         <span
                           class="size-2 rounded-full shrink-0"
-                          style="background: {categoryColor(i)}"
+                          style="background: {chartColor(i)}"
                         ></span>
                         <span class="font-medium truncate">{item.tag}</span>
                       </span>
