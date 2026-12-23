@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { MediaQuery } from "svelte/reactivity";
   import { fly } from "svelte/transition";
   import { deserialize, enhance } from "$app/forms";
   import { afterNavigate, goto, invalidateAll } from "$app/navigation";
@@ -9,13 +8,12 @@
   import { queryParameters, ssp } from "sveltekit-search-params";
   import BankLogo from "#lib/components/BankLogo.svelte";
   import TransactionItem from "#lib/components/TransactionItem.svelte";
+  import * as Modal from "#lib/components/modal/index.js";
   import { Badge } from "#lib/components/ui/badge/index.js";
   import { Button } from "#lib/components/ui/button/index.js";
-  import * as Dialog from "#lib/components/ui/dialog/index.js";
   import { Input } from "#lib/components/ui/input/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
   import * as NativeSelect from "#lib/components/ui/native-select/index.js";
-  import * as Sheet from "#lib/components/ui/sheet/index.js";
   import { Switch } from "#lib/components/ui/switch/index.js";
   import { Textarea } from "#lib/components/ui/textarea/index.js";
   import { formatDate, formatIst } from "#lib/dates.ts";
@@ -27,7 +25,6 @@
   let selectedTrIds = $state<number[]>([]);
   let showDetailsId = $state(0);
   let bulkSheetOpen = $state(false);
-  const isMobile = new MediaQuery("max-width: 639px");
   const detailsTx = $derived(
     data.transactions.find((t) => t.id === showDetailsId),
   );
@@ -894,35 +891,35 @@
       {/each}
     {/if}
 
-    <Sheet.Root
-      open={isMobile.current && bulkSheetOpen && selectedTrIds.length > 0}
+    <Modal.Root
+      mobileOnly
+      open={bulkSheetOpen && selectedTrIds.length > 0}
       onOpenChange={(open) => (bulkSheetOpen = open)}
     >
-      <Sheet.Content
-        side="bottom"
-        showCloseButton={false}
-        class="max-h-[88dvh] overflow-y-auto rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
-      >
+      <Modal.Content showCloseButton={false}>
+        <Modal.Header class="sr-only">
+          <Modal.Title>Bulk actions</Modal.Title>
+        </Modal.Header>
         {@render bulkPanel()}
-      </Sheet.Content>
-    </Sheet.Root>
+      </Modal.Content>
+    </Modal.Root>
 
-    <Sheet.Root
-      open={isMobile.current && !!detailsTx && !selectedTrIds.length}
+    <Modal.Root
+      mobileOnly
+      open={!!detailsTx && !selectedTrIds.length}
       onOpenChange={(open) => {
         if (!open) showDetailsId = 0;
       }}
     >
-      <Sheet.Content
-        side="bottom"
-        showCloseButton={false}
-        class="max-h-[88dvh] overflow-y-auto rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
-      >
+      <Modal.Content showCloseButton={false}>
+        <Modal.Header class="sr-only">
+          <Modal.Title>Transaction details</Modal.Title>
+        </Modal.Header>
         {#if lastDetailsTx}
           {@render detailsPanel(lastDetailsTx, "mobile")}
         {/if}
-      </Sheet.Content>
-    </Sheet.Root>
+      </Modal.Content>
+    </Modal.Root>
   </div>
 </div>
 
@@ -933,11 +930,11 @@
 </datalist>
 
 <!-- Add Manual Transaction Modal -->
-<Dialog.Root bind:open={addModalOpen}>
-  <Dialog.Content class="sm:max-w-md">
-    <Dialog.Header>
-      <Dialog.Title>Add Manual Transaction</Dialog.Title>
-    </Dialog.Header>
+<Modal.Root bind:open={addModalOpen}>
+  <Modal.Content class="sm:max-w-md">
+    <Modal.Header>
+      <Modal.Title>Add Manual Transaction</Modal.Title>
+    </Modal.Header>
     <form
       class="flex flex-col gap-3"
       action="?/add"
@@ -1056,15 +1053,15 @@
 
       <Button class="mt-1" type="submit">Save Transaction</Button>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>
 
 <!-- Filter Modal -->
-<Dialog.Root bind:open={filtersOpen}>
-  <Dialog.Content class="sm:max-w-md">
-    <Dialog.Header>
-      <Dialog.Title>Filter transactions</Dialog.Title>
-    </Dialog.Header>
+<Modal.Root bind:open={filtersOpen}>
+  <Modal.Content class="sm:max-w-md">
+    <Modal.Header>
+      <Modal.Title>Filter transactions</Modal.Title>
+    </Modal.Header>
 
     <div class="flex flex-col gap-4">
       <!-- Source / Accounts -->
@@ -1238,5 +1235,5 @@
         </Button>
       </div>
     </div>
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>

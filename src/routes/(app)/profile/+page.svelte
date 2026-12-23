@@ -2,10 +2,10 @@
   import { enhance } from "$app/forms";
   import { setMode, userPrefersMode } from "mode-watcher";
   import { toast } from "svelte-sonner";
+  import * as Modal from "#lib/components/modal/index.js";
   import * as Avatar from "#lib/components/ui/avatar/index.js";
   import { Badge } from "#lib/components/ui/badge/index.js";
   import { Button } from "#lib/components/ui/button/index.js";
-  import * as Dialog from "#lib/components/ui/dialog/index.js";
   import { Input } from "#lib/components/ui/input/index.js";
   import * as Item from "#lib/components/ui/item/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
@@ -284,15 +284,15 @@
 </div>
 
 <!-- Edit Profile Drawer/Modal -->
-<Dialog.Root bind:open={editProfileOpen}>
-  <Dialog.Content class="sm:max-w-md">
-    <Dialog.Header>
-      <Dialog.Title>Profile</Dialog.Title>
-      <Dialog.Description>
+<Modal.Root bind:open={editProfileOpen}>
+  <Modal.Content class="sm:max-w-md">
+    <Modal.Header>
+      <Modal.Title>Profile</Modal.Title>
+      <Modal.Description>
         Helps auto-unlock password-protected statements for most supported
         banks.
-      </Dialog.Description>
-    </Dialog.Header>
+      </Modal.Description>
+    </Modal.Header>
     <form
       class="flex flex-col gap-3.5"
       action="?/update"
@@ -358,5 +358,5 @@
         </Button>
       </div>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>

@@ -6,10 +6,10 @@
   import { toast } from "svelte-sonner";
   import BankLogo from "#lib/components/BankLogo.svelte";
   import TransactionItem from "#lib/components/TransactionItem.svelte";
+  import * as Modal from "#lib/components/modal/index.js";
   import { Badge } from "#lib/components/ui/badge/index.js";
   import { Button } from "#lib/components/ui/button/index.js";
   import { Checkbox } from "#lib/components/ui/checkbox/index.js";
-  import * as Dialog from "#lib/components/ui/dialog/index.js";
   import { Input } from "#lib/components/ui/input/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
   import * as RadioGroup from "#lib/components/ui/radio-group/index.js";
@@ -1079,25 +1079,25 @@
   {/if}
 </div>
 
-<Dialog.Root
+<Modal.Root
   open={linkCycle !== null}
   onOpenChange={(o) => !o && (linkCycleId = null)}
 >
-  <Dialog.Content class="sm:max-w-md">
+  <Modal.Content class="sm:max-w-md">
     {#if linkCycle}
       {@const hasLinked = linkCandidates.some(
         (t) => t.linkedStatementId === linkCycle.id,
       )}
-      <Dialog.Header>
-        <Dialog.Title>
+      <Modal.Header>
+        <Modal.Title>
           {linkCycle.paid ? "Payments" : "Mark as paid"}
-        </Dialog.Title>
-        <Dialog.Description>
+        </Modal.Title>
+        <Modal.Description>
           Due {formatInr(linkCycle.totalAmountDue)} · Paid {formatInr(
             linkCycle.amountPaid,
           )}
-        </Dialog.Description>
-      </Dialog.Header>
+        </Modal.Description>
+      </Modal.Header>
       <div class="flex min-w-0 flex-col gap-2">
         <p
           class="text-xs font-medium uppercase tracking-wide text-muted-foreground"
@@ -1185,15 +1185,15 @@
         </form>
       {/if}
     {/if}
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>
 
 <!-- Add Cash Modal -->
-<Dialog.Root bind:open={cashModalOpen}>
-  <Dialog.Content class="sm:max-w-sm">
-    <Dialog.Header>
-      <Dialog.Title>Add Cash</Dialog.Title>
-    </Dialog.Header>
+<Modal.Root bind:open={cashModalOpen}>
+  <Modal.Content class="sm:max-w-sm">
+    <Modal.Header>
+      <Modal.Title>Add Cash</Modal.Title>
+    </Modal.Header>
     <form
       class="flex flex-col gap-3"
       action="?/addCash"
@@ -1228,16 +1228,16 @@
       </div>
       <Button class="mt-1" type="submit">Save</Button>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>
 
 <!-- Edit Account Metadata Modal -->
-<Dialog.Root bind:open={editAccountModalOpen}>
-  <Dialog.Content class="sm:max-w-sm">
+<Modal.Root bind:open={editAccountModalOpen}>
+  <Modal.Content class="sm:max-w-sm">
     {#if editingAccount}
-      <Dialog.Header>
-        <Dialog.Title>Edit {editingAccount.institution}</Dialog.Title>
-      </Dialog.Header>
+      <Modal.Header>
+        <Modal.Title>Edit {editingAccount.institution}</Modal.Title>
+      </Modal.Header>
       <form
         id="account-edit-form"
         class="flex flex-col gap-3"
@@ -1377,20 +1377,20 @@
         </div>
       </form>
     {/if}
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>
 
 <!-- Upload Statement PDF Modal -->
-<Dialog.Root bind:open={uploadPdfModalOpen}>
-  <Dialog.Content class="sm:max-w-md">
-    <Dialog.Header>
-      <Dialog.Title>Upload Statement PDF</Dialog.Title>
-      <Dialog.Description>
+<Modal.Root bind:open={uploadPdfModalOpen}>
+  <Modal.Content class="sm:max-w-md">
+    <Modal.Header>
+      <Modal.Title>Upload Statement PDF</Modal.Title>
+      <Modal.Description>
         Your saved <a href="/profile" class="underline hover:text-foreground">
           Profile
         </a> details (DOB & mobile) are used automatically if needed.
-      </Dialog.Description>
-    </Dialog.Header>
+      </Modal.Description>
+    </Modal.Header>
     <form
       class="flex flex-col gap-3"
       action="?/uploadPdf"
@@ -1422,8 +1422,8 @@
 
       <Button class="mt-1" type="submit">Parse Statement</Button>
     </form>
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>
 
 <form
   class="hidden"
@@ -1443,24 +1443,24 @@
 </form>
 
 <!-- Guided Add / Discover Account Drawer & Modal (Fold-inspired) -->
-<Dialog.Root
+<Modal.Root
   bind:open={addAccountOpen}
   onOpenChange={(open) => {
     if (!open && addStep === "loading") discovering = false;
   }}
 >
-  <Dialog.Content class="sm:max-w-lg grid-cols-[minmax(0,1fr)]">
+  <Modal.Content class="sm:max-w-lg grid-cols-[minmax(0,1fr)]">
     {#if addStep === "provider"}
-      <Dialog.Header class="text-center sm:text-left">
+      <Modal.Header class="pe-8 text-center sm:text-left">
         <p
           class="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"
         >
           Before we proceed
         </p>
-        <Dialog.Title class="text-lg">
+        <Modal.Title class="text-lg">
           Who's your bank or card provider?
-        </Dialog.Title>
-      </Dialog.Header>
+        </Modal.Title>
+      </Modal.Header>
 
       <RadioGroup.Root
         bind:value={selectedProviderId}
@@ -1954,5 +1954,5 @@
         {actionableAccounts.length > 0 ? "Done" : "Exit"}
       </Button>
     {/if}
-  </Dialog.Content>
-</Dialog.Root>
+  </Modal.Content>
+</Modal.Root>
