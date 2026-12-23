@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import { fly } from "svelte/transition";
   import { deserialize, enhance } from "$app/forms";
   import { afterNavigate, goto, invalidateAll } from "$app/navigation";
@@ -14,6 +15,7 @@
   import { Input } from "#lib/components/ui/input/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
   import * as NativeSelect from "#lib/components/ui/native-select/index.js";
+  import * as Sheet from "#lib/components/ui/sheet/index.js";
   import { Switch } from "#lib/components/ui/switch/index.js";
   import { Textarea } from "#lib/components/ui/textarea/index.js";
   import { formatDate, formatIst } from "#lib/dates.ts";
@@ -25,6 +27,15 @@
   let selectedTrIds = $state<number[]>([]);
   let showDetailsId = $state(0);
   let bulkSheetOpen = $state(false);
+  const isMobile = new MediaQuery("max-width: 639px");
+  const detailsTx = $derived(
+    data.transactions.find((t) => t.id === showDetailsId),
+  );
+  // Keep the last transaction rendered so the sheet's close animation has content.
+  let lastDetailsTx = $state<(typeof data.transactions)[number]>();
+  $effect(() => {
+    if (detailsTx) lastDetailsTx = detailsTx;
+  });
   $effect(() => {
     if (!selectedTrIds.length) bulkSheetOpen = false;
   });
@@ -234,7 +245,7 @@
     </Button>
   </div>
 
-  <div class="flex flex-col lg:flex-row gap-4 w-full items-start">
+  <div class="flex flex-col sm:flex-row gap-4 w-full items-start">
     <div class="flex flex-col w-full min-w-0 gap-3">
       <!-- Search + filter modal trigger -->
       <div
@@ -797,9 +808,7 @@
               </div>
             {/if}
 
-            <label
-              class="flex items-center justify-between gap-2 cursor-pointer"
-            >
+            <Label class="justify-between">
               <span
                 class="flex items-center gap-1.5 text-xs text-muted-foreground"
               >
@@ -823,7 +832,7 @@
                   }
                 }}
               />
-            </label>
+            </Label>
 
             <div class="flex flex-col gap-1.5 border-t pt-4">
               <Label for="txn-notes">Notes</Label>
@@ -857,7 +866,7 @@
     <!-- Desktop sticky side panel -->
     {#if selectedTrIds.length}
       <div
-        class="hidden lg:flex bg-card flex-col gap-2 w-96 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto shrink-0"
+        class="hidden sm:flex bg-card flex-col gap-2 w-96 max-w-1/2 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto shrink-0"
         in:fly={{ y: 24, duration: 150 }}
       >
         {@render bulkPanel()}
@@ -866,56 +875,54 @@
       {#if !bulkSheetOpen}
         <Button
           size="lg"
-          class="lg:hidden fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 shadow-2xl"
+          variant="outline"
+          class="sm:hidden fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 rounded-full shadow-2xl"
           onclick={() => (bulkSheetOpen = true)}
         >
           {selectedTrIds.length} selected
           <iconify-icon icon="lucide:chevron-up"></iconify-icon>
         </Button>
-      {:else}
-        <div
-          class="lg:hidden fixed inset-0 z-50 bg-overlay backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
-          role="presentation"
-          onclick={(e) => {
-            if (e.target === e.currentTarget) bulkSheetOpen = false;
-          }}
-        >
-          <div
-            class="bg-card border-t sm:border rounded-t-3xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl"
-          >
-            <div
-              class="sm:hidden mx-auto -mt-2 mb-2.5 h-1.5 w-10 rounded-full bg-muted-foreground/25"
-            ></div>
-            {@render bulkPanel()}
-          </div>
-        </div>
       {/if}
     {:else}
       {#each data.transactions.filter((t) => t.id === showDetailsId) as t (t.id)}
         <div
-          class="hidden lg:flex bg-card flex-col w-96 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto shrink-0"
+          class="hidden sm:flex bg-card flex-col w-96 max-w-1/2 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto shrink-0"
           in:fly={{ y: 24, duration: 150 }}
         >
           {@render detailsPanel(t, "desktop")}
         </div>
-        <div
-          class="lg:hidden fixed inset-0 z-50 bg-overlay backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4"
-          role="presentation"
-          onclick={(e) => {
-            if (e.target === e.currentTarget) showDetailsId = 0;
-          }}
-        >
-          <div
-            class="bg-card border-t sm:border rounded-t-3xl sm:rounded-xl w-full sm:max-w-md max-h-[88dvh] overflow-y-auto p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5 shadow-2xl"
-          >
-            <div
-              class="sm:hidden mx-auto -mt-2 mb-2.5 h-1.5 w-10 rounded-full bg-muted-foreground/25"
-            ></div>
-            {@render detailsPanel(t, "mobile")}
-          </div>
-        </div>
       {/each}
     {/if}
+
+    <Sheet.Root
+      open={isMobile.current && bulkSheetOpen && selectedTrIds.length > 0}
+      onOpenChange={(open) => (bulkSheetOpen = open)}
+    >
+      <Sheet.Content
+        side="bottom"
+        showCloseButton={false}
+        class="max-h-[88dvh] overflow-y-auto rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+      >
+        {@render bulkPanel()}
+      </Sheet.Content>
+    </Sheet.Root>
+
+    <Sheet.Root
+      open={isMobile.current && !!detailsTx && !selectedTrIds.length}
+      onOpenChange={(open) => {
+        if (!open) showDetailsId = 0;
+      }}
+    >
+      <Sheet.Content
+        side="bottom"
+        showCloseButton={false}
+        class="max-h-[88dvh] overflow-y-auto rounded-t-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+      >
+        {#if lastDetailsTx}
+          {@render detailsPanel(lastDetailsTx, "mobile")}
+        {/if}
+      </Sheet.Content>
+    </Sheet.Root>
   </div>
 </div>
 
