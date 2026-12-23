@@ -1,12 +1,11 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
-  import { PieChart } from "layerchart";
+  import AreaChart from "#lib/components/AreaChart.svelte";
   import BankLogo from "#lib/components/BankLogo.svelte";
-  import SparkAreaChart from "#lib/components/SparkAreaChart.svelte";
+  import DonutChart, { chartColor } from "#lib/components/DonutChart.svelte";
   import TransactionItem from "#lib/components/TransactionItem.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
-  import * as Chart from "#lib/components/ui/chart/index.js";
   import { Checkbox } from "#lib/components/ui/checkbox/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
   import * as NativeSelect from "#lib/components/ui/native-select/index.js";
@@ -201,15 +200,6 @@
   );
   const netFlow = $derived(incoming - outgoing);
 
-  const CATEGORY_COLORS = [
-    "var(--chart-1)",
-    "var(--chart-2)",
-    "var(--chart-3)",
-    "var(--chart-4)",
-    "var(--chart-5)",
-    "var(--chart-6)",
-  ];
-
   const categoryBreakdown = $derived.by(() => {
     const map = new Map<string, number>();
     for (const r of filteredCashflow) {
@@ -230,10 +220,9 @@
             },
           ]
         : sorted;
-    return grouped.map((item, i) => ({
+    return grouped.map((item) => ({
       ...item,
       pct: outgoing ? Math.round((item.total / outgoing) * 100) : 0,
-      color: CATEGORY_COLORS[i % CATEGORY_COLORS.length],
     }));
   });
 
@@ -250,15 +239,6 @@
     const tag = hoveredCategoryTag ?? pieChartCtx?.tooltip?.data?.tag ?? null;
     return tag ? (categoryBreakdown.find((c) => c.tag === tag) ?? null) : null;
   });
-
-  const categoryChartConfig = $derived(
-    Object.fromEntries(
-      categoryBreakdown.map((item) => [
-        item.tag,
-        { label: item.tag, color: item.color },
-      ]),
-    ) satisfies Chart.ChartConfig,
-  );
 </script>
 
 <div class="flex flex-col gap-5 py-2 lg:grid lg:grid-cols-12 lg:items-start">
@@ -384,7 +364,7 @@
         </div>
 
         <div class="mt-4 -mx-4 sm:-mx-5 h-36">
-          <SparkAreaChart
+          <AreaChart
             data={netWorthHistory.points}
             yKey="netWorth"
             seriesLabel="Net worth"
@@ -469,59 +449,13 @@
             <div>
               <div class="flex flex-col items-center gap-4">
                 <div class="relative size-36 shrink-0">
-                  <Chart.Container
-                    config={categoryChartConfig}
-                    class="size-full aspect-square"
-                  >
-                    <PieChart
-                      bind:context={pieChartCtx}
-                      data={categoryBreakdown}
-                      key="tag"
-                      label="tag"
-                      value="total"
-                      c="color"
-                      innerRadius={0.68}
-                      cornerRadius={categoryBreakdown.length > 1 ? 4 : 0}
-                      padAngle={categoryBreakdown.length > 1 ? 0.03 : 0}
-                      props={{
-                        arc: {
-                          class:
-                            "cursor-pointer transition-opacity duration-150",
-                        },
-                      }}
-                      onArcClick={(_e, { data: slice }) => {
-                        if (slice?.tag) goto(categoryHref(slice.tag));
-                      }}
-                    >
-                      {#snippet tooltip({ context })}
-                        <Chart.Tooltip hideLabel>
-                          {#snippet formatter({ value })}
-                            {@const row = context.tooltip.data}
-                            <div
-                              class="flex flex-1 items-center justify-between gap-4 leading-none"
-                            >
-                              <span
-                                class="flex items-center gap-1.5 text-muted-foreground"
-                              >
-                                <span
-                                  class="size-2 rounded-full shrink-0"
-                                  style="background: {row?.color ??
-                                    'var(--primary)'}"
-                                ></span>
-                                {row?.tag ?? "Spent"}
-                              </span>
-                              <span
-                                class="font-mono font-medium text-foreground tabular-nums"
-                              >
-                                {formatInr(Number(value ?? 0))} ({row?.pct ??
-                                  0}%)
-                              </span>
-                            </div>
-                          {/snippet}
-                        </Chart.Tooltip>
-                      {/snippet}
-                    </PieChart>
-                  </Chart.Container>
+                  <DonutChart
+                    data={categoryBreakdown}
+                    labelKey="tag"
+                    valueKey="total"
+                    bind:context={pieChartCtx}
+                    onSliceClick={(slice) => goto(categoryHref(slice.tag))}
+                  />
                   <div
                     class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-3"
                   >
@@ -548,7 +482,7 @@
                 </div>
 
                 <div class="w-full min-w-0 flex flex-col gap-1">
-                  {#each categoryBreakdown as item}
+                  {#each categoryBreakdown as item, i}
                     <Button
                       href={categoryHref(item.tag)}
                       variant={activeCategory?.tag === item.tag
@@ -562,7 +496,7 @@
                       <span class="flex items-center gap-2 min-w-0">
                         <span
                           class="size-2 rounded-full shrink-0"
-                          style="background: {item.color}"
+                          style="background: {chartColor(i)}"
                         ></span>
                         <span class="font-medium truncate">{item.tag}</span>
                       </span>

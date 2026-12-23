@@ -2,7 +2,12 @@
   lang="ts"
   generics="T extends Record<string, any> & { label: string; tick?: string }"
 >
-  import { Area, AreaChart, Axis, LinearGradient } from "layerchart";
+  import {
+    Area,
+    Axis,
+    AreaChart as LcAreaChart,
+    LinearGradient,
+  } from "layerchart";
   import * as Chart from "#lib/components/ui/chart/index.js";
   import { formatInr } from "#lib/index.ts";
 
@@ -62,7 +67,7 @@
 </script>
 
 <Chart.Container config={chartConfig} class={className}>
-  <AreaChart
+  <LcAreaChart
     bind:context={chartCtx}
     data={chartPoints}
     x="idx"
@@ -144,5 +149,5 @@
         {/snippet}
       </Chart.Tooltip>
     {/snippet}
-  </AreaChart>
+  </LcAreaChart>
 </Chart.Container>
