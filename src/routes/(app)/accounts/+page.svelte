@@ -13,7 +13,7 @@
   import { Input } from "#lib/components/ui/input/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
   import { Switch } from "#lib/components/ui/switch/index.js";
-  import { formatDate, indiaDayStart } from "#lib/dates.ts";
+  import { addDays, formatDate, indiaDayStart } from "#lib/dates.ts";
   import { formatInr } from "#lib/index.ts";
   import {
     ALL_STATEMENTS_QUERY,
@@ -199,6 +199,14 @@
       activeLatestCycle.totalAmountDue > 0
       ? activeLatestCycle
       : null,
+  );
+  const unbilled = $derived(
+    activeAccount ? (data.unbilled[activeAccount.id] ?? 0) : 0,
+  );
+  const billedDue = $derived(
+    unpaidCycle
+      ? Math.max(0, unpaidCycle.totalAmountDue - unpaidCycle.amountPaid)
+      : 0,
   );
   // shortcut: next statement = one month after the latest one ended; the card's real statement day would make it exact.
   const nextStatement = $derived.by(() => {
@@ -755,7 +763,7 @@
         {/if}
       {:else if activeAccount.type === "credit"}
         <div class="bg-card rounded-xl border shadow-sm overflow-hidden">
-          <div class="grid grid-cols-2 sm:grid-cols-4">
+          <div class="grid grid-cols-2 sm:grid-cols-5">
             <div class="p-4 sm:p-5 border-b border-r sm:border-b-0">
               <div class="text-xs font-medium text-muted-foreground">Limit</div>
               <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
@@ -772,36 +780,47 @@
                 Billed
               </div>
               <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
-                {formatInr(activeAccount.balance ?? 0)}
+                {formatInr(billedDue)}
               </div>
               <div class="text-xs text-muted-foreground mt-1">
-                {#if activeLatestCycle?.minimumAmountDue != null}
-                  Min due {formatInr(activeLatestCycle.minimumAmountDue)}
+                {#if unpaidCycle?.minimumAmountDue != null}
+                  Min due {formatInr(unpaidCycle.minimumAmountDue)}
                 {:else}
-                  Statement due
+                  Unpaid dues
                 {/if}
               </div>
             </div>
-            <div class="p-4 sm:p-5 border-r sm:border-r-0">
+            <div class="p-4 sm:p-5 border-r sm:border-b-0">
+              <div class="text-xs font-medium text-muted-foreground">
+                Unbilled
+              </div>
+              <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
+                {formatInr(unbilled)}
+              </div>
+              <div class="text-xs text-muted-foreground mt-1">
+                {#if activeLatestCycle?.periodEnd}
+                  Since {formatDate(addDays(activeLatestCycle.periodEnd, 1))}
+                {:else}
+                  Not yet billed
+                {/if}
+              </div>
+            </div>
+            <div class="p-4 sm:p-5 sm:border-r">
               <div class="text-xs font-medium text-muted-foreground">Left</div>
               <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
-                {activeAccount.availableLimit !== null
-                  ? formatInr(activeAccount.availableLimit)
+                {activeAccount.creditLimit !== null
+                  ? formatInr(activeAccount.creditLimit - billedDue - unbilled)
                   : "—"}
               </div>
               <div class="text-xs text-muted-foreground mt-1">
-                {activeAccount.creditLimit &&
-                activeAccount.availableLimit !== null
-                  ? `${Math.round((Math.max(0, activeAccount.creditLimit - activeAccount.availableLimit) / activeAccount.creditLimit) * 100)}% used`
-                  : "Balance"}
+                {activeAccount.creditLimit
+                  ? `${Math.round((Math.max(0, billedDue + unbilled) / activeAccount.creditLimit) * 100)}% used`
+                  : "Limit unknown"}
               </div>
-              {#if activeAccount.availableLimit !== null && activeAccount.lastSyncedAt}
-                <div class="text-xs text-muted-foreground">
-                  Updated {formatDate(activeAccount.lastSyncedAt)}
-                </div>
-              {/if}
             </div>
-            <div class="p-4 sm:p-5 flex flex-col justify-between sm:border-l">
+            <div
+              class="p-4 sm:p-5 flex flex-col justify-between border-t sm:border-t-0 col-span-2 sm:col-span-1"
+            >
               <div>
                 <div class="text-xs font-medium text-muted-foreground truncate">
                   {activeAccount.productName || activeAccount.institution}

@@ -3,6 +3,7 @@ import {
   and,
   desc,
   eq,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -129,6 +130,7 @@ export const load = async ({ locals }) => {
       gmailConnections: [],
       accountTransactions: [],
       cardCycles: [],
+      unbilled: {} as Record<number, number>,
       hasAccounts: false,
     };
 
@@ -152,6 +154,18 @@ export const load = async ({ locals }) => {
     .where(eq(transactionTable.userId, userId))
     .as("ranked");
 
+  const latestEnd = db
+    .select({
+      accountId: accountStatementTable.accountId,
+      end: sql<string | null>`max(${accountStatementTable.periodEnd})`.as(
+        "end",
+      ),
+    })
+    .from(accountStatementTable)
+    .where(eq(accountStatementTable.userId, userId))
+    .groupBy(accountStatementTable.accountId)
+    .as("latest_end");
+
   // One parallel batch: statements filter on accounts through a subquery instead of waiting for the account ids first.
   const [
     accounts,
@@ -159,6 +173,7 @@ export const load = async ({ locals }) => {
     hasStatementAccounts,
     accountTransactions,
     cardCycles,
+    unbilledRows,
   ] = await Promise.all([
     loadAccounts(userId),
     db
@@ -227,6 +242,28 @@ export const load = async ({ locals }) => {
         desc(accountStatementTable.periodEnd),
         desc(accountStatementTable.id),
       ),
+    // Spend since each account's latest statement ended; 'Credit Bill' rows are payments, which the cycle's paid state already covers.
+    db
+      .select({
+        accountId: transactionTable.accountId,
+        spent: sql<number>`coalesce(sum(-${transactionTable.amount}), 0)::float`,
+      })
+      .from(transactionTable)
+      .leftJoin(latestEnd, eq(latestEnd.accountId, transactionTable.accountId))
+      .where(
+        and(
+          eq(transactionTable.userId, userId),
+          sql`${transactionTable.tag} is distinct from 'Credit Bill'`,
+          or(
+            isNull(latestEnd.end),
+            gte(
+              transactionTable.createdAt,
+              sql`((${latestEnd.end}::date + 1)::timestamp at time zone 'Asia/Kolkata')`,
+            ),
+          ),
+        ),
+      )
+      .groupBy(transactionTable.accountId),
   ]);
 
   // shortcut: assumes no missing statements in between, so a gap widens the range; parse it from the PDF if that matters.
@@ -243,6 +280,9 @@ export const load = async ({ locals }) => {
     gmailConnections,
     accountTransactions,
     cardCycles,
+    unbilled: Object.fromEntries(
+      unbilledRows.map((r) => [r.accountId, r.spent]),
+    ) as Record<number, number>,
     hasAccounts: hasStatementAccounts.length > 0,
   };
 };
