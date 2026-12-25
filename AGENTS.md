@@ -45,4 +45,3 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 - Never use opacity to dim text or icons; change the text colour instead (e.g. `text-muted-foreground`), because opacity also fades children like bank logos. Opacity is only for real states (disabled, blur, overlays, loading).
 - Colours: only semantic tokens (`text-muted-foreground`, `bg-success/15 text-success`, `text-warning`, `text-info`, `bg-overlay`, `chart-N`, etc., defined in `src/routes/app.css`). Never raw palette colours (`emerald-600`), hex values, `dark:` colour pairs, `text-white` or `bg-black`. Add a token if none fits.
 - Popups: use `#lib/components/modal` (`Modal.Root/Content/Header/Title/Description`), never `Dialog.*` or `Sheet.*` directly in pages. It renders a bottom Sheet below `sm` and a Dialog from `sm` up. Keep `ui/dialog` and `ui/sheet` stock.
-- Use the stock `Tooltip` for hints. No per-page tap handling or separate desktop and mobile state.
