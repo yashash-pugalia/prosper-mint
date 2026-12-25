@@ -1,4 +1,4 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { Tx } from "#lib/server/accounts.ts";
 import { db } from "#lib/server/db.ts";
 import {
@@ -47,7 +47,18 @@ export async function syncStatementPaid(ids: (number | null | undefined)[]) {
         total: sql<number>`coalesce(sum(abs(${transactionTable.amount})), 0)::float`,
       })
       .from(transactionTable)
-      .where(eq(transactionTable.linkedStatementId, id));
+      .innerJoin(
+        accountStatementTable,
+        eq(transactionTable.linkedStatementId, accountStatementTable.id),
+      )
+      // A payment dated on or before the statement's end is already in its balance.
+      .where(
+        and(
+          eq(accountStatementTable.id, id),
+          sql`(${transactionTable.createdAt} at time zone 'Asia/Kolkata')::date
+            > coalesce(${accountStatementTable.periodEnd}, '-infinity')`,
+        ),
+      );
     await db.transaction((tx) => setStatementPaid(tx, id, total));
   }
 }
