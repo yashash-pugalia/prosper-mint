@@ -765,7 +765,7 @@
               <input type="hidden" name="accountId" value={t.accountId} />
             {/if}
 
-            {#if data.ccStatements.length > 0}
+            {#if t.tag === "Credit Bill" && data.ccStatements.length > 0}
               <div class="flex flex-col gap-1">
                 <Label for="txn-cc">Credit card bill paid (optional)</Label>
                 <NativeSelect.Root

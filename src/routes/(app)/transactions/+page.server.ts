@@ -199,7 +199,9 @@ export const actions = {
     const notes = formData.get("notes")?.toString();
     const tag = formData.get("tag")?.toString() || null;
     const linkedRaw = formData.get("linkedStatementId")?.toString() || "";
-    const linkedStatementId = linkedRaw ? Number(linkedRaw) : null;
+    // Only a Credit Bill can pay a statement, so retagging drops the link.
+    const linkedStatementId =
+      tag === "Credit Bill" && linkedRaw ? Number(linkedRaw) : null;
     const excludeFromCashflow =
       formData.get("excludeFromCashflow") === "on" ||
       linkedStatementId !== null;
@@ -217,8 +219,8 @@ export const actions = {
       );
     if (!ownedAccount) return fail(400, { message: "Account not found." });
     if (
-      linkedRaw &&
-      (!Number.isInteger(linkedStatementId) || linkedStatementId! <= 0)
+      linkedStatementId !== null &&
+      (!Number.isInteger(linkedStatementId) || linkedStatementId <= 0)
     ) {
       return fail(400, { message: "Invalid linked statement." });
     }
@@ -294,15 +296,21 @@ export const actions = {
     else if (actionType === "include") patch.excludeFromCashflow = false;
     else return fail(400, { message: "Unknown bulk action." });
 
-    await db
-      .update(transactionTable)
-      .set(patch)
-      .where(
-        and(
-          eq(transactionTable.userId, userId),
-          inArray(transactionTable.id, ids),
-        ),
-      );
+    const selected = and(
+      eq(transactionTable.userId, userId),
+      inArray(transactionTable.id, ids),
+    );
+    const unlink = patch.tag !== undefined && patch.tag !== "Credit Bill";
+    const linked = unlink
+      ? await db
+          .select({ id: transactionTable.linkedStatementId })
+          .from(transactionTable)
+          .where(selected)
+      : [];
+    if (unlink) patch.linkedStatementId = null;
+
+    await db.update(transactionTable).set(patch).where(selected);
+    await syncStatementPaid(linked.map((t) => t.id));
 
     return { message: `Updated ${ids.length} transaction(s).` };
   },
