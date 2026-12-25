@@ -16,12 +16,11 @@
   import { Switch } from "#lib/components/ui/switch/index.js";
   import * as Tooltip from "#lib/components/ui/tooltip/index.js";
   import { formatDate, indiaDayStart } from "#lib/dates.ts";
-  import { formatInr } from "#lib/index.ts";
+  import { formatInr, isPaid } from "#lib/index.ts";
   import {
     ALL_STATEMENTS_QUERY,
     STATEMENT_PROVIDERS,
   } from "#lib/institutions.ts";
-  import { isPaid } from "#lib/statements.ts";
   import { SUPPORT_EMAIL } from "#lib/support.ts";
 
   let { data, form } = $props();

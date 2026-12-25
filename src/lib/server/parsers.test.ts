@@ -10,6 +10,7 @@ import {
   statementProviderQuery,
 } from "#lib/institutions.ts";
 import { inferTransactionMeta } from "../categories";
+import { isPaid } from "../index";
 import { buildMonthlyCashSeries } from "../monthlyCash";
 import { verifyCronRequest } from "./cronAuth";
 import { decryptSecret, encryptSecret } from "./crypto";
@@ -1183,4 +1184,10 @@ test("institution registry: logos exist, inference, senders and Add Account prov
     }),
     [],
   );
+});
+
+test("counts a card bill as paid when less than ₹1 is short", () => {
+  const bill = { statementBalance: 415.8 };
+  assert.equal(isPaid({ ...bill, amountPaid: 414.81 }), true);
+  assert.equal(isPaid({ ...bill, amountPaid: 414.8 }), false);
 });

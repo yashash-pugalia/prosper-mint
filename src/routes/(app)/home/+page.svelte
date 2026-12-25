@@ -10,8 +10,7 @@
   import { Label } from "#lib/components/ui/label/index.js";
   import * as NativeSelect from "#lib/components/ui/native-select/index.js";
   import { formatDate, formatIst, indiaDate } from "#lib/dates.ts";
-  import { formatInr } from "#lib/index.ts";
-  import { isPaid } from "#lib/statements.ts";
+  import { formatInr, isPaid } from "#lib/index.ts";
 
   let { data } = $props();
 
