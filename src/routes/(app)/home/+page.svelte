@@ -10,7 +10,7 @@
   import { Label } from "#lib/components/ui/label/index.js";
   import * as NativeSelect from "#lib/components/ui/native-select/index.js";
   import { formatDate, formatIst, indiaDate } from "#lib/dates.ts";
-  import { formatInr } from "#lib/index.ts";
+  import { formatInr, isPaid } from "#lib/index.ts";
 
   let { data } = $props();
 
@@ -83,10 +83,7 @@
             if (statement.accountId !== account.id || !statement.periodEnd)
               continue;
             if (statement.periodEnd.slice(0, 7) > ym) break;
-            balance =
-              account.type === "credit"
-                ? statement.totalAmountDue
-                : statement.closingBalance;
+            balance = statement.statementBalance;
           }
         }
         if (balance === null || !Number.isFinite(balance)) continue;
@@ -155,14 +152,11 @@
 
   const latestCardDues = $derived(
     data.latestCardStatements
-      .filter((statement) => !statement.paid && statement.totalAmountDue > 0)
+      .filter((statement) => !isPaid(statement))
       .sort((a, b) => (b.dueDate ?? "").localeCompare(a.dueDate ?? "")),
   );
-  const totalCardDue = $derived(
-    latestCardDues.reduce(
-      (sum, statement) => sum + statement.totalAmountDue,
-      0,
-    ),
+  const totalCardOwed = $derived(
+    creditCards.reduce((sum, card) => sum + Math.max(0, card.balance), 0),
   );
 
   const filteredCashflow = $derived(
@@ -331,11 +325,11 @@
               <iconify-icon icon="lucide:credit-card" class="text-xl shrink-0"
               ></iconify-icon>
               <span class="text-xs font-semibold">
-                Cards Due ({latestCardDues.length})
+                CC Outstanding ({creditCards.length})
               </span>
             </Label>
             <Button variant="link" size="sm" href="/accounts" class="shrink-0">
-              -{formatInr(totalCardDue)}
+              -{formatInr(totalCardOwed)}
             </Button>
           </div>
         {/if}
@@ -567,7 +561,7 @@
                   </div>
                 </div>
                 <span class="font-semibold tabular-nums shrink-0">
-                  {formatInr(cycle.totalAmountDue)}
+                  {formatInr((cycle.statementBalance ?? 0) - cycle.amountPaid)}
                 </span>
               </div>
             {/if}

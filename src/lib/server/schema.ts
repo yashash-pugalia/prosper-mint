@@ -119,11 +119,10 @@ export const accountStatementTable = pgTable(
     periodStart: date("periodStart", { mode: "string" }),
     periodEnd: date("periodEnd", { mode: "string" }),
     dueDate: date("dueDate", { mode: "string" }),
-    totalAmountDue: money("totalAmountDue").default(0).notNull(),
     minimumAmountDue: money("minimumAmountDue"),
-    closingBalance: money("closingBalance"),
+    // Savings: closing balance. Credit: total amount due.
+    statementBalance: money("statementBalance"),
     amountPaid: money("amountPaid").default(0).notNull(),
-    paid: boolean("paid").default(false).notNull(),
     source: text("source")
       .$type<"email" | "upload">()
       .default("email")

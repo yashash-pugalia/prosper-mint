@@ -2,6 +2,7 @@ import { and, eq, gte, inArray, like, lte, max } from "drizzle-orm";
 import { addDays, indiaDate, indiaDayStart } from "#lib/dates.ts";
 import { inferInstitution } from "#lib/institutions.ts";
 import { type AccountKind, senderFor } from "#lib/institutions.ts";
+import { moveBalance, resetToStatement } from "./accounts";
 import { encryptSecret } from "./crypto";
 import { db } from "./db";
 import {
@@ -116,7 +117,7 @@ function isNewerStatement(
   return incomingDate >= existingDate;
 }
 
-/** Finds a matching account for a parsed statement or creates a new one, updating balances when newer. */
+/** Finds a matching account for a parsed statement or creates a new one; the balance moves when the statement is saved. */
 export async function findOrCreateStatementAccount(opts: {
   userId: number;
   item: ParsedAccountCandidate;
@@ -141,7 +142,6 @@ export async function findOrCreateStatementAccount(opts: {
       .set({
         ...(shouldUpdateBalance
           ? {
-              balance: opts.item.balance,
               creditLimit: opts.item.creditLimit ?? match.creditLimit,
             }
           : {}),
@@ -241,111 +241,129 @@ export async function persistStatementRecordAndPdf(opts: {
     savedPdf = true;
   }
 
-  if (existing) {
-    if ((storageKey && !existing.storageKey) || (sha256 && !existing.sha256)) {
-      await db
-        .update(accountStatementTable)
-        .set({
-          storageKey: existing.storageKey ?? storageKey,
-          sha256: existing.sha256 ?? (existingBySha ? existing.sha256 : sha256),
-          filename: existing.filename ?? opts.filename ?? null,
-        })
-        .where(eq(accountStatementTable.id, existing.id));
-    }
-  } else {
-    await db.insert(accountStatementTable).values({
-      userId: opts.userId,
-      accountId: opts.accountId,
-      periodEnd: opts.parsed.periodEnd ?? null,
-      periodStart: opts.parsed.periodStart ?? null,
-      dueDate: opts.parsed.dueDate ?? null,
-      totalAmountDue:
-        opts.parsed.type === "credit" ? (opts.parsed.balance ?? 0) : 0,
-      minimumAmountDue: opts.parsed.minimumDue ?? null,
-      closingBalance:
-        opts.parsed.type === "savings" ? (opts.parsed.balance ?? null) : null,
-      source: opts.source,
-      gmailConnectionId: opts.gmailConnectionId ?? null,
-      gmailMessageId: opts.gmailMessageId ?? null,
-      filename: opts.filename ?? null,
-      storageKey,
-      sha256,
-    });
-  }
+  // Only a statement not seen before that ends later than every saved one replaces the balance.
+  const previousEnd = (await latestStatementEnds([opts.accountId])).get(
+    opts.accountId,
+  );
+  const isNewLatest =
+    !existing &&
+    !!opts.parsed.periodEnd &&
+    (!previousEnd || opts.parsed.periodEnd > previousEnd);
 
   let importedTxns = 0;
-  const txnPrefix = opts.gmailMessageId ?? (sha256 ? `upload:${sha256}` : null);
-  if (opts.parsed.transactions?.length && txnPrefix) {
-    const transactionDates = opts.parsed.transactions
-      .map((txn) => indiaDate(new Date(txn.date)))
-      .sort();
-    const minDate = transactionDates[0];
-    const maxDate = transactionDates[transactionDates.length - 1];
-    const alerts = await db
-      .select({
-        id: transactionTable.id,
-        amount: transactionTable.amount,
-        createdAt: transactionTable.createdAt,
-        merchant: transactionTable.merchant,
-      })
-      .from(transactionTable)
-      .where(
-        and(
-          eq(transactionTable.accountId, opts.accountId),
-          like(transactionTable.gmailMessageId, "alert:%"),
-          gte(transactionTable.createdAt, indiaDayStart(minDate)),
-          lte(
-            transactionTable.createdAt,
-            new Date(indiaDayStart(maxDate).getTime() + 86_400_000 - 1),
-          ),
-        ),
-      );
-    const rows: (typeof transactionTable.$inferInsert)[] = [];
-    const alertUpdates: Promise<unknown>[] = [];
-    for (const [idx, t] of opts.parsed.transactions.entries()) {
-      const alertIndex = alerts.findIndex(
-        (alert) =>
-          indiaDate(alert.createdAt) === indiaDate(new Date(t.date)) &&
-          Math.round(alert.amount * 100) === Math.round(t.amount * 100) &&
-          sameMerchant(alert.merchant, t.merchant),
-      );
-      if (alertIndex >= 0) {
-        const [alert] = alerts.splice(alertIndex, 1);
-        alertUpdates.push(
-          db
-            .update(transactionTable)
-            .set({
-              amount: t.amount,
-              createdAt: new Date(t.date),
-              merchant: t.merchant,
-            })
-            .where(eq(transactionTable.id, alert.id)),
-        );
-        continue;
+  // One transaction: a half-saved statement would be skipped by the next sync.
+  await db.transaction(async (tx) => {
+    if (existing) {
+      if (
+        (storageKey && !existing.storageKey) ||
+        (sha256 && !existing.sha256)
+      ) {
+        await tx
+          .update(accountStatementTable)
+          .set({
+            storageKey: existing.storageKey ?? storageKey,
+            sha256:
+              existing.sha256 ?? (existingBySha ? existing.sha256 : sha256),
+            filename: existing.filename ?? opts.filename ?? null,
+          })
+          .where(eq(accountStatementTable.id, existing.id));
       }
-      rows.push({
-        amount: t.amount,
-        accountId: opts.accountId,
+    } else {
+      await tx.insert(accountStatementTable).values({
         userId: opts.userId,
-        createdAt: new Date(t.date),
-        merchant: t.merchant,
-        tag: t.tag ?? null,
-        excludeFromCashflow: Boolean(t.excludeFromCashflow),
+        accountId: opts.accountId,
+        periodEnd: opts.parsed.periodEnd ?? null,
+        periodStart: opts.parsed.periodStart ?? null,
+        dueDate: opts.parsed.dueDate ?? null,
+        minimumAmountDue: opts.parsed.minimumDue ?? null,
+        statementBalance:
+          opts.parsed.balance ?? (opts.parsed.type === "credit" ? 0 : null),
         source: opts.source,
         gmailConnectionId: opts.gmailConnectionId ?? null,
-        gmailMessageId: `${txnPrefix}:${idx}`,
+        gmailMessageId: opts.gmailMessageId ?? null,
+        filename: opts.filename ?? null,
+        storageKey,
+        sha256,
       });
     }
-    await Promise.all(alertUpdates);
-    if (rows.length) {
-      const inserted = await db
-        .insert(transactionTable)
-        .values(rows)
-        .onConflictDoNothing({ target: transactionTable.gmailMessageId })
-        .returning({ id: transactionTable.id });
-      importedTxns = inserted.length;
+
+    const txnPrefix =
+      opts.gmailMessageId ?? (sha256 ? `upload:${sha256}` : null);
+    if (opts.parsed.transactions?.length && txnPrefix) {
+      const transactionDates = opts.parsed.transactions
+        .map((txn) => indiaDate(new Date(txn.date)))
+        .sort();
+      const minDate = transactionDates[0];
+      const maxDate = transactionDates[transactionDates.length - 1];
+      const alerts = await tx
+        .select({
+          id: transactionTable.id,
+          amount: transactionTable.amount,
+          createdAt: transactionTable.createdAt,
+          merchant: transactionTable.merchant,
+        })
+        .from(transactionTable)
+        .where(
+          and(
+            eq(transactionTable.accountId, opts.accountId),
+            like(transactionTable.gmailMessageId, "alert:%"),
+            gte(transactionTable.createdAt, indiaDayStart(minDate)),
+            lte(
+              transactionTable.createdAt,
+              new Date(indiaDayStart(maxDate).getTime() + 86_400_000 - 1),
+            ),
+          ),
+        );
+      const rows: (typeof transactionTable.$inferInsert)[] = [];
+      const alertUpdates: Promise<unknown>[] = [];
+      for (const [idx, t] of opts.parsed.transactions.entries()) {
+        const alertIndex = alerts.findIndex(
+          (alert) =>
+            indiaDate(alert.createdAt) === indiaDate(new Date(t.date)) &&
+            Math.round(alert.amount * 100) === Math.round(t.amount * 100) &&
+            sameMerchant(alert.merchant, t.merchant),
+        );
+        if (alertIndex >= 0) {
+          const [alert] = alerts.splice(alertIndex, 1);
+          alertUpdates.push(
+            tx
+              .update(transactionTable)
+              .set({
+                amount: t.amount,
+                createdAt: new Date(t.date),
+                merchant: t.merchant,
+              })
+              .where(eq(transactionTable.id, alert.id)),
+          );
+          continue;
+        }
+        rows.push({
+          amount: t.amount,
+          accountId: opts.accountId,
+          userId: opts.userId,
+          createdAt: new Date(t.date),
+          merchant: t.merchant,
+          tag: t.tag ?? null,
+          excludeFromCashflow: Boolean(t.excludeFromCashflow),
+          source: opts.source,
+          gmailConnectionId: opts.gmailConnectionId ?? null,
+          gmailMessageId: `${txnPrefix}:${idx}`,
+        });
+      }
+      await Promise.all(alertUpdates);
+      if (rows.length) {
+        const inserted = await tx
+          .insert(transactionTable)
+          .values(rows)
+          .onConflictDoNothing({ target: transactionTable.gmailMessageId })
+          .returning();
+        importedTxns = inserted.length;
+        if (!isNewLatest) await moveBalance(tx, inserted, 1);
+      }
     }
-  }
+
+    if (isNewLatest) await resetToStatement(tx, opts.accountId);
+  });
 
   return { savedPdf, importedTxns, backfilled };
 }
@@ -620,29 +638,36 @@ export async function syncTxAlertsForConnection(opts: {
   }
 
   // One batched insert instead of a round-trip per alert; ON CONFLICT still skips alerts imported before.
-  const inserted = pending.length
-    ? await db
-        .insert(transactionTable)
-        .values(pending.map((p) => p.row))
-        .onConflictDoNothing({ target: transactionTable.gmailMessageId })
-        .returning({ gmailMessageId: transactionTable.gmailMessageId })
-    : [];
-  const insertedKeys = new Set(inserted.map((r) => r.gmailMessageId));
-  const insertedCount = inserted.length;
-
-  // Alerts are in time order, so the latest non-null balance per account wins, as before.
-  const patches = new Map<number, Partial<typeof accountTable.$inferInsert>>();
-  for (const { alert, account, row } of pending) {
-    if (!insertedKeys.has(row.gmailMessageId!)) continue;
-    const patch = patches.get(account.id) ?? { lastSyncedAt: new Date() };
-    if (alert.availableBalance !== null) patch.balance = alert.availableBalance;
-    patches.set(account.id, patch);
-  }
-  await Promise.all(
-    [...patches].map(([id, patch]) =>
-      db.update(accountTable).set(patch).where(eq(accountTable.id, id)),
-    ),
-  );
+  const insertedCount = await db.transaction(async (tx) => {
+    if (!pending.length) return 0;
+    const inserted = await tx
+      .insert(transactionTable)
+      .values(pending.map((p) => p.row))
+      .onConflictDoNothing({ target: transactionTable.gmailMessageId })
+      .returning();
+    await moveBalance(tx, inserted, 1);
+    const insertedKeys = new Set(inserted.map((r) => r.gmailMessageId));
+    for (const id of new Set(inserted.map((r) => r.accountId))) {
+      await tx
+        .update(accountTable)
+        .set({ lastSyncedAt: new Date() })
+        .where(eq(accountTable.id, id));
+      // The bank's own figure beats the calculated one; alerts are in time order, so the latest wins.
+      // Savings only: never do this for cards, their "available limit" is often shared across cards.
+      const reported = pending.findLast(
+        (p) =>
+          p.account.id === id &&
+          insertedKeys.has(p.row.gmailMessageId!) &&
+          p.alert.availableBalance !== null,
+      )?.alert.availableBalance;
+      if (reported != null)
+        await tx
+          .update(accountTable)
+          .set({ balance: reported })
+          .where(eq(accountTable.id, id));
+    }
+    return inserted.length;
+  });
 
   await db
     .update(gmailConnectionTable)

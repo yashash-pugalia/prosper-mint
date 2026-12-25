@@ -26,7 +26,7 @@
   let selectedTrIds = $state<number[]>([]);
   let showDetailsId = $state(0);
   let bulkSheetOpen = $state(false);
-  let deleteConfirm = $state<{ ids: number[] } | null>(null);
+  let deleteConfirm = $state<{ id: number } | null>(null);
   const detailsTx = $derived(
     data.transactions.find((t) => t.id === showDetailsId),
   );
@@ -506,16 +506,6 @@
               ></iconify-icon>
               <span>Deselect all</span>
             </Button>
-            <Button
-              variant="ghost"
-              type="button"
-              onclick={() => (deleteConfirm = { ids: selectedTrIds })}
-              class="w-full justify-start text-destructive hover:text-destructive"
-            >
-              <iconify-icon icon="lucide:trash-2" class="text-base"
-              ></iconify-icon>
-              <span>Delete selected</span>
-            </Button>
           </div>
         {:else if bulkView === "tag"}
           <div class="flex items-center justify-between gap-2">
@@ -805,7 +795,7 @@
                       {stmt.productName || stmt.institution} **{stmt.accountNo.slice(
                         -4,
                       )} · due {formatDate(stmt.dueDate)} · {formatInr(
-                        stmt.totalAmountDue,
+                        stmt.statementBalance ?? 0,
                       )}
                     </NativeSelect.Option>
                   {/each}
@@ -853,16 +843,18 @@
           </div>
         </form>
 
-        <Button
-          variant="ghost"
-          size="sm"
-          class="w-full text-destructive hover:text-destructive hover:bg-destructive/10"
-          type="button"
-          onclick={() => (deleteConfirm = { ids: [t.id] })}
-        >
-          <iconify-icon icon="lucide:trash-2"></iconify-icon>
-          Delete transaction
-        </Button>
+        {#if t.source === "manual"}
+          <Button
+            variant="ghost"
+            size="sm"
+            class="w-full text-destructive hover:text-destructive hover:bg-destructive/10"
+            type="button"
+            onclick={() => (deleteConfirm = { id: t.id })}
+          >
+            <iconify-icon icon="lucide:trash-2"></iconify-icon>
+            Delete transaction
+          </Button>
+        {/if}
       </div>
     {/snippet}
 
@@ -944,31 +936,20 @@
 >
   <Modal.Content class="sm:max-w-sm">
     {#if deleteConfirm}
-      {@const count = deleteConfirm.ids.length}
       <Modal.Header>
-        <Modal.Title>
-          Delete {count === 1 ? "transaction" : `${count} transactions`}?
-        </Modal.Title>
+        <Modal.Title>Delete transaction?</Modal.Title>
         <Modal.Description>This can't be undone.</Modal.Description>
       </Modal.Header>
       <form
-        action="?/bulkDelete"
+        action="?/delete"
         method="post"
         class="flex justify-end gap-2"
         use:enhance={() => {
           deleteConfirm = null;
-          return async ({ update }) => {
-            await update();
-            selectedTrIds = [];
-            bulkView = "menu";
-          };
+          return ({ update }) => update();
         }}
       >
-        <input
-          type="hidden"
-          name="ids"
-          value={JSON.stringify(deleteConfirm.ids)}
-        />
+        <input type="hidden" name="id" value={deleteConfirm.id} />
         <Button
           type="button"
           variant="outline"

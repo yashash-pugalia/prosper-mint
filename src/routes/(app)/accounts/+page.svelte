@@ -16,7 +16,7 @@
   import { Switch } from "#lib/components/ui/switch/index.js";
   import * as Tooltip from "#lib/components/ui/tooltip/index.js";
   import { formatDate, indiaDayStart } from "#lib/dates.ts";
-  import { formatInr } from "#lib/index.ts";
+  import { formatInr, isPaid } from "#lib/index.ts";
   import {
     ALL_STATEMENTS_QUERY,
     STATEMENT_PROVIDERS,
@@ -192,14 +192,11 @@
   );
   // A statement counts as outstanding until its cycle is marked paid (the card balance doesn't change on mark-paid).
   const unpaidCycle = $derived(
-    activeLatestCycle &&
-      !activeLatestCycle.paid &&
-      activeLatestCycle.totalAmountDue > 0
+    activeAccount?.type === "credit" &&
+      activeLatestCycle &&
+      !isPaid(activeLatestCycle)
       ? activeLatestCycle
       : null,
-  );
-  const unbilled = $derived(
-    activeAccount ? (data.unbilled[activeAccount.id] ?? 0) : 0,
   );
   // "Dec 1st", as Fold labels the unbilled tile (the statement date; spend after it is unbilled).
   const sinceLabel = (ymd: string) => {
@@ -216,9 +213,14 @@
   };
   const billedDue = $derived(
     unpaidCycle
-      ? Math.max(0, unpaidCycle.totalAmountDue - unpaidCycle.amountPaid)
+      ? Math.max(
+          0,
+          (unpaidCycle.statementBalance ?? 0) - unpaidCycle.amountPaid,
+        )
       : 0,
   );
+  // A card's balance is everything owed, so what isn't billed is the rest.
+  const unbilled = $derived((activeAccount?.balance ?? 0) - billedDue);
   // shortcut: next statement = one month after the latest one ended; the card's real statement day would make it exact.
   const nextStatement = $derived.by(() => {
     const end = activeLatestCycle?.periodEnd;
@@ -240,30 +242,32 @@
     data.cardCycles.find((c) => c.id === linkCycleId) ?? null,
   );
   // Unlinked 'Credit Bill' debits from savings accounts since the cycle started, plus any already linked here (so they can be unlinked), closest to the amount due first.
-  const linkCandidates = $derived(
-    linkCycle
-      ? data.accountTransactions
-          .filter(
-            (t) =>
-              t.linkedStatementId === linkCycle.id ||
-              (t.tag === "Credit Bill" &&
-                t.amount < 0 &&
-                bankAccounts.some((a) => a.id === t.accountId) &&
-                t.linkedStatementId === null &&
-                (!linkCycle.periodStart ||
-                  new Date(t.createdAt) >=
-                    new Date(`${linkCycle.periodStart}T00:00:00`))),
-          )
-          .sort(
-            (a, b) =>
-              Number(b.linkedStatementId === linkCycle.id) -
-                Number(a.linkedStatementId === linkCycle.id) ||
-              Math.abs(Math.abs(a.amount) - linkCycle.totalAmountDue) -
-                Math.abs(Math.abs(b.amount) - linkCycle.totalAmountDue),
-          )
-          .slice(0, 30)
-      : [],
-  );
+  const linkCandidates = $derived.by(() => {
+    const cycle = linkCycle;
+    if (!cycle) return [];
+    const bill = cycle.statementBalance ?? 0;
+    const linked = (t: (typeof data.accountTransactions)[number]) =>
+      Number(t.linkedStatementId === cycle.id);
+    const gap = (t: (typeof data.accountTransactions)[number]) =>
+      Math.abs(Math.abs(t.amount) - bill);
+    return (
+      data.accountTransactions
+        .filter(
+          (t) =>
+            linked(t) ||
+            (t.tag === "Credit Bill" &&
+              t.amount < 0 &&
+              bankAccounts.some((a) => a.id === t.accountId) &&
+              t.linkedStatementId === null &&
+              (!cycle.periodStart ||
+                new Date(t.createdAt) >=
+                  new Date(`${cycle.periodStart}T00:00:00`))),
+        )
+        // Linked first, then closest to the bill amount.
+        .sort((a, b) => linked(b) - linked(a) || gap(a) - gap(b))
+        .slice(0, 30)
+    );
+  });
   const activeSavingsStatements = $derived(
     activeAccount?.type === "savings"
       ? data.cardCycles.filter((c) => c.accountId === activeAccount.id)
@@ -520,10 +524,7 @@
             {@const isSelected = activeAccount?.id === acc.id}
             {@const latest = latestCycleByAccount.get(acc.id)}
             {@const hasDue =
-              acc.type === "credit" &&
-              !!latest &&
-              !latest.paid &&
-              latest.totalAmountDue > 0}
+              acc.type === "credit" && !!latest && !isPaid(latest)}
             <button
               type="button"
               onclick={() => selectAccount(acc.id)}
@@ -559,11 +560,7 @@
               </div>
               <div class="flex items-center justify-between gap-2 mt-0.5">
                 <span class="text-xs text-current/70 tabular-nums truncate">
-                  {typeLabel[acc.type] ?? acc.type}{acc.type !== "credit"
-                    ? ` · ${formatInr(acc.balance ?? 0)}`
-                    : hasDue
-                      ? ` · Due ${formatInr(acc.balance ?? 0)}`
-                      : ""}
+                  {typeLabel[acc.type] ?? acc.type} · {formatInr(acc.balance)}
                 </span>
                 {#if hasDue}
                   <Badge variant="warning">Due</Badge>
@@ -745,9 +742,9 @@
                     </div>
                   </div>
                   <div class="flex items-center gap-3 ml-auto">
-                    {#if stmt.closingBalance !== null}
+                    {#if stmt.statementBalance !== null}
                       <span class="font-semibold tabular-nums">
-                        {formatInr(stmt.closingBalance)}
+                        {formatInr(stmt.statementBalance)}
                       </span>
                     {/if}
                     {#if stmt.storageKey || (stmt.gmailMessageId && stmt.gmailConnectionId)}
@@ -821,7 +818,7 @@
                 Outstanding
               </div>
               <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
-                {formatInr(billedDue + unbilled)}
+                {formatInr(activeAccount.balance)}
               </div>
               <div class="text-xs text-muted-foreground mt-1">
                 Billed + unbilled
@@ -831,7 +828,7 @@
               <div class="text-xs font-medium text-muted-foreground">Left</div>
               <div class="text-xl sm:text-2xl font-bold tabular-nums mt-1">
                 {activeAccount.creditLimit !== null
-                  ? formatInr(activeAccount.creditLimit - billedDue - unbilled)
+                  ? formatInr(activeAccount.creditLimit - activeAccount.balance)
                   : "—"}
               </div>
               <div class="text-xs text-muted-foreground mt-1">Balance</div>
@@ -898,7 +895,9 @@
             {#if unpaidCycle}
               <Badge>
                 <iconify-icon icon="lucide:circle-check"></iconify-icon>
-                Statement arrived · {formatInr(unpaidCycle.totalAmountDue)}
+                Statement arrived · {formatInr(
+                  unpaidCycle.statementBalance ?? 0,
+                )}
                 {unpaidCycle.dueDate
                   ? ` due on ${formatDate(unpaidCycle.dueDate)}`
                   : " due"}
@@ -971,16 +970,16 @@
                   </div>
                   <div class="flex items-center gap-3 ml-auto">
                     <span class="font-semibold tabular-nums">
-                      {formatInr(cycle.totalAmountDue)}
+                      {formatInr(cycle.statementBalance ?? 0)}
                     </span>
                     <Button
                       type="button"
-                      variant={cycle.paid ? "secondary" : "outline"}
+                      variant={isPaid(cycle) ? "secondary" : "outline"}
                       size="xs"
-                      class={cycle.paid ? "bg-success/15 text-success" : ""}
+                      class={isPaid(cycle) ? "bg-success/15 text-success" : ""}
                       onclick={() => (linkCycleId = cycle.id)}
                     >
-                      {#if cycle.paid}
+                      {#if isPaid(cycle)}
                         Paid ✓{linkedCount > 0
                           ? ` · ${linkedCount} payment${linkedCount > 1 ? "s" : ""}`
                           : ""}
@@ -1046,7 +1045,7 @@
                 {/if}
               </div>
               <div class="text-xs text-muted-foreground mt-0.5">
-                Manually maintained cash balance
+                Updates with your manual transactions
               </div>
             </div>
           </div>
@@ -1146,10 +1145,10 @@
       )}
       <Modal.Header>
         <Modal.Title>
-          {linkCycle.paid ? "Payments" : "Mark as paid"}
+          {isPaid(linkCycle) ? "Payments" : "Mark as paid"}
         </Modal.Title>
         <Modal.Description>
-          Due {formatInr(linkCycle.totalAmountDue)} · Paid {formatInr(
+          Due {formatInr(linkCycle.statementBalance ?? 0)} · Paid {formatInr(
             linkCycle.amountPaid,
           )}
         </Modal.Description>
@@ -1213,7 +1212,7 @@
           {/each}
         </div>
       </div>
-      {#if !linkCycle.paid || !hasLinked}
+      {#if !isPaid(linkCycle) || !hasLinked}
         <form
           action="?/toggleCyclePaid"
           method="post"
@@ -1228,13 +1227,15 @@
           <input
             type="hidden"
             name="paid"
-            value={linkCycle.paid ? "false" : "true"}
+            value={isPaid(linkCycle) ? "false" : "true"}
           />
           <span class="text-xs text-muted-foreground">
-            {linkCycle.paid ? "Marked paid manually." : "Paid some other way?"}
+            {isPaid(linkCycle)
+              ? "Marked paid manually."
+              : "Paid some other way?"}
           </span>
           <Button type="submit" variant="outline" size="sm">
-            {linkCycle.paid
+            {isPaid(linkCycle)
               ? "Mark as unpaid"
               : "Mark as paid without a transaction"}
           </Button>
@@ -1272,7 +1273,7 @@
         />
       </div>
       <div class="flex flex-col gap-1">
-        <Label for="cash-balance">Current Balance (₹)</Label>
+        <Label for="cash-balance">Opening Balance (₹)</Label>
         <Input
           id="cash-balance"
           type="number"
@@ -1321,21 +1322,6 @@
             placeholder={editingAccount.type === "credit"
               ? "e.g. Millennia, Swiggy, Tata Neu Plus"
               : editingAccount.institution}
-          />
-        </div>
-
-        <div class="flex flex-col gap-1">
-          <Label for="edit-balance">
-            {editingAccount.type === "credit"
-              ? "Amount Due (₹)"
-              : "Balance (₹)"}
-          </Label>
-          <Input
-            id="edit-balance"
-            type="number"
-            step="0.01"
-            name="balance"
-            value={editingAccount.balance}
           />
         </div>
 

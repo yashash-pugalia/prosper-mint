@@ -8,7 +8,7 @@ export interface MonthlyCashAccount {
 export interface StatementClosingPoint {
   accountId: number;
   periodEnd: string | Date | null;
-  closingBalance: number | null;
+  statementBalance: number | null;
 }
 
 function toYmd(raw: string | Date | null): string | null {
@@ -93,7 +93,7 @@ export function buildMonthlyCashSeries(
   const includedIds = new Set(included.map((a) => a.id));
   const byAccount = new Map<
     number,
-    { ym: string; date: string; closingBalance: number }[]
+    { ym: string; date: string; statementBalance: number }[]
   >();
   let minYm: string | null = null;
   let maxStmtYm: string | null = null;
@@ -103,15 +103,15 @@ export function buildMonthlyCashSeries(
     const dateStr = toYmd(c.periodEnd);
     if (
       !dateStr ||
-      c.closingBalance === null ||
-      !Number.isFinite(c.closingBalance)
+      c.statementBalance === null ||
+      !Number.isFinite(c.statementBalance)
     )
       continue;
     const ym = dateStr.slice(0, 7);
     if (!/^\d{4}-\d{2}$/.test(ym)) continue;
 
     const list = byAccount.get(c.accountId) ?? [];
-    list.push({ ym, date: dateStr, closingBalance: c.closingBalance });
+    list.push({ ym, date: dateStr, statementBalance: c.statementBalance });
     byAccount.set(c.accountId, list);
 
     if (!minYm || ym < minYm) minYm = ym;
@@ -150,7 +150,7 @@ export function buildMonthlyCashSeries(
       if (!stmts?.length) continue;
       let latest: number | null = null;
       for (const s of stmts) {
-        if (s.ym <= ym) latest = s.closingBalance;
+        if (s.ym <= ym) latest = s.statementBalance;
         else break;
       }
       if (latest !== null) sum += latest;

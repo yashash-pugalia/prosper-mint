@@ -10,8 +10,11 @@ export interface ParsedTxAlert {
   merchant: string;
   tag: string | null;
   excludeFromCashflow: boolean;
-  availableBalance: number | null;
   date: Date;
+  // The account balance the bank reports (savings only). Do not read a card's
+  // "available limit" into this: cards of one bank often share a limit, so it
+  // says nothing about what a single card owes.
+  availableBalance: number | null;
 }
 
 interface AlertInput {

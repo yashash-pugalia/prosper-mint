@@ -8,3 +8,9 @@ export const formatInr = (n: number, { signed = false, symbol = true } = {}) =>
     maximumFractionDigits: 0,
     signDisplay: signed ? "exceptZero" : "negative",
   });
+
+/** A card bill counts as paid when payments leave it less than ₹1 short. */
+export const isPaid = (s: {
+  statementBalance: number | null;
+  amountPaid: number;
+}) => Math.round(((s.statementBalance ?? 0) - s.amountPaid) * 100) <= 99;
