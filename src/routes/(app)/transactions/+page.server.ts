@@ -242,12 +242,22 @@ export const actions = {
         .select({
           linkedStatementId: transactionTable.linkedStatementId,
           accountId: transactionTable.accountId,
+          tag: transactionTable.tag,
           source: transactionTable.source,
         })
         .from(transactionTable)
         .where(
           and(eq(transactionTable.id, id), eq(transactionTable.userId, userId)),
         );
+      if (
+        prev?.linkedStatementId &&
+        prev.tag === "Credit Bill" &&
+        tag !== "Credit Bill"
+      ) {
+        return fail(400, {
+          message: "Unlink the card bill before changing the tag.",
+        });
+      }
       // Imported (email/upload) transactions stay on the account they came from.
       await db
         .update(transactionTable)
@@ -296,23 +306,26 @@ export const actions = {
     else if (actionType === "include") patch.excludeFromCashflow = false;
     else return fail(400, { message: "Unknown bulk action." });
 
-    const selected = and(
-      eq(transactionTable.userId, userId),
-      inArray(transactionTable.id, ids),
-    );
-    const unlink = patch.tag !== undefined && patch.tag !== "Credit Bill";
-    const linked = unlink
-      ? await db
-          .select({ id: transactionTable.linkedStatementId })
-          .from(transactionTable)
-          .where(selected)
-      : [];
-    if (unlink) patch.linkedStatementId = null;
+    // A linked card bill keeps its 'Credit Bill' tag.
+    const retag = patch.tag !== undefined && patch.tag !== "Credit Bill";
+    const updated = await db
+      .update(transactionTable)
+      .set(patch)
+      .where(
+        and(
+          eq(transactionTable.userId, userId),
+          inArray(transactionTable.id, ids),
+          retag ? isNull(transactionTable.linkedStatementId) : undefined,
+        ),
+      )
+      .returning({ id: transactionTable.id });
 
-    await db.update(transactionTable).set(patch).where(selected);
-    await syncStatementPaid(linked.map((t) => t.id));
-
-    return { message: `Updated ${ids.length} transaction(s).` };
+    const skipped = ids.length - updated.length;
+    return {
+      message:
+        `Updated ${updated.length} transaction(s).` +
+        (skipped ? ` Skipped ${skipped} with a linked card bill.` : ""),
+    };
   },
 
   bulkDelete: async ({ request, locals }) => {

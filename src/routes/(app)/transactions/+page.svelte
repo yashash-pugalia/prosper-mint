@@ -16,6 +16,7 @@
   import * as NativeSelect from "#lib/components/ui/native-select/index.js";
   import { Switch } from "#lib/components/ui/switch/index.js";
   import { Textarea } from "#lib/components/ui/textarea/index.js";
+  import * as Tooltip from "#lib/components/ui/tooltip/index.js";
   import { formatDate, formatIst } from "#lib/dates.ts";
   import { formatInr } from "#lib/index.ts";
   import { merchants, tags } from "../store";
@@ -41,6 +42,8 @@
   let excludedOnly = $state(false);
 
   let addModalOpen = $state(false);
+  // Per panel: the hidden desktop or mobile copy would otherwise close the other's hint.
+  let tagHintPanel = $state("");
   let filtersOpen = $state(false);
   let bulkView = $state<"menu" | "tag" | "merchant">("menu");
   let bulkTagQuery = $state("");
@@ -679,20 +682,46 @@
               {formatInr(t.amount, { signed: true })}
             </div>
 
-            <NativeSelect.Root
-              id="txn-tag"
-              size="sm"
-              class="text-[11px] max-w-48"
-              name="tag"
-              value={t.tag ?? ""}
-              disabled={billLinked}
-              onchange={(e) => e.currentTarget.form?.requestSubmit()}
+            <Tooltip.Root
+              bind:open={
+                () => tagHintPanel === panelId,
+                (open) => (tagHintPanel = open ? panelId : "")
+              }
+              disabled={!billLinked}
+              disableCloseOnTriggerClick
             >
-              <NativeSelect.Option value="">Untagged</NativeSelect.Option>
-              {#each tags as tag}
-                <NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
-              {/each}
-            </NativeSelect.Root>
+              <Tooltip.Trigger>
+                {#snippet child({ props })}
+                  <!-- Touch never hovers, so a tap opens the hint too. -->
+                  <span
+                    {...props}
+                    onclick={() => billLinked && (tagHintPanel = panelId)}
+                  >
+                    <NativeSelect.Root
+                      id="txn-tag"
+                      size="sm"
+                      class="text-[11px] max-w-48"
+                      name="tag"
+                      value={t.tag ?? ""}
+                      disabled={billLinked}
+                      onchange={(e) => e.currentTarget.form?.requestSubmit()}
+                    >
+                      <NativeSelect.Option value="">
+                        Untagged
+                      </NativeSelect.Option>
+                      {#each tags as tag}
+                        <NativeSelect.Option value={tag}>
+                          {tag}
+                        </NativeSelect.Option>
+                      {/each}
+                    </NativeSelect.Root>
+                  </span>
+                {/snippet}
+              </Tooltip.Trigger>
+              <Tooltip.Content>
+                To change the tag, set the card bill to None.
+              </Tooltip.Content>
+            </Tooltip.Root>
             <!-- A disabled select submits nothing, which would save as Untagged. -->
             {#if billLinked}
               <input type="hidden" name="tag" value={t.tag} />
