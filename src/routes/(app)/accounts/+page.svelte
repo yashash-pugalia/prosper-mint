@@ -242,32 +242,32 @@
     data.cardCycles.find((c) => c.id === linkCycleId) ?? null,
   );
   // Unlinked 'Credit Bill' debits from savings accounts since the cycle started, plus any already linked here (so they can be unlinked), closest to the amount due first.
-  const linkCandidates = $derived(
-    linkCycle
-      ? data.accountTransactions
-          .filter(
-            (t) =>
-              t.linkedStatementId === linkCycle.id ||
-              (t.tag === "Credit Bill" &&
-                t.amount < 0 &&
-                bankAccounts.some((a) => a.id === t.accountId) &&
-                t.linkedStatementId === null &&
-                (!linkCycle.periodStart ||
-                  new Date(t.createdAt) >=
-                    new Date(`${linkCycle.periodStart}T00:00:00`))),
-          )
-          .sort(
-            (a, b) =>
-              Number(b.linkedStatementId === linkCycle.id) -
-                Number(a.linkedStatementId === linkCycle.id) ||
-              Math.abs(Math.abs(a.amount) - (linkCycle.statementBalance ?? 0)) -
-                Math.abs(
-                  Math.abs(b.amount) - (linkCycle.statementBalance ?? 0),
-                ),
-          )
-          .slice(0, 30)
-      : [],
-  );
+  const linkCandidates = $derived.by(() => {
+    const cycle = linkCycle;
+    if (!cycle) return [];
+    const bill = cycle.statementBalance ?? 0;
+    const linked = (t: (typeof data.accountTransactions)[number]) =>
+      Number(t.linkedStatementId === cycle.id);
+    const gap = (t: (typeof data.accountTransactions)[number]) =>
+      Math.abs(Math.abs(t.amount) - bill);
+    return (
+      data.accountTransactions
+        .filter(
+          (t) =>
+            linked(t) ||
+            (t.tag === "Credit Bill" &&
+              t.amount < 0 &&
+              bankAccounts.some((a) => a.id === t.accountId) &&
+              t.linkedStatementId === null &&
+              (!cycle.periodStart ||
+                new Date(t.createdAt) >=
+                  new Date(`${cycle.periodStart}T00:00:00`))),
+        )
+        // Linked first, then closest to the bill amount.
+        .sort((a, b) => linked(b) - linked(a) || gap(a) - gap(b))
+        .slice(0, 30)
+    );
+  });
   const activeSavingsStatements = $derived(
     activeAccount?.type === "savings"
       ? data.cardCycles.filter((c) => c.accountId === activeAccount.id)
