@@ -152,10 +152,7 @@
 
   const latestCardDues = $derived(
     data.latestCardStatements
-      .filter(
-        (statement) =>
-          !isPaid(statement) && (statement.statementBalance ?? 0) > 0,
-      )
+      .filter((statement) => !isPaid(statement))
       .sort((a, b) => (b.dueDate ?? "").localeCompare(a.dueDate ?? "")),
   );
   const totalCardOwed = $derived(

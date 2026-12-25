@@ -194,8 +194,7 @@
   const unpaidCycle = $derived(
     activeAccount?.type === "credit" &&
       activeLatestCycle &&
-      !isPaid(activeLatestCycle) &&
-      (activeLatestCycle.statementBalance ?? 0) > 0
+      !isPaid(activeLatestCycle)
       ? activeLatestCycle
       : null,
   );
@@ -525,10 +524,7 @@
             {@const isSelected = activeAccount?.id === acc.id}
             {@const latest = latestCycleByAccount.get(acc.id)}
             {@const hasDue =
-              acc.type === "credit" &&
-              !!latest &&
-              !isPaid(latest) &&
-              (latest.statementBalance ?? 0) > 0}
+              acc.type === "credit" && !!latest && !isPaid(latest)}
             <button
               type="button"
               onclick={() => selectAccount(acc.id)}
