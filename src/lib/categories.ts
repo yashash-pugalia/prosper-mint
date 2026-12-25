@@ -204,7 +204,7 @@ export function inferTransactionMeta(
   }
 
   return {
-    tag: amount > 0 ? "Others" : null,
+    tag: null,
     merchant: null,
     excludeFromCashflow: false,
   };

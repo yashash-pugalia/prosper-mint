@@ -397,6 +397,34 @@ test("parses IDFC, Yes, ICICI credit card and SBI debit card email alerts", () =
   assert.equal(sbi.date.toISOString(), "2026-12-22T13:07:00.000Z");
 });
 
+test("parses SBI savings account credit and debit email alerts", () => {
+  const alert = (body: string) =>
+    parseTxAlertEmail({
+      from: "cbsalerts.sbi@alerts.sbi.bank.in <cbsalerts.sbi@alerts.sbi.bank.in>",
+      subject: "CBSSBI ALERT",
+      dateHeader: "Thu, 24 Dec 2026 19:13:00 +0530",
+      body,
+    });
+  const credit = alert(
+    "Greetings from SBI ! Your A/C XXXXX127860 has credit for VREF 41784127860 157247 22DEC2 of Rs 2.00 on 24/12/26. Avl Bal Rs 11,470.94.-SBI",
+  );
+  assert.ok(credit);
+  assert.equal(credit.institution, "STATE BANK OF INDIA");
+  assert.equal(credit.accountType, "savings");
+  assert.equal(credit.last4, "7860");
+  assert.equal(credit.amount, 2);
+  assert.equal(credit.tag, null);
+  assert.equal(credit.merchant, "VREF 41784127860 157247 22DEC2");
+  assert.equal(credit.availableBalance, 11470.94);
+  assert.equal(credit.date.toISOString(), "2026-12-24T13:43:00.000Z");
+
+  const debit = alert(
+    "Your A/C XXXXX127860 has a debit by NACH of Rs 1,500.00 on 23/12/26. Avl Bal Rs 9,970.94.-SBI",
+  );
+  assert.equal(debit?.amount, -1500);
+  assert.equal(debit?.merchant, "NACH");
+});
+
 test("parses SBI YONO savings account statement and generates SBI mobile+DOB password", () => {
   const pwds = getCandidatePdfPasswords({
     name: "Yashash Pugalia",
