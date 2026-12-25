@@ -199,7 +199,7 @@ export const actions = {
     const notes = formData.get("notes")?.toString();
     const tag = formData.get("tag")?.toString() || null;
     const linkedRaw = formData.get("linkedStatementId")?.toString() || "";
-    // Only a Credit Bill can pay a statement, so retagging drops the link.
+    // Server guard: only a Credit Bill can link to a statement.
     const linkedStatementId =
       tag === "Credit Bill" && linkedRaw ? Number(linkedRaw) : null;
     const excludeFromCashflow =

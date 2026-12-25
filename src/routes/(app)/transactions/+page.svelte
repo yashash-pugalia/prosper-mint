@@ -42,8 +42,6 @@
   let excludedOnly = $state(false);
 
   let addModalOpen = $state(false);
-  // Per panel: the hidden desktop or mobile copy would otherwise close the other's hint.
-  let tagHintPanel = $state("");
   let filtersOpen = $state(false);
   let bulkView = $state<"menu" | "tag" | "merchant">("menu");
   let bulkTagQuery = $state("");
@@ -682,21 +680,10 @@
               {formatInr(t.amount, { signed: true })}
             </div>
 
-            <Tooltip.Root
-              bind:open={
-                () => tagHintPanel === panelId,
-                (open) => (tagHintPanel = open ? panelId : "")
-              }
-              disabled={!billLinked}
-              disableCloseOnTriggerClick
-            >
+            <Tooltip.Root disabled={!billLinked}>
               <Tooltip.Trigger>
                 {#snippet child({ props })}
-                  <!-- Touch never hovers, so a tap opens the hint too. -->
-                  <span
-                    {...props}
-                    onclick={() => billLinked && (tagHintPanel = panelId)}
-                  >
+                  <span {...props}>
                     <NativeSelect.Root
                       id="txn-tag"
                       size="sm"
