@@ -283,7 +283,7 @@ export const actions = {
             ),
           )
           .returning();
-        // Take the old row off and put the new one on: covers a move or a card row's tag change.
+        // Undo the transaction's old effect, then apply the new one (its account or tag may have changed).
         if (prev) await moveBalance(tx, [prev], -1);
         await moveBalance(tx, rows, 1);
       });
