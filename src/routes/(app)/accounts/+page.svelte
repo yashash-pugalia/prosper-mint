@@ -1050,7 +1050,7 @@
                 {/if}
               </div>
               <div class="text-xs text-muted-foreground mt-0.5">
-                Manually maintained cash balance
+                Updates with your manual transactions
               </div>
             </div>
           </div>
@@ -1278,7 +1278,7 @@
         />
       </div>
       <div class="flex flex-col gap-1">
-        <Label for="cash-balance">Current Balance (₹)</Label>
+        <Label for="cash-balance">Opening Balance (₹)</Label>
         <Input
           id="cash-balance"
           type="number"
@@ -1329,19 +1329,6 @@
               : editingAccount.institution}
           />
         </div>
-
-        {#if editingAccount.type === "cash"}
-          <div class="flex flex-col gap-1">
-            <Label for="edit-balance">Balance (₹)</Label>
-            <Input
-              id="edit-balance"
-              type="number"
-              step="0.01"
-              name="balance"
-              value={editingAccount.balance}
-            />
-          </div>
-        {/if}
 
         {#if editingAccount.type === "savings"}
           <div class="flex flex-col gap-1">

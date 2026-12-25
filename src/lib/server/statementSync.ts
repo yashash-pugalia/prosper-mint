@@ -250,112 +250,120 @@ export async function persistStatementRecordAndPdf(opts: {
     !!opts.parsed.periodEnd &&
     (!previousEnd || opts.parsed.periodEnd > previousEnd);
 
-  if (existing) {
-    if ((storageKey && !existing.storageKey) || (sha256 && !existing.sha256)) {
-      await db
-        .update(accountStatementTable)
-        .set({
-          storageKey: existing.storageKey ?? storageKey,
-          sha256: existing.sha256 ?? (existingBySha ? existing.sha256 : sha256),
-          filename: existing.filename ?? opts.filename ?? null,
-        })
-        .where(eq(accountStatementTable.id, existing.id));
-    }
-  } else {
-    await db.insert(accountStatementTable).values({
-      userId: opts.userId,
-      accountId: opts.accountId,
-      periodEnd: opts.parsed.periodEnd ?? null,
-      periodStart: opts.parsed.periodStart ?? null,
-      dueDate: opts.parsed.dueDate ?? null,
-      minimumAmountDue: opts.parsed.minimumDue ?? null,
-      statementBalance:
-        opts.parsed.balance ?? (opts.parsed.type === "credit" ? 0 : null),
-      source: opts.source,
-      gmailConnectionId: opts.gmailConnectionId ?? null,
-      gmailMessageId: opts.gmailMessageId ?? null,
-      filename: opts.filename ?? null,
-      storageKey,
-      sha256,
-    });
-  }
-
   let importedTxns = 0;
-  const txnPrefix = opts.gmailMessageId ?? (sha256 ? `upload:${sha256}` : null);
-  if (opts.parsed.transactions?.length && txnPrefix) {
-    const transactionDates = opts.parsed.transactions
-      .map((txn) => indiaDate(new Date(txn.date)))
-      .sort();
-    const minDate = transactionDates[0];
-    const maxDate = transactionDates[transactionDates.length - 1];
-    const alerts = await db
-      .select({
-        id: transactionTable.id,
-        amount: transactionTable.amount,
-        createdAt: transactionTable.createdAt,
-        merchant: transactionTable.merchant,
-      })
-      .from(transactionTable)
-      .where(
-        and(
-          eq(transactionTable.accountId, opts.accountId),
-          like(transactionTable.gmailMessageId, "alert:%"),
-          gte(transactionTable.createdAt, indiaDayStart(minDate)),
-          lte(
-            transactionTable.createdAt,
-            new Date(indiaDayStart(maxDate).getTime() + 86_400_000 - 1),
-          ),
-        ),
-      );
-    const rows: (typeof transactionTable.$inferInsert)[] = [];
-    const alertUpdates: Promise<unknown>[] = [];
-    for (const [idx, t] of opts.parsed.transactions.entries()) {
-      const alertIndex = alerts.findIndex(
-        (alert) =>
-          indiaDate(alert.createdAt) === indiaDate(new Date(t.date)) &&
-          Math.round(alert.amount * 100) === Math.round(t.amount * 100) &&
-          sameMerchant(alert.merchant, t.merchant),
-      );
-      if (alertIndex >= 0) {
-        const [alert] = alerts.splice(alertIndex, 1);
-        alertUpdates.push(
-          db
-            .update(transactionTable)
-            .set({
-              amount: t.amount,
-              createdAt: new Date(t.date),
-              merchant: t.merchant,
-            })
-            .where(eq(transactionTable.id, alert.id)),
-        );
-        continue;
+  // One transaction: a half-saved statement would be skipped by the next sync.
+  await db.transaction(async (tx) => {
+    if (existing) {
+      if (
+        (storageKey && !existing.storageKey) ||
+        (sha256 && !existing.sha256)
+      ) {
+        await tx
+          .update(accountStatementTable)
+          .set({
+            storageKey: existing.storageKey ?? storageKey,
+            sha256:
+              existing.sha256 ?? (existingBySha ? existing.sha256 : sha256),
+            filename: existing.filename ?? opts.filename ?? null,
+          })
+          .where(eq(accountStatementTable.id, existing.id));
       }
-      rows.push({
-        amount: t.amount,
-        accountId: opts.accountId,
+    } else {
+      await tx.insert(accountStatementTable).values({
         userId: opts.userId,
-        createdAt: new Date(t.date),
-        merchant: t.merchant,
-        tag: t.tag ?? null,
-        excludeFromCashflow: Boolean(t.excludeFromCashflow),
+        accountId: opts.accountId,
+        periodEnd: opts.parsed.periodEnd ?? null,
+        periodStart: opts.parsed.periodStart ?? null,
+        dueDate: opts.parsed.dueDate ?? null,
+        minimumAmountDue: opts.parsed.minimumDue ?? null,
+        statementBalance:
+          opts.parsed.balance ?? (opts.parsed.type === "credit" ? 0 : null),
         source: opts.source,
         gmailConnectionId: opts.gmailConnectionId ?? null,
-        gmailMessageId: `${txnPrefix}:${idx}`,
+        gmailMessageId: opts.gmailMessageId ?? null,
+        filename: opts.filename ?? null,
+        storageKey,
+        sha256,
       });
     }
-    await Promise.all(alertUpdates);
-    if (rows.length) {
-      const inserted = await db
-        .insert(transactionTable)
-        .values(rows)
-        .onConflictDoNothing({ target: transactionTable.gmailMessageId })
-        .returning();
-      importedTxns = inserted.length;
-      if (!isNewLatest) await moveBalance(db, inserted, 1);
-    }
-  }
 
-  if (isNewLatest) await resetToStatement(db, opts.accountId);
+    const txnPrefix =
+      opts.gmailMessageId ?? (sha256 ? `upload:${sha256}` : null);
+    if (opts.parsed.transactions?.length && txnPrefix) {
+      const transactionDates = opts.parsed.transactions
+        .map((txn) => indiaDate(new Date(txn.date)))
+        .sort();
+      const minDate = transactionDates[0];
+      const maxDate = transactionDates[transactionDates.length - 1];
+      const alerts = await tx
+        .select({
+          id: transactionTable.id,
+          amount: transactionTable.amount,
+          createdAt: transactionTable.createdAt,
+          merchant: transactionTable.merchant,
+        })
+        .from(transactionTable)
+        .where(
+          and(
+            eq(transactionTable.accountId, opts.accountId),
+            like(transactionTable.gmailMessageId, "alert:%"),
+            gte(transactionTable.createdAt, indiaDayStart(minDate)),
+            lte(
+              transactionTable.createdAt,
+              new Date(indiaDayStart(maxDate).getTime() + 86_400_000 - 1),
+            ),
+          ),
+        );
+      const rows: (typeof transactionTable.$inferInsert)[] = [];
+      const alertUpdates: Promise<unknown>[] = [];
+      for (const [idx, t] of opts.parsed.transactions.entries()) {
+        const alertIndex = alerts.findIndex(
+          (alert) =>
+            indiaDate(alert.createdAt) === indiaDate(new Date(t.date)) &&
+            Math.round(alert.amount * 100) === Math.round(t.amount * 100) &&
+            sameMerchant(alert.merchant, t.merchant),
+        );
+        if (alertIndex >= 0) {
+          const [alert] = alerts.splice(alertIndex, 1);
+          alertUpdates.push(
+            tx
+              .update(transactionTable)
+              .set({
+                amount: t.amount,
+                createdAt: new Date(t.date),
+                merchant: t.merchant,
+              })
+              .where(eq(transactionTable.id, alert.id)),
+          );
+          continue;
+        }
+        rows.push({
+          amount: t.amount,
+          accountId: opts.accountId,
+          userId: opts.userId,
+          createdAt: new Date(t.date),
+          merchant: t.merchant,
+          tag: t.tag ?? null,
+          excludeFromCashflow: Boolean(t.excludeFromCashflow),
+          source: opts.source,
+          gmailConnectionId: opts.gmailConnectionId ?? null,
+          gmailMessageId: `${txnPrefix}:${idx}`,
+        });
+      }
+      await Promise.all(alertUpdates);
+      if (rows.length) {
+        const inserted = await tx
+          .insert(transactionTable)
+          .values(rows)
+          .onConflictDoNothing({ target: transactionTable.gmailMessageId })
+          .returning();
+        importedTxns = inserted.length;
+        if (!isNewLatest) await moveBalance(tx, inserted, 1);
+      }
+    }
+
+    if (isNewLatest) await resetToStatement(tx, opts.accountId);
+  });
 
   return { savedPdf, importedTxns, backfilled };
 }
