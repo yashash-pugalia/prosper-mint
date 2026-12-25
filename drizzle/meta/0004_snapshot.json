@@ -1,5 +1,5 @@
 {
-  "id": "b5cf9d65-a5b6-4b92-b6af-567af85b7775",
+  "id": "27e9a6df-42f4-420b-9c45-c6c252fe589c",
   "prevId": "d54ad71f-6ee0-4fe8-9488-b8c9821686ed",
   "version": "7",
   "dialect": "postgresql",
@@ -119,9 +119,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "account_statement_sha_idx": {
           "name": "account_statement_sha_idx",
@@ -140,50 +140,50 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "accountStatementTable_userId_userTable_id_fk": {
           "name": "accountStatementTable_userId_userTable_id_fk",
           "tableFrom": "accountStatementTable",
+          "tableTo": "userTable",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "userTable",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "accountStatementTable_accountId_accountTable_id_fk": {
           "name": "accountStatementTable_accountId_accountTable_id_fk",
           "tableFrom": "accountStatementTable",
+          "tableTo": "accountTable",
           "columnsFrom": [
             "accountId"
           ],
-          "tableTo": "accountTable",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "accountStatementTable_gmailConnectionId_gmailConnectionTable_id_fk": {
           "name": "accountStatementTable_gmailConnectionId_gmailConnectionTable_id_fk",
           "tableFrom": "accountStatementTable",
+          "tableTo": "gmailConnectionTable",
           "columnsFrom": [
             "gmailConnectionId"
           ],
-          "tableTo": "gmailConnectionTable",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -290,15 +290,15 @@
         "accountTable_userId_userTable_id_fk": {
           "name": "accountTable_userId_userTable_id_fk",
           "tableFrom": "accountTable",
+          "tableTo": "userTable",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "userTable",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -349,10 +349,10 @@
       "uniqueConstraints": {
         "emailOtpTable_email_unique": {
           "name": "emailOtpTable_email_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "email"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -438,24 +438,24 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "gmailConnectionTable_userId_userTable_id_fk": {
           "name": "gmailConnectionTable_userId_userTable_id_fk",
           "tableFrom": "gmailConnectionTable",
+          "tableTo": "userTable",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "userTable",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -492,15 +492,15 @@
         "oauthAccountTable_userId_userTable_id_fk": {
           "name": "oauthAccountTable_userId_userTable_id_fk",
           "tableFrom": "oauthAccountTable",
+          "tableTo": "userTable",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "userTable",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -545,15 +545,15 @@
         "sessionTable_userId_userTable_id_fk": {
           "name": "sessionTable_userId_userTable_id_fk",
           "tableFrom": "sessionTable",
+          "tableTo": "userTable",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "userTable",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -653,64 +653,64 @@
         "transactionTable_accountId_accountTable_id_fk": {
           "name": "transactionTable_accountId_accountTable_id_fk",
           "tableFrom": "transactionTable",
+          "tableTo": "accountTable",
           "columnsFrom": [
             "accountId"
           ],
-          "tableTo": "accountTable",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "transactionTable_userId_userTable_id_fk": {
           "name": "transactionTable_userId_userTable_id_fk",
           "tableFrom": "transactionTable",
+          "tableTo": "userTable",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "userTable",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "transactionTable_gmailConnectionId_gmailConnectionTable_id_fk": {
           "name": "transactionTable_gmailConnectionId_gmailConnectionTable_id_fk",
           "tableFrom": "transactionTable",
+          "tableTo": "gmailConnectionTable",
           "columnsFrom": [
             "gmailConnectionId"
           ],
-          "tableTo": "gmailConnectionTable",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "transactionTable_linkedStatementId_accountStatementTable_id_fk": {
           "name": "transactionTable_linkedStatementId_accountStatementTable_id_fk",
           "tableFrom": "transactionTable",
+          "tableTo": "accountStatementTable",
           "columnsFrom": [
             "linkedStatementId"
           ],
-          "tableTo": "accountStatementTable",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "transactionTable_gmailMessageId_unique": {
           "name": "transactionTable_gmailMessageId_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "gmailMessageId"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -765,10 +765,10 @@
       "uniqueConstraints": {
         "userTable_email_unique": {
           "name": "userTable_email_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "email"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -778,10 +778,10 @@
   },
   "enums": {},
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},
