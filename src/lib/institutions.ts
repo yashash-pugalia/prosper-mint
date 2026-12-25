@@ -16,8 +16,8 @@ export type PasswordRule = (ctx: PasswordContext) => string[];
 export interface KindConfig {
   /** Exact "From" address of statement emails. */
   statementSender?: string;
-  /** Exact "From" address of transaction alert emails. */
-  txAlertSender?: string;
+  /** Exact "From" address(es) of transaction alert emails. */
+  txAlertSender?: string | string[];
   /** Parser exists but is not validated on real PDFs. */
   beta?: boolean;
   /** Statement PDF password candidates from the user's name, DOB and phone; null = never auto-unlock (nor guess from DOB). */
@@ -180,7 +180,10 @@ export const INSTITUTIONS: Record<string, Institution> = {
     logo: "/institution-logos/state-bank-of-india.png",
     savings: {
       statementSender: "cbssbi.cas@alerts.sbi.bank.in",
-      txAlertSender: "donotreply.sbionline@alerts.sbi.co.in",
+      txAlertSender: [
+        "donotreply.sbionline@alerts.sbi.co.in", // debit card purchases
+        "cbsalerts.sbi@alerts.sbi.bank.in", // account credits and debits
+      ],
       pdfPassword: sbiRule,
       pdfPasswordHint:
         "Last 5 digits of your registered mobile + DDMMYY of your date of birth, or DDMMYYYY.",
@@ -328,11 +331,11 @@ export function inferInstitution(text: string): InstitutionKey | null {
 }
 
 /** Exact sender address for an institution + account type, or undefined while unknown. */
-export function senderFor(
+export function senderFor<E extends "statementSender" | "txAlertSender">(
   institution: string,
   type: AccountKind,
-  email: "statementSender" | "txAlertSender",
-): string | undefined {
+  email: E,
+): KindConfig[E] {
   return getInstitution(institution)?.[type]?.[email];
 }
 

@@ -313,10 +313,37 @@ function parseSbiDebitCardTxAlert(input: AlertInput): ParsedTxAlert | null {
   });
 }
 
-const isFrom = (from: string, address?: string) =>
-  !!address &&
-  (from.trim() === address.toLowerCase() ||
-    from.includes(`<${address.toLowerCase()}>`));
+/** SBI savings account credits and debits ("CBSSBI ALERT"), from cbsalerts.sbi@alerts.sbi.bank.in. */
+// shortcut: the debit wording is assumed (only a credit sample seen), fix it against a real debit alert.
+function parseSbiAccountTxAlert(input: AlertInput): ParsedTxAlert | null {
+  const m = squash(input.body).match(
+    new RegExp(
+      `Your A/C X*(\\d+) has (?:a )?(credit|debit) (?:for|by) (.+?) of Rs ${NUM} on (\\d{2})/(\\d{2})/(\\d{2})\\. Avl Bal Rs ${NUM}`,
+      "i",
+    ),
+  );
+  if (!m) return null;
+  return {
+    ...build(input, {
+      accountType: "savings",
+      institution: "STATE BANK OF INDIA",
+      last4: m[1].slice(-4),
+      amount: m[2].toLowerCase() === "debit" ? -num(m[4]) : num(m[4]),
+      merchant: m[3],
+      date: alertDate({ d: m[5], m: m[6], y: m[7] }, input.dateHeader),
+    }),
+    availableBalance: num(m[8]),
+  };
+}
+
+const isFrom = (from: string, addresses: string | string[] = []) =>
+  [addresses]
+    .flat()
+    .some(
+      (a) =>
+        from.trim() === a.toLowerCase() ||
+        from.includes(`<${a.toLowerCase()}>`),
+    );
 
 /** Routes by exact sender address (from the institutions registry); a sender with no parser here yields null (not synced). */
 export function parseTxAlertEmail(input: AlertInput): ParsedTxAlert | null {
@@ -341,7 +368,7 @@ export function parseTxAlertEmail(input: AlertInput): ParsedTxAlert | null {
   if (
     isFrom(from, senderFor("STATE BANK OF INDIA", "savings", "txAlertSender"))
   ) {
-    return parseSbiDebitCardTxAlert(input);
+    return parseSbiDebitCardTxAlert(input) ?? parseSbiAccountTxAlert(input);
   }
   return null;
 }
