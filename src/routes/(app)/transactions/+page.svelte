@@ -245,7 +245,7 @@
   </div>
 
   <div class="flex flex-col sm:flex-row gap-4 w-full items-start">
-    <div class="flex flex-col w-full min-w-0 gap-3">
+    <div class="flex flex-col w-full min-w-0">
       <!-- Search + filter modal trigger -->
       <div
         class="bg-card flex flex-col gap-2.5 p-3 sm:p-4 border rounded-xl shadow-sm"
@@ -315,7 +315,7 @@
             .reduce((a, b) => a + b.amount, 0)}
           <div class="@container">
             <div
-              class="sticky top-0 z-10 mb-2 @2xl:mb-0 bg-[color-mix(in_oklab,var(--muted)_45%,var(--background))] text-muted-foreground flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+              class="sticky top-0 z-10 bg-[color-mix(in_oklab,var(--muted)_45%,var(--background))] text-muted-foreground flex flex-wrap items-center justify-between gap-2 px-3 py-2"
             >
               <h3 class="font-semibold text-sm">{group.label}</h3>
               <div class="flex gap-2.5 sm:gap-3 text-xs tabular-nums">
