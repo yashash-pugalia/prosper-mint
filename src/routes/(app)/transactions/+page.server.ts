@@ -199,7 +199,9 @@ export const actions = {
     const notes = formData.get("notes")?.toString();
     const tag = formData.get("tag")?.toString() || null;
     const linkedRaw = formData.get("linkedStatementId")?.toString() || "";
-    const linkedStatementId = linkedRaw ? Number(linkedRaw) : null;
+    // Server guard: only a Credit Bill can link to a statement.
+    const linkedStatementId =
+      tag === "Credit Bill" && linkedRaw ? Number(linkedRaw) : null;
     const excludeFromCashflow =
       formData.get("excludeFromCashflow") === "on" ||
       linkedStatementId !== null;
@@ -217,8 +219,8 @@ export const actions = {
       );
     if (!ownedAccount) return fail(400, { message: "Account not found." });
     if (
-      linkedRaw &&
-      (!Number.isInteger(linkedStatementId) || linkedStatementId! <= 0)
+      linkedStatementId !== null &&
+      (!Number.isInteger(linkedStatementId) || linkedStatementId <= 0)
     ) {
       return fail(400, { message: "Invalid linked statement." });
     }
@@ -240,12 +242,22 @@ export const actions = {
         .select({
           linkedStatementId: transactionTable.linkedStatementId,
           accountId: transactionTable.accountId,
+          tag: transactionTable.tag,
           source: transactionTable.source,
         })
         .from(transactionTable)
         .where(
           and(eq(transactionTable.id, id), eq(transactionTable.userId, userId)),
         );
+      if (
+        prev?.linkedStatementId &&
+        prev.tag === "Credit Bill" &&
+        tag !== "Credit Bill"
+      ) {
+        return fail(400, {
+          message: "Unlink the card bill before changing the tag.",
+        });
+      }
       // Imported (email/upload) transactions stay on the account they came from.
       await db
         .update(transactionTable)
@@ -294,17 +306,26 @@ export const actions = {
     else if (actionType === "include") patch.excludeFromCashflow = false;
     else return fail(400, { message: "Unknown bulk action." });
 
-    await db
+    // A linked card bill keeps its 'Credit Bill' tag.
+    const retag = patch.tag !== undefined && patch.tag !== "Credit Bill";
+    const updated = await db
       .update(transactionTable)
       .set(patch)
       .where(
         and(
           eq(transactionTable.userId, userId),
           inArray(transactionTable.id, ids),
+          retag ? isNull(transactionTable.linkedStatementId) : undefined,
         ),
-      );
+      )
+      .returning({ id: transactionTable.id });
 
-    return { message: `Updated ${ids.length} transaction(s).` };
+    const skipped = ids.length - updated.length;
+    return {
+      message:
+        `Updated ${updated.length} transaction(s).` +
+        (skipped ? ` Skipped ${skipped} with a linked card bill.` : ""),
+    };
   },
 
   bulkDelete: async ({ request, locals }) => {

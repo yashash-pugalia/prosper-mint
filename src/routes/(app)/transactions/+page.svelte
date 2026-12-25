@@ -16,6 +16,7 @@
   import * as NativeSelect from "#lib/components/ui/native-select/index.js";
   import { Switch } from "#lib/components/ui/switch/index.js";
   import { Textarea } from "#lib/components/ui/textarea/index.js";
+  import * as Tooltip from "#lib/components/ui/tooltip/index.js";
   import { formatDate, formatIst } from "#lib/dates.ts";
   import { formatInr } from "#lib/index.ts";
   import { merchants, tags } from "../store";
@@ -634,6 +635,8 @@
       panelId: string,
     )}
       {@const acc = data.accounts.find((a) => a.id === t.accountId)}
+      {@const billLinked =
+        t.tag === "Credit Bill" && t.linkedStatementId !== null}
       <div class="flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
           <span
@@ -677,19 +680,39 @@
               {formatInr(t.amount, { signed: true })}
             </div>
 
-            <NativeSelect.Root
-              id="txn-tag"
-              size="sm"
-              class="text-[11px] max-w-48"
-              name="tag"
-              value={t.tag ?? ""}
-              onchange={(e) => e.currentTarget.form?.requestSubmit()}
-            >
-              <NativeSelect.Option value="">Untagged</NativeSelect.Option>
-              {#each tags as tag}
-                <NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
-              {/each}
-            </NativeSelect.Root>
+            <Tooltip.Root disabled={!billLinked}>
+              <Tooltip.Trigger>
+                {#snippet child({ props })}
+                  <span {...props}>
+                    <NativeSelect.Root
+                      id="txn-tag"
+                      size="sm"
+                      class="text-[11px] max-w-48"
+                      name="tag"
+                      value={t.tag ?? ""}
+                      disabled={billLinked}
+                      onchange={(e) => e.currentTarget.form?.requestSubmit()}
+                    >
+                      <NativeSelect.Option value="">
+                        Untagged
+                      </NativeSelect.Option>
+                      {#each tags as tag}
+                        <NativeSelect.Option value={tag}>
+                          {tag}
+                        </NativeSelect.Option>
+                      {/each}
+                    </NativeSelect.Root>
+                  </span>
+                {/snippet}
+              </Tooltip.Trigger>
+              <Tooltip.Content>
+                To change the tag, set the card bill to None.
+              </Tooltip.Content>
+            </Tooltip.Root>
+            <!-- A disabled select submits nothing, which would save as Untagged. -->
+            {#if billLinked}
+              <input type="hidden" name="tag" value={t.tag} />
+            {/if}
 
             <div
               class="w-full border-t pt-2.5 mt-1 flex flex-col gap-1.5 text-xs text-left"
@@ -765,7 +788,7 @@
               <input type="hidden" name="accountId" value={t.accountId} />
             {/if}
 
-            {#if data.ccStatements.length > 0}
+            {#if t.tag === "Credit Bill" && data.ccStatements.length > 0}
               <div class="flex flex-col gap-1">
                 <Label for="txn-cc">Credit card bill paid (optional)</Label>
                 <NativeSelect.Root
