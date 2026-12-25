@@ -634,6 +634,8 @@
       panelId: string,
     )}
       {@const acc = data.accounts.find((a) => a.id === t.accountId)}
+      {@const billLinked =
+        t.tag === "Credit Bill" && t.linkedStatementId !== null}
       <div class="flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
           <span
@@ -683,6 +685,7 @@
               class="text-[11px] max-w-48"
               name="tag"
               value={t.tag ?? ""}
+              disabled={billLinked}
               onchange={(e) => e.currentTarget.form?.requestSubmit()}
             >
               <NativeSelect.Option value="">Untagged</NativeSelect.Option>
@@ -690,6 +693,10 @@
                 <NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
               {/each}
             </NativeSelect.Root>
+            <!-- A disabled select submits nothing, which would save as Untagged. -->
+            {#if billLinked}
+              <input type="hidden" name="tag" value={t.tag} />
+            {/if}
 
             <div
               class="w-full border-t pt-2.5 mt-1 flex flex-col gap-1.5 text-xs text-left"
