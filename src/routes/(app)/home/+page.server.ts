@@ -62,10 +62,9 @@ export const load = async ({ locals }) => {
           accountType: accountTable.type,
           accountStatus: accountTable.status,
           periodEnd: sql<string>`to_char(${accountStatementTable.periodEnd}, 'YYYY-MM-DD')`,
-          closingBalance: accountStatementTable.closingBalance,
-          totalAmountDue: accountStatementTable.totalAmountDue,
+          statementBalance: accountStatementTable.statementBalance,
           dueDate: accountStatementTable.dueDate,
-          paid: accountStatementTable.paid,
+          amountPaid: accountStatementTable.amountPaid,
         })
         .from(accountStatementTable)
         .innerJoin(

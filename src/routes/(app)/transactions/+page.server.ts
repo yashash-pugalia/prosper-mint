@@ -14,7 +14,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { inferTransactionMeta } from "#lib/categories.ts";
-import { loadAccounts } from "#lib/server/accounts.ts";
+import { loadAccounts, moveBalance } from "#lib/server/accounts.ts";
 import { db } from "#lib/server/db.ts";
 import {
   accountStatementTable,
@@ -105,7 +105,7 @@ export const load = async ({ locals, url }) => {
       .select({
         id: accountStatementTable.id,
         dueDate: accountStatementTable.dueDate,
-        totalAmountDue: accountStatementTable.totalAmountDue,
+        statementBalance: accountStatementTable.statementBalance,
         institution: accountTable.institution,
         accountNo: accountTable.accountNo,
         productName: accountTable.productName,
@@ -115,7 +115,12 @@ export const load = async ({ locals, url }) => {
         accountTable,
         eq(accountStatementTable.accountId, accountTable.id),
       )
-      .where(eq(accountStatementTable.userId, userId))
+      .where(
+        and(
+          eq(accountStatementTable.userId, userId),
+          eq(accountTable.type, "credit"),
+        ),
+      )
       .orderBy(desc(accountStatementTable.dueDate)),
   ]);
 
@@ -172,16 +177,22 @@ export const actions = {
       : parsedDate;
 
     try {
-      await db.insert(transactionTable).values({
-        amount,
-        merchant: merchantInput,
-        tag,
-        notes: notesInput,
-        excludeFromCashflow: meta.excludeFromCashflow,
-        accountId,
-        userId,
-        createdAt,
-        source: "manual",
+      await db.transaction(async (tx) => {
+        const rows = await tx
+          .insert(transactionTable)
+          .values({
+            amount,
+            merchant: merchantInput,
+            tag,
+            notes: notesInput,
+            excludeFromCashflow: meta.excludeFromCashflow,
+            accountId,
+            userId,
+            createdAt,
+            source: "manual",
+          })
+          .returning();
+        await moveBalance(tx, rows, 1);
       });
       return { message: "Transaction added successfully" };
     } catch (e) {
@@ -237,29 +248,34 @@ export const actions = {
 
     try {
       const [prev] = await db
-        .select({
-          linkedStatementId: transactionTable.linkedStatementId,
-          accountId: transactionTable.accountId,
-          source: transactionTable.source,
-        })
+        .select()
         .from(transactionTable)
         .where(
           and(eq(transactionTable.id, id), eq(transactionTable.userId, userId)),
         );
       // Imported (email/upload) transactions stay on the account they came from.
-      await db
-        .update(transactionTable)
-        .set({
-          accountId: prev?.source === "manual" ? accountId : prev?.accountId,
-          merchant,
-          notes,
-          tag,
-          linkedStatementId,
-          excludeFromCashflow,
-        })
-        .where(
-          and(eq(transactionTable.id, id), eq(transactionTable.userId, userId)),
-        );
+      await db.transaction(async (tx) => {
+        const rows = await tx
+          .update(transactionTable)
+          .set({
+            accountId: prev?.source === "manual" ? accountId : prev?.accountId,
+            merchant,
+            notes,
+            tag,
+            linkedStatementId,
+            excludeFromCashflow,
+          })
+          .where(
+            and(
+              eq(transactionTable.id, id),
+              eq(transactionTable.userId, userId),
+            ),
+          )
+          .returning();
+        // Take the old row off and put the new one on: covers a move or a card row's tag change.
+        if (prev) await moveBalance(tx, [prev], -1);
+        await moveBalance(tx, rows, 1);
+      });
       await syncStatementPaid([prev?.linkedStatementId, linkedStatementId]);
       return { message: "Transaction details updated successfully" };
     } catch (e) {
@@ -294,43 +310,55 @@ export const actions = {
     else if (actionType === "include") patch.excludeFromCashflow = false;
     else return fail(400, { message: "Unknown bulk action." });
 
-    await db
-      .update(transactionTable)
-      .set(patch)
-      .where(
-        and(
-          eq(transactionTable.userId, userId),
-          inArray(transactionTable.id, ids),
-        ),
-      );
+    const selected = and(
+      eq(transactionTable.userId, userId),
+      inArray(transactionTable.id, ids),
+    );
+    await db.transaction(async (tx) => {
+      const before =
+        "tag" in patch
+          ? await tx.select().from(transactionTable).where(selected)
+          : [];
+      const after = await tx
+        .update(transactionTable)
+        .set(patch)
+        .where(selected)
+        .returning();
+      // A card row tagged 'Credit Bill' stops counting, and back.
+      if ("tag" in patch) {
+        await moveBalance(tx, before, -1);
+        await moveBalance(tx, after, 1);
+      }
+    });
 
     return { message: `Updated ${ids.length} transaction(s).` };
   },
 
-  bulkDelete: async ({ request, locals }) => {
+  delete: async ({ request, locals }) => {
     const userId = locals.user?.id!;
-    const formData = await request.formData();
-    let ids: number[] = [];
-    try {
-      ids = JSON.parse(formData.get("ids")?.toString() || "[]")
-        .map(Number)
-        .filter(Boolean);
-    } catch {
-      return fail(400, { message: "Invalid selection." });
-    }
-    if (!ids.length)
-      return fail(400, { message: "Select at least one transaction." });
+    const id = Number((await request.formData()).get("id"));
+    if (!id) return fail(400, { message: "Transaction ID is required." });
 
-    const deleted = await db
-      .delete(transactionTable)
-      .where(
-        and(
-          eq(transactionTable.userId, userId),
-          inArray(transactionTable.id, ids),
-        ),
-      )
-      .returning({ linkedStatementId: transactionTable.linkedStatementId });
-    await syncStatementPaid(deleted.map((d) => d.linkedStatementId));
-    return { message: `Deleted ${ids.length} transaction(s).` };
+    // Imported rows are the bank's record; they can be excluded from cashflow, not deleted.
+    const [deleted] = await db.transaction(async (tx) => {
+      const rows = await tx
+        .delete(transactionTable)
+        .where(
+          and(
+            eq(transactionTable.userId, userId),
+            eq(transactionTable.id, id),
+            eq(transactionTable.source, "manual"),
+          ),
+        )
+        .returning();
+      await moveBalance(tx, rows, -1);
+      return rows;
+    });
+    if (!deleted)
+      return fail(400, {
+        message: "Only manual transactions can be deleted.",
+      });
+    await syncStatementPaid([deleted.linkedStatementId]);
+    return { message: "Transaction deleted." };
   },
 };

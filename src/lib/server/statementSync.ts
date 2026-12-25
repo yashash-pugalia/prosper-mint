@@ -2,6 +2,7 @@ import { and, eq, gte, inArray, like, lte, max } from "drizzle-orm";
 import { addDays, indiaDate, indiaDayStart } from "#lib/dates.ts";
 import { inferInstitution } from "#lib/institutions.ts";
 import { type AccountKind, senderFor } from "#lib/institutions.ts";
+import { moveBalance, resetToStatement } from "./accounts";
 import { encryptSecret } from "./crypto";
 import { db } from "./db";
 import {
@@ -116,7 +117,7 @@ function isNewerStatement(
   return incomingDate >= existingDate;
 }
 
-/** Finds a matching account for a parsed statement or creates a new one, updating balances when newer. */
+/** Finds a matching account for a parsed statement or creates a new one; the balance moves when the statement is saved. */
 export async function findOrCreateStatementAccount(opts: {
   userId: number;
   item: ParsedAccountCandidate;
@@ -141,7 +142,6 @@ export async function findOrCreateStatementAccount(opts: {
       .set({
         ...(shouldUpdateBalance
           ? {
-              balance: opts.item.balance,
               creditLimit: opts.item.creditLimit ?? match.creditLimit,
             }
           : {}),
@@ -241,6 +241,15 @@ export async function persistStatementRecordAndPdf(opts: {
     savedPdf = true;
   }
 
+  // Only a statement not seen before that ends later than every saved one replaces the balance.
+  const previousEnd = (await latestStatementEnds([opts.accountId])).get(
+    opts.accountId,
+  );
+  const isNewLatest =
+    !existing &&
+    !!opts.parsed.periodEnd &&
+    (!previousEnd || opts.parsed.periodEnd > previousEnd);
+
   if (existing) {
     if ((storageKey && !existing.storageKey) || (sha256 && !existing.sha256)) {
       await db
@@ -259,11 +268,9 @@ export async function persistStatementRecordAndPdf(opts: {
       periodEnd: opts.parsed.periodEnd ?? null,
       periodStart: opts.parsed.periodStart ?? null,
       dueDate: opts.parsed.dueDate ?? null,
-      totalAmountDue:
-        opts.parsed.type === "credit" ? (opts.parsed.balance ?? 0) : 0,
       minimumAmountDue: opts.parsed.minimumDue ?? null,
-      closingBalance:
-        opts.parsed.type === "savings" ? (opts.parsed.balance ?? null) : null,
+      statementBalance:
+        opts.parsed.balance ?? (opts.parsed.type === "credit" ? 0 : null),
       source: opts.source,
       gmailConnectionId: opts.gmailConnectionId ?? null,
       gmailMessageId: opts.gmailMessageId ?? null,
@@ -342,10 +349,13 @@ export async function persistStatementRecordAndPdf(opts: {
         .insert(transactionTable)
         .values(rows)
         .onConflictDoNothing({ target: transactionTable.gmailMessageId })
-        .returning({ id: transactionTable.id });
+        .returning();
       importedTxns = inserted.length;
+      if (!isNewLatest) await moveBalance(db, inserted, 1);
     }
   }
+
+  if (isNewLatest) await resetToStatement(db, opts.accountId);
 
   return { savedPdf, importedTxns, backfilled };
 }
@@ -620,29 +630,36 @@ export async function syncTxAlertsForConnection(opts: {
   }
 
   // One batched insert instead of a round-trip per alert; ON CONFLICT still skips alerts imported before.
-  const inserted = pending.length
-    ? await db
-        .insert(transactionTable)
-        .values(pending.map((p) => p.row))
-        .onConflictDoNothing({ target: transactionTable.gmailMessageId })
-        .returning({ gmailMessageId: transactionTable.gmailMessageId })
-    : [];
-  const insertedKeys = new Set(inserted.map((r) => r.gmailMessageId));
-  const insertedCount = inserted.length;
-
-  // Alerts are in time order, so the latest non-null balance per account wins, as before.
-  const patches = new Map<number, Partial<typeof accountTable.$inferInsert>>();
-  for (const { alert, account, row } of pending) {
-    if (!insertedKeys.has(row.gmailMessageId!)) continue;
-    const patch = patches.get(account.id) ?? { lastSyncedAt: new Date() };
-    if (alert.availableBalance !== null) patch.balance = alert.availableBalance;
-    patches.set(account.id, patch);
-  }
-  await Promise.all(
-    [...patches].map(([id, patch]) =>
-      db.update(accountTable).set(patch).where(eq(accountTable.id, id)),
-    ),
-  );
+  const insertedCount = await db.transaction(async (tx) => {
+    if (!pending.length) return 0;
+    const inserted = await tx
+      .insert(transactionTable)
+      .values(pending.map((p) => p.row))
+      .onConflictDoNothing({ target: transactionTable.gmailMessageId })
+      .returning();
+    await moveBalance(tx, inserted, 1);
+    const insertedKeys = new Set(inserted.map((r) => r.gmailMessageId));
+    for (const id of new Set(inserted.map((r) => r.accountId))) {
+      await tx
+        .update(accountTable)
+        .set({ lastSyncedAt: new Date() })
+        .where(eq(accountTable.id, id));
+      // The bank's own figure beats the calculated one; alerts are in time order, so the latest wins.
+      // Savings only: never do this for cards, their "available limit" is often shared across cards.
+      const reported = pending.findLast(
+        (p) =>
+          p.account.id === id &&
+          insertedKeys.has(p.row.gmailMessageId!) &&
+          p.alert.availableBalance !== null,
+      )?.alert.availableBalance;
+      if (reported != null)
+        await tx
+          .update(accountTable)
+          .set({ balance: reported })
+          .where(eq(accountTable.id, id));
+    }
+    return inserted.length;
+  });
 
   await db
     .update(gmailConnectionTable)

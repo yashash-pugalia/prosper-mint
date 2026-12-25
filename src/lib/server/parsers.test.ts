@@ -811,10 +811,10 @@ test("builds monthly end-of-month closing balance series from statement closing 
     { id: 3, type: "cash", balance: 1500 },
   ];
   const cycles = [
-    { accountId: 1, periodEnd: "2026-09-30", closingBalance: 120000 },
-    { accountId: 1, periodEnd: "2026-11-30", closingBalance: 158189.47 },
-    { accountId: 2, periodEnd: "2026-10-31", closingBalance: 10000 },
-    { accountId: 2, periodEnd: "2026-12-10", closingBalance: 12863.69 },
+    { accountId: 1, periodEnd: "2026-09-30", statementBalance: 120000 },
+    { accountId: 1, periodEnd: "2026-11-30", statementBalance: 158189.47 },
+    { accountId: 2, periodEnd: "2026-10-31", statementBalance: 10000 },
+    { accountId: 2, periodEnd: "2026-12-10", statementBalance: 12863.69 },
   ];
 
   const series = buildMonthlyCashSeries(

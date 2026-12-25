@@ -29,6 +29,27 @@
       "when": 1798014605035,
       "tag": "0003_abandoned_siren",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798197438137,
+      "tag": "0004_statement_balance",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798197438649,
+      "tag": "0005_drop_old_statement_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798200527457,
+      "tag": "0006_balance_where_account_stands",
+      "breakpoints": true
     }
   ]
 }
