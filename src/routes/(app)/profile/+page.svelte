@@ -78,6 +78,10 @@
   }
 </script>
 
+<svelte:head>
+  <title>Profile | Prosper Mint</title>
+</svelte:head>
+
 <div class="max-w-lg mx-auto py-3 sm:py-6 flex flex-col gap-5">
   <!-- Centered Fold-style Profile Header -->
   <div class="flex flex-col items-center text-center gap-2 pt-1">

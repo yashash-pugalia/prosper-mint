@@ -135,7 +135,6 @@ export const INSTITUTIONS: Record<string, Institution> = {
       pdfPasswordHint: "Your date of birth as DDMM or DDMMYYYY.",
     },
   },
-  // TODO(#42): Yes Bank has no statement parser yet, so every statement found shows "Unrecognized format"; write one from a real PDF.
   "YES BANK": {
     name: "Yes Bank",
     match: ["YESBANK", "YES BANK"],

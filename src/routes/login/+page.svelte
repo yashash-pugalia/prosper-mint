@@ -24,6 +24,10 @@
   });
 </script>
 
+<svelte:head>
+  <title>Sign in | Prosper Mint</title>
+</svelte:head>
+
 <div class="flex justify-center py-8 sm:py-20">
   <Card.Root class="w-full max-w-sm">
     <Card.Header class="justify-items-center text-center">
