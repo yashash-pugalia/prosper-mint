@@ -89,6 +89,15 @@
     {/each}
   </section>
 
+  <section class="flex flex-col items-center gap-3 px-2 py-6 text-center">
+    <h2 class="text-2xl font-semibold tracking-tight">Your inbox, read-only</h2>
+    <p class="max-w-xl text-balance text-muted-foreground">
+      Prosper Mint only opens emails from your banks and card issuers, to import
+      transaction alerts and statements. It can't send, change or delete your
+      email, and you can disconnect at any time.
+    </p>
+  </section>
+
   <section class="flex flex-col items-center gap-5 py-10 text-center sm:py-16">
     <h2 class="text-2xl font-semibold tracking-tight">Works with your bank</h2>
     <ul class="flex max-w-3xl flex-wrap justify-center gap-2">
