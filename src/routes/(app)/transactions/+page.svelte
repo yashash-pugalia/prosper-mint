@@ -225,6 +225,10 @@
   });
 </script>
 
+<svelte:head>
+  <title>Transactions | Prosper Mint</title>
+</svelte:head>
+
 <div class="flex flex-col gap-3 sm:gap-4 py-1 sm:py-2">
   <!-- Action bar -->
   <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">

@@ -235,6 +235,10 @@
   });
 </script>
 
+<svelte:head>
+  <title>Home | Prosper Mint</title>
+</svelte:head>
+
 <div class="flex flex-col gap-5 py-2 lg:grid lg:grid-cols-12 lg:items-start">
   <div class="contents lg:flex lg:flex-col lg:gap-5 lg:col-span-8 lg:min-w-0">
     <!-- Greeting -->

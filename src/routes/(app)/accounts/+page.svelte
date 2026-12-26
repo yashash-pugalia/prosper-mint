@@ -361,6 +361,10 @@
   });
 </script>
 
+<svelte:head>
+  <title>Accounts | Prosper Mint</title>
+</svelte:head>
+
 <div class="flex flex-col gap-6 py-2">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>

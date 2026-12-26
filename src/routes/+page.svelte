@@ -1,10 +1,8 @@
 <script lang="ts">
-  import { MediaQuery } from "svelte/reactivity";
   import { page } from "$app/state";
   import BankLogo from "#lib/components/BankLogo.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
   import * as Card from "#lib/components/ui/card/index.js";
-  import * as Tooltip from "#lib/components/ui/tooltip/index.js";
   import { STATEMENT_PROVIDERS } from "#lib/institutions.ts";
 
   const features = [
@@ -29,10 +27,15 @@
   const banks = STATEMENT_PROVIDERS.filter(
     (bank) => bank.supports.length > bank.beta.length,
   );
-
-  // Labels show from lg up, so the tooltip is only for the icon-only view.
-  const labelsVisible = new MediaQuery("min-width: 1024px");
 </script>
+
+<svelte:head>
+  <title>Prosper Mint</title>
+  <meta
+    name="description"
+    content="All your money, in one place. Track bank accounts, credit cards, spending and net worth."
+  />
+</svelte:head>
 
 <div class="mx-auto w-full">
   <section
@@ -99,36 +102,4 @@
       {/each}
     </ul>
   </section>
-
-  <footer
-    class="flex flex-wrap items-center justify-between gap-3 border-t py-6"
-  >
-    <div class="flex items-center">
-      <Button variant="link" size="sm" href="/privacy">Privacy</Button>
-      <Button variant="link" size="sm" href="/terms">Terms</Button>
-      <span class="px-2 text-xs">v{__APP_VERSION__}</span>
-    </div>
-
-    <div class="flex items-center">
-      {#each [{ icon: "lucide:github", label: "GitHub", href: "https://github.com/yashash-pugalia" }, { icon: "lucide:linkedin", label: "LinkedIn", href: "https://www.linkedin.com/in/yashash-pugalia" }, { icon: "lucide:twitter", label: "X (Twitter)", href: "https://x.com/yashash_pugalia" }, { icon: "ic:outline-discord", label: "Discord", href: "https://discord.com/users/759823534100316200" }, { icon: "lucide:youtube", label: "YouTube", href: "https://www.youtube.com/@yashashpugalia" }, { icon: "lucide:mail", label: "Email", href: "mailto:yashash1511@gmail.com" }] as e}
-        <Tooltip.Root disabled={labelsVisible.current}>
-          <Tooltip.Trigger>
-            {#snippet child({ props })}
-              <Button
-                {...props}
-                variant="link"
-                size="sm"
-                href={e.href}
-                aria-label={e.label}
-              >
-                <iconify-icon icon={e.icon}></iconify-icon>
-                <span class="hidden lg:inline">{e.label}</span>
-              </Button>
-            {/snippet}
-          </Tooltip.Trigger>
-          <Tooltip.Content>{e.label}</Tooltip.Content>
-        </Tooltip.Root>
-      {/each}
-    </div>
-  </footer>
 </div>

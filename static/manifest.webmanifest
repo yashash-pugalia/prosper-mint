@@ -1,7 +1,7 @@
 {
   "name": "Prosper Mint",
   "short_name": "Prosper Mint",
-  "description": "Get in charge of your money.",
+  "description": "All your money, in one place.",
   "start_url": "/home",
   "scope": "/",
   "display": "standalone",

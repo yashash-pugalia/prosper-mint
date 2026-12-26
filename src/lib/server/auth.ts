@@ -19,16 +19,7 @@ export const google = new Google(
   GOOGLE_OAUTH_REDIRECT_URI,
 );
 
-// @lucia-auth/adapter-drizzle@1.1.0 types expect drizzle-orm>=0.30 column fields; runtime works on 0.29.5.
-const adapter = new DrizzlePostgreSQLAdapter(
-  db,
-  sessionTable as unknown as ConstructorParameters<
-    typeof DrizzlePostgreSQLAdapter
-  >[1],
-  userTable as unknown as ConstructorParameters<
-    typeof DrizzlePostgreSQLAdapter
-  >[2],
-);
+const adapter = new DrizzlePostgreSQLAdapter(db, sessionTable, userTable);
 
 export const lucia = new Lucia(adapter, {
   sessionCookie: {
