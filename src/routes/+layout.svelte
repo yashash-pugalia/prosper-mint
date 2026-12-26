@@ -49,7 +49,8 @@
   });
 </script>
 
-<ModeWatcher />
+<!-- Hex of the body background in app.css; update both together -->
+<ModeWatcher themeColors={{ light: "#fafafa", dark: "#161616" }} />
 <Toaster theme={mode.current} />
 
 <Tooltip.Provider>
@@ -63,7 +64,7 @@
         class="flex items-center gap-2 bg-card/95 backdrop-blur border rounded-xl px-3.5 py-2 shadow-sm font-semibold tracking-tight shrink-0"
         href={data.user ? "/home" : "/"}
       >
-        <img src="/logo.png" alt="" class="w-6 h-6 rounded-full" />
+        <img src="/logo.png" alt="" class="w-6 h-6" />
         <span class="text-sm sm:text-base">Prosper Mint</span>
       </a>
 
