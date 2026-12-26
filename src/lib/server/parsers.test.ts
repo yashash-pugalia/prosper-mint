@@ -428,7 +428,7 @@ test("parses SBI savings account credit and debit email alerts", () => {
 
 test("parses SBI YONO savings account statement and generates SBI mobile+DOB password", () => {
   const pwds = getCandidatePdfPasswords({
-    name: "Yashash Pugalia",
+    name: "Asha Sharma",
     dob: "2004-11-15",
     phone: "9876512345",
     institution: "STATE BANK OF INDIA",
@@ -462,8 +462,8 @@ test("parses SBI YONO savings account statement and generates SBI mobile+DOB pas
 		MANDIR
 		-   720.00   -   78,934.45
 		02/11/2026   02/11/2026   DEP TFR
-		UPI/CR/630645973475/YASHASH
-		/DCBL/yashash151/UPI
+		UPI/CR/630645973475/ASHA
+		/DCBL/asha151/UPI
 		0097732162091 AT 31502 RAM
 		MANDIR
 		-   -   2,852.51   81,786.96
@@ -487,21 +487,21 @@ test("parses SBI YONO savings account statement and generates SBI mobile+DOB pas
   assert.equal(parsed.transactions[0].amount, -720);
   assert.equal(parsed.transactions[0].merchant, "Axis Ban");
   assert.equal(parsed.transactions[1].amount, 2852.51);
-  assert.equal(parsed.transactions[1].merchant, "YASHASH");
+  assert.equal(parsed.transactions[1].merchant, "ASHA");
 });
 
 test("parses SBI CBS statement with masked account number and DD-MM-YY credit/debit columns", () => {
   const parsed = parseStatementPdf({
     text: `
 			PLEASE DO NOT SHARE YOUR ATM, DEBIT/CREDIT CARD NUMBER, PIN AND OTP WITH ANYONE ELSE.
-			Welcome Mr. YASHASH PUGALIA
+			Welcome Mr. ASHA SHARMA
 			As on 30-11-26
 			P SINGLE XXXXXXX7860 OPEN INR 20539.31 0.00 0.00 20539.31
 			SAVINGS ACCOUNTS
 			Available Balance 20539.31
 			Date Transaction Reference Ref.No./Chq.No. Credit Debit Balance
 			02-11-26 UPI/DR/630660872024/Axis Ban/UTIB/axisbbpsbi/UPI - 0 720.00 78934.45
-			02-11-26 UPI/CR/630645973475/YASHASH /DCBL/yashash151/UPI - 2852.51 0 81786.96
+			02-11-26 UPI/CR/630645973475/ASHA /DCBL/asha151/UPI - 2852.51 0 81786.96
 			Your Opening Balance on 01-11-26: 79654.45
 			Your Closing Balance on 30-11-26: 20539.31
 		`,
@@ -517,16 +517,16 @@ test("parses SBI CBS statement with masked account number and DD-MM-YY credit/de
   assert.equal(parsed.transactions.length, 2);
   assert.equal(parsed.transactions[0].amount, -720);
   assert.equal(parsed.transactions[1].amount, 2852.51);
-  assert.equal(parsed.transactions[1].merchant, "YASHASH");
+  assert.equal(parsed.transactions[1].merchant, "ASHA");
 });
 
 test("generates candidate PDF passwords and infers credit card meta", () => {
   const pwds = getCandidatePdfPasswords({
-    name: "Yashash Pugalia",
+    name: "Asha Sharma",
     dob: "1998-05-14",
     institution: "AXIS BANK",
   });
-  assert.ok(pwds.includes("YASH1405"));
+  assert.ok(pwds.includes("ASHA1405"));
   assert.ok(pwds.includes("14051998"));
 
   const sbiPwds = getCandidatePdfPasswords({
@@ -541,7 +541,7 @@ test("generates candidate PDF passwords and infers credit card meta", () => {
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
   try {
     const hdfcSavingsPwds = getCandidatePdfPasswords({
-      name: "Yashash Pugalia",
+      name: "Asha Sharma",
       dob: "1998-05-14",
       customPasswords: getSavedAccountPdfPasswords(
         [
@@ -569,13 +569,13 @@ test("generates candidate PDF passwords and infers credit card meta", () => {
   }
 
   const hdfcCcPwds = getCandidatePdfPasswords({
-    name: "Yashash Pugalia",
+    name: "Asha Sharma",
     dob: "1998-05-14",
     customPassword: "12345678",
     institution: "HDFC BANK",
     accountType: "credit",
   });
-  assert.deepEqual(hdfcCcPwds, ["12345678", "YASH1405", "yash1405"]);
+  assert.deepEqual(hdfcCcPwds, ["12345678", "ASHA1405", "asha1405"]);
 
   assert.equal(
     inferAccountTypeFromHeader(
@@ -600,10 +600,10 @@ test("parses DCB savings statement with period, closing balance, and balance-der
   const parsed = parseStatementPdf({
     text: `
 			IFSC   : DCBL0000452   Statement Period   : 01-11-2026 To 30-11-2026
-			Account Number 45214600012403 - YASHASH PUGALIA
+			Account Number 45214600012403 - ASHA SHARMA
 			Date*   Transaction Details   Cheque Number   Withdrawals   Deposits   Balance
 			Opening Balance   7,852.51
-			02-11-2026   UPI:PAY:630645973475/yashash1511-7@okic/State Bank   2,852.51   5,000.00
+			02-11-2026   UPI:PAY:630645973475/asha1234-7@okic/State Bank   2,852.51   5,000.00
 			Closing Balance   5,000.00
 		`,
     from: "DCB Bank <statements@dcbbank.com>",

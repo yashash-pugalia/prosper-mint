@@ -15,11 +15,11 @@
 >
   <header class="flex flex-col gap-2">
     <h1 class="text-3xl font-bold tracking-tight">Privacy Policy</h1>
-    <p class="text-muted-foreground">Last updated: December 13, 2026</p>
+    <p class="text-muted-foreground">Last updated: December 26, 2026</p>
     <p>
-      Prosper Mint is a personal finance application operated by Yashash
-      Pugalia. This policy explains what information the app handles, why it
-      handles it, and the choices available to you.
+      Prosper Mint is a personal finance application. This policy explains what
+      information the app handles, why it handles it, and the choices available
+      to you.
     </p>
   </header>
 

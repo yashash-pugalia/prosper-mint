@@ -15,11 +15,11 @@
 >
   <header class="flex flex-col gap-2">
     <h1 class="text-3xl font-bold tracking-tight">Terms of Service</h1>
-    <p class="text-muted-foreground">Last updated: December 13, 2026</p>
+    <p class="text-muted-foreground">Last updated: December 26, 2026</p>
     <p>
       These terms apply when you use Prosper Mint, a personal finance tracking
-      application operated by Yashash Pugalia. By using the app, you agree to
-      these terms. If you do not agree, do not use the app.
+      application. By using the app, you agree to these terms. If you do not
+      agree, do not use the app.
     </p>
   </header>
 
