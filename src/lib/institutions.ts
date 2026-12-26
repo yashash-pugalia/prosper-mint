@@ -166,6 +166,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
   "DCB BANK": {
     name: "DCB Bank",
     match: ["DCB"],
+    logo: "/institution-logos/dcb-bank.png",
     savings: {
       statementSender: "bankstatement@dcb.bank.in",
       pdfPasswordHint:

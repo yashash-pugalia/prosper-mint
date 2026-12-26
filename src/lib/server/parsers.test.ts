@@ -1104,7 +1104,7 @@ YES BANK Niyo Credit Card SMS "Help"`;
 
 test("institution registry: logos exist, inference, senders and Add Account providers", () => {
   for (const inst of Object.values(INSTITUTIONS)) {
-    if (inst.logo) assert.ok(existsSync(`static${inst.logo}`), inst.logo);
+    assert.ok(inst.logo && existsSync(`static${inst.logo}`), inst.name);
   }
   assert.equal(inferInstitution("Axis Amex offers"), "AMERICAN EXPRESS");
   assert.equal(
