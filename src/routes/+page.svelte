@@ -1,8 +1,34 @@
 <script lang="ts">
   import { MediaQuery } from "svelte/reactivity";
   import { page } from "$app/state";
+  import BankLogo from "#lib/components/BankLogo.svelte";
   import { Button } from "#lib/components/ui/button/index.js";
+  import * as Card from "#lib/components/ui/card/index.js";
   import * as Tooltip from "#lib/components/ui/tooltip/index.js";
+  import { STATEMENT_PROVIDERS } from "#lib/institutions.ts";
+
+  const features = [
+    {
+      icon: "lucide:mail",
+      title: "Imports itself",
+      text: "Connect Gmail (read-only) to pull in statements and alerts, or upload a PDF.",
+    },
+    {
+      icon: "lucide:chart-pie",
+      title: "See where it goes",
+      text: "Transactions get tagged, with cash flow and spending for every month.",
+    },
+    {
+      icon: "lucide:chart-line",
+      title: "Know your net worth",
+      text: "Balances minus card dues, tracked month by month.",
+    },
+  ];
+
+  // Only banks with statement import that isn't beta
+  const banks = STATEMENT_PROVIDERS.filter(
+    (bank) => bank.supports.length > bank.beta.length,
+  );
 
   // Labels show from lg up, so the tooltip is only for the icon-only view.
   const labelsVisible = new MediaQuery("min-width: 1024px");
@@ -10,99 +36,68 @@
 
 <div class="mx-auto w-full">
   <section
-    class="flex flex-col gap-4 items-center text-center py-10 sm:py-16 border-b px-2"
+    class="flex flex-col items-center gap-5 px-2 py-10 text-center sm:py-20"
   >
     <h1
-      class="text-5xl sm:text-7xl lg:text-8xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-success to-info"
+      class="max-w-3xl text-4xl font-bold tracking-tight text-balance sm:text-6xl"
     >
-      Prosper Mint
+      All your money, <span class="text-success">in one place</span>
     </h1>
-
-    <h2 class="text-2xl sm:text-4xl lg:text-5xl font-semibold tracking-tight">
-      Get in charge of your money.
-    </h2>
-
-    <p class="text-base sm:text-lg max-w-xl text-muted-foreground">
-      Get a clear picture of your finances—bank accounts, credit cards, cash
-      flow, and net worth—so you can make better decisions effortlessly.
+    <p class="max-w-xl text-base text-balance text-muted-foreground sm:text-lg">
+      Track bank accounts, credit cards, spending and net worth. Your statements
+      and bank alerts fill it in for you.
     </p>
+    <Button size="lg" href={page.data.user ? "/home" : "/login"}>
+      {page.data.user ? "Open dashboard" : "Get started"}
+      <iconify-icon icon="lucide:arrow-right"></iconify-icon>
+    </Button>
 
-    <div class="flex flex-wrap items-center justify-center gap-3 mt-2">
-      <Button size="lg" href={page.data.user ? "/home" : "/login"}>
-        {page.data.user ? "Open Dashboard" : "Get Started"}
-      </Button>
-    </div>
-
+    <!-- One screenshot per theme -->
     <div
-      class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-3xl w-full mt-8 text-left"
+      class="mt-6 w-full max-w-5xl overflow-hidden rounded-xl border shadow-2xl"
     >
-      <div
-        class="bg-card border rounded-xl p-4 shadow-sm flex items-start gap-3"
-      >
-        <iconify-icon
-          icon="lucide:landmark"
-          class="text-2xl shrink-0 mt-0.5 text-success"
-        ></iconify-icon>
-        <div>
-          <div class="font-semibold text-sm">Banks & Cards</div>
-          <p class="text-xs text-muted-foreground mt-0.5">
-            Sync Gmail statements & alerts automatically with R2 statement
-            storage.
-          </p>
-        </div>
-      </div>
-      <div
-        class="bg-card border rounded-xl p-4 shadow-sm flex items-start gap-3"
-      >
-        <iconify-icon
-          icon="lucide:receipt-text"
-          class="text-2xl shrink-0 mt-0.5 text-info"
-        ></iconify-icon>
-        <div>
-          <div class="font-semibold text-sm">Smart Cash Flow</div>
-          <p class="text-xs text-muted-foreground mt-0.5">
-            Auto-tag merchants, split bills, and exclude internal transfers.
-          </p>
-        </div>
-      </div>
-      <div
-        class="bg-card border rounded-xl p-4 shadow-sm flex items-start gap-3"
-      >
-        <iconify-icon
-          icon="lucide:chart-line"
-          class="text-2xl shrink-0 mt-0.5 text-chart-3"
-        ></iconify-icon>
-        <div>
-          <div class="font-semibold text-sm">Net Worth</div>
-          <p class="text-xs text-muted-foreground mt-0.5">
-            Monitor liquid cash, stocks, mutual funds, FDs, EPF/NPS, and
-            liabilities.
-          </p>
-        </div>
-      </div>
+      <img
+        src="/screenshot.png"
+        alt="Prosper Mint dashboard"
+        width="2560"
+        height="1600"
+        class="w-full dark:hidden"
+      />
+      <img
+        src="/screenshot-wide-home.png"
+        alt="Prosper Mint dashboard"
+        width="2560"
+        height="1600"
+        class="hidden w-full dark:block"
+      />
     </div>
   </section>
 
-  <section
-    class="flex flex-col gap-5 items-center text-center py-10 sm:py-16 px-2"
-  >
-    <img
-      src="/screenshot.png"
-      alt="Prosper Mint overview"
-      class="w-full max-w-4xl rounded-xl border shadow-lg"
-    />
+  <section class="grid gap-4 py-6 sm:grid-cols-3">
+    {#each features as feature}
+      <Card.Root>
+        <Card.Header>
+          <iconify-icon icon={feature.icon} class="mb-2 text-2xl text-success"
+          ></iconify-icon>
+          <Card.Title>{feature.title}</Card.Title>
+          <Card.Description>{feature.text}</Card.Description>
+        </Card.Header>
+      </Card.Root>
+    {/each}
+  </section>
 
-    <h2
-      class="text-xl sm:text-3xl lg:text-4xl font-semibold tracking-tight mt-4"
-    >
-      Your Passport to Financial Mastery.
-    </h2>
-
-    <p class="text-sm sm:text-base text-muted-foreground max-w-2xl">
-      Seamlessly monitor your financial world with Prosper Mint. It transforms
-      chaos into clarity, effortlessly handling accounts, expenses, and cash
-      flow so you can build smarter financial habits.
-    </p>
+  <section class="flex flex-col items-center gap-5 py-10 text-center sm:py-16">
+    <h2 class="text-2xl font-semibold tracking-tight">Works with your bank</h2>
+    <ul class="flex max-w-3xl flex-wrap justify-center gap-2">
+      {#each banks as bank}
+        <li
+          class="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm"
+        >
+          <BankLogo institution={bank.id} />
+          {bank.label}
+        </li>
+      {/each}
+    </ul>
   </section>
 
   <footer
