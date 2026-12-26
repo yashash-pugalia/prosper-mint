@@ -1,8 +1,13 @@
 import type { RequestHandler } from "@sveltejs/kit";
-import { eq } from "drizzle-orm";
+import { eq, lt } from "drizzle-orm";
+import { lucia } from "#lib/server/auth.ts";
 import { verifyCronRequest } from "#lib/server/cronAuth.ts";
 import { db } from "#lib/server/db.ts";
-import { gmailConnectionTable, userTable } from "#lib/server/schema.ts";
+import {
+  emailOtpTable,
+  gmailConnectionTable,
+  userTable,
+} from "#lib/server/schema.ts";
 import { syncConnection } from "#lib/server/statementSync.ts";
 
 const errorMessage = (e: unknown) => ({
@@ -12,6 +17,10 @@ const errorMessage = (e: unknown) => ({
 export const GET: RequestHandler = async ({ request, url }) => {
   const authError = verifyCronRequest(request);
   if (authError) return authError;
+
+  // Before the sync, so a slow or failed sync can't skip the cleanup.
+  await lucia.deleteExpiredSessions();
+  await db.delete(emailOtpTable).where(lt(emailOtpTable.expiresAt, new Date()));
 
   const activeConnections = await db
     .select({

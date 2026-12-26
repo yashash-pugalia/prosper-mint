@@ -1,8 +1,12 @@
-import { fail } from "@sveltejs/kit";
-import { count, eq, sql } from "drizzle-orm";
+import { fail, redirect } from "@sveltejs/kit";
+import { count, eq, inArray, sql } from "drizzle-orm";
 import { loadAccounts } from "#lib/server/accounts.ts";
+import { google, lucia } from "#lib/server/auth.ts";
+import { decryptSecret } from "#lib/server/crypto.ts";
 import { db } from "#lib/server/db.ts";
+import { deletePdfPrefix } from "#lib/server/r2.ts";
 import {
+  emailOtpTable,
   gmailConnectionTable,
   transactionTable,
   userTable,
@@ -85,4 +89,72 @@ export const actions = {
       return fail(500, { message: "Failed to update profile." });
     }
   },
+  deleteAccount: async ({ locals, cookies }) => {
+    const userId = locals.user?.id;
+    if (!userId) return fail(401, { message: "Unauthorized" });
+
+    try {
+      const connections = await db
+        .select()
+        .from(gmailConnectionTable)
+        .where(eq(gmailConnectionTable.userId, userId));
+
+      // Files go first: if this fails the account is still there to retry from.
+      await deletePdfPrefix(`statements/${userId}/`);
+
+      // Everything keyed by user id cascades; login codes are keyed by email.
+      await db.transaction(async (tx) => {
+        const [user] = await tx
+          .delete(userTable)
+          .where(eq(userTable.id, userId))
+          .returning({ email: userTable.email });
+        if (user?.email) {
+          await tx
+            .delete(emailOtpTable)
+            .where(eq(emailOtpTable.email, user.email.toLowerCase()));
+        }
+      });
+
+      await revokeGmailAccess(connections);
+    } catch (e) {
+      console.error("Error deleting account:", e);
+      return fail(500, { message: "Failed to delete your account." });
+    }
+
+    const sessionCookie = lucia.createBlankSessionCookie();
+    cookies.set(sessionCookie.name, sessionCookie.value, {
+      path: ".",
+      ...sessionCookie.attributes,
+    });
+    redirect(303, "/");
+  },
 };
+
+/** Best effort: a token Google already rejects must not block deletion. */
+async function revokeGmailAccess(
+  connections: (typeof gmailConnectionTable.$inferSelect)[],
+) {
+  if (!connections.length) return;
+  // Revoking ends the whole Google grant, so skip addresses another user still syncs.
+  const shared = await db
+    .select({ email: gmailConnectionTable.email })
+    .from(gmailConnectionTable)
+    .where(
+      inArray(
+        gmailConnectionTable.email,
+        connections.map((c) => c.email),
+      ),
+    );
+  const results = await Promise.allSettled(
+    connections
+      .filter((c) => !shared.some((s) => s.email === c.email))
+      .map(async (c) => {
+        const token = c.refreshToken ?? c.accessToken;
+        if (token) await google.revokeToken(decryptSecret(token)!);
+      }),
+  );
+  for (const r of results) {
+    if (r.status === "rejected")
+      console.error("Gmail token revoke failed:", r.reason);
+  }
+}

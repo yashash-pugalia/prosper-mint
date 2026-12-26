@@ -37,7 +37,7 @@ import {
 } from "#lib/server/pdfPasswords.ts";
 import {
   buildStatementStorageKey,
-  deletePdfObject,
+  deletePdfObjects,
   isR2Configured,
   putPdfObject,
   sha256Hex,
@@ -277,14 +277,12 @@ export const actions = {
         .delete(accountTable)
         .where(and(eq(accountTable.id, id), eq(accountTable.userId, userId)));
 
-      if (storedRows.length > 0) {
-        await Promise.allSettled(
-          storedRows
-            .map((r) => r.storageKey)
-            .filter((k): k is string => Boolean(k))
-            .map((k) => deletePdfObject(k)),
-        );
-      }
+      // The account is already gone, so a failed file cleanup is only logged.
+      await deletePdfObjects(
+        storedRows
+          .map((r) => r.storageKey)
+          .filter((k): k is string => Boolean(k)),
+      ).catch((e) => console.error("Error deleting statement files:", e));
       return { message: "Account deleted successfully" };
     } catch (e) {
       return fail(500, { message: `Error deleting Account: ${e}` });

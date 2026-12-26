@@ -119,14 +119,17 @@
       security settings.
     </p>
     <p>
-      There is no self-service account deletion feature yet. To request deletion
-      of your account and associated data, email <a
+      You can delete your account at any time with “Delete my account” on your
+      Profile page. This permanently removes your profile, financial records,
+      statement files and Gmail connections from the app’s active systems, and
+      asks Google to revoke the app’s Gmail access. Copies in our providers’
+      backups and logs expire on their own schedules. If you cannot sign in,
+      email <a
         class="underline underline-offset-4"
         href="mailto:{SUPPORT_EMAIL}"
       >
         {SUPPORT_EMAIL}
-      </a>. We will remove the information from active app systems unless we
-      must retain it for legal, security, or fraud-prevention reasons.
+      </a> to request deletion.
     </p>
   </section>
 
