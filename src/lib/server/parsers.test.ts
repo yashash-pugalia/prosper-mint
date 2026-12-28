@@ -25,6 +25,7 @@ import { extractPdfText } from "./pdfText";
 import {
   buildStatementStorageKey,
   createPresignedPdfUrl,
+  deletePdfPrefix,
   sha256Hex,
 } from "./r2";
 import { parseStatementPdf } from "./statementParser";
@@ -718,6 +719,35 @@ test("builds deterministic R2 keys and SigV4 presigned URLs", () => {
     parsed.searchParams.get("X-Amz-Signature") ?? "",
     /^[a-f0-9]{64}$/,
   );
+});
+
+test("bulk deletes every R2 object under a prefix and surfaces per-key errors", async (t) => {
+  const keys = ["statements/7/1/a.pdf", "statements/7/uploads/b.pdf"];
+  const pages = [keys, [], keys];
+  let deleteResult = "<DeleteResult/>";
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    calls.push(`${init.method ?? "GET"} ${new URL(url).search.split("=")[0]}`);
+    if (init.method === "POST") {
+      for (const key of keys) assert.ok(String(init.body).includes(key));
+      return new Response(deleteResult);
+    }
+    const found = pages.shift()!.map((k) => `<Key>${k}</Key>`);
+    return new Response(
+      `<ListBucketResult>${found.join("")}</ListBucketResult>`,
+    );
+  });
+  const config = {
+    accountId: "a",
+    accessKeyId: "k",
+    secretAccessKey: "s",
+    bucketName: "b",
+  };
+  await deletePdfPrefix("statements/7/", config);
+  assert.deepEqual(calls, ["GET ?list-type", "POST ?delete", "GET ?list-type"]);
+
+  deleteResult = "<DeleteResult><Error></Error></DeleteResult>";
+  await assert.rejects(deletePdfPrefix("statements/7/", config), /bulk delete/);
 });
 
 function buildMinimalPdf(line?: string): Uint8Array {

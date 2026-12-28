@@ -2,6 +2,7 @@ import type { RequestHandler } from "@sveltejs/kit";
 import { eq } from "drizzle-orm";
 import { verifyCronRequest } from "#lib/server/cronAuth.ts";
 import { db } from "#lib/server/db.ts";
+import { deletePdfPrefix } from "#lib/server/r2.ts";
 import { gmailConnectionTable, userTable } from "#lib/server/schema.ts";
 import { syncConnection } from "#lib/server/statementSync.ts";
 
@@ -12,6 +13,11 @@ const errorMessage = (e: unknown) => ({
 export const GET: RequestHandler = async ({ request, url }) => {
   const authError = verifyCronRequest(request);
   if (authError) return authError;
+
+  // Uploads never confirmed; a failure here must not stop the sync.
+  await deletePdfPrefix("tmp-statement-uploads/").catch((e) =>
+    console.error("Error deleting temporary uploads:", e),
+  );
 
   const activeConnections = await db
     .select({

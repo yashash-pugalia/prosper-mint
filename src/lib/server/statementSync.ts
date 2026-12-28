@@ -20,6 +20,7 @@ import {
 } from "./pdfPasswords";
 import {
   buildStatementStorageKey,
+  copyPdfObject,
   isR2Configured,
   putPdfObject,
   sha256Hex,
@@ -222,11 +223,12 @@ export async function persistStatementRecordAndPdf(opts: {
       : [];
 
   const existing = existingByMsg ?? existingBySha ?? null;
-  let storageKey = existing?.storageKey ?? opts.stagedStorageKey ?? null;
+  let storageKey = existing?.storageKey ?? null;
   let savedPdf = false;
   let backfilled = false;
 
-  if (!storageKey && opts.pdfBytes && isR2Configured()) {
+  const hasPdf = opts.stagedStorageKey || (opts.pdfBytes && isR2Configured());
+  if (!storageKey && hasPdf) {
     storageKey = buildStatementStorageKey({
       userId: opts.userId,
       accountId: opts.accountId,
@@ -234,11 +236,12 @@ export async function persistStatementRecordAndPdf(opts: {
       uniquePart:
         opts.gmailMessageId || sha256?.slice(0, 12) || String(Date.now()),
     });
-    await putPdfObject(storageKey, opts.pdfBytes);
+    // Temporary uploads get deleted, so a confirmed one is copied out.
+    if (opts.stagedStorageKey)
+      await copyPdfObject(opts.stagedStorageKey, storageKey);
+    else await putPdfObject(storageKey, opts.pdfBytes!);
     savedPdf = true;
     if (existing) backfilled = true;
-  } else if (storageKey && !existing) {
-    savedPdf = true;
   }
 
   // Only a statement not seen before that ends later than every saved one replaces the balance.

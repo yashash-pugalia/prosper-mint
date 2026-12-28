@@ -39,6 +39,13 @@ function encodeRfc3986(value: string): string {
   );
 }
 
+function canonicalQuery(params: Record<string, string>): string {
+  return Object.keys(params)
+    .sort()
+    .map((k) => `${encodeRfc3986(k)}=${encodeRfc3986(params[k])}`)
+    .join("&");
+}
+
 function formatAmzDate(date: Date): { amzDate: string; dateStamp: string } {
   const amzDate = date.toISOString().replace(/[:-]|\.\d{3}/g, "");
   return { amzDate, dateStamp: amzDate.slice(0, 8) };
@@ -57,10 +64,12 @@ function buildCanonicalUri(bucketName: string, key: string): string {
 }
 
 function signR2Request(opts: {
-  method: "PUT" | "DELETE";
+  method: "GET" | "POST" | "PUT";
   key: string;
+  query?: Record<string, string>;
   payloadHash: string;
   contentType?: string;
+  copySource?: string;
   config: R2Config;
   now?: Date;
 }): { url: string; headers: Record<string, string> } {
@@ -77,6 +86,9 @@ function signR2Request(opts: {
   if (opts.contentType) {
     headersToSign["content-type"] = opts.contentType;
   }
+  if (opts.copySource) {
+    headersToSign["x-amz-copy-source"] = opts.copySource;
+  }
 
   const sortedNames = Object.keys(headersToSign).sort();
   const canonicalHeaders = sortedNames
@@ -84,10 +96,12 @@ function signR2Request(opts: {
     .join("");
   const signedHeaders = sortedNames.join(";");
 
+  const query = canonicalQuery(opts.query ?? {});
+
   const canonicalRequest = [
     opts.method,
     canonicalUri,
-    "",
+    query,
     canonicalHeaders,
     signedHeaders,
     opts.payloadHash,
@@ -113,8 +127,14 @@ function signR2Request(opts: {
   if (opts.contentType) {
     headers["content-type"] = opts.contentType;
   }
+  if (opts.copySource) {
+    headers["x-amz-copy-source"] = opts.copySource;
+  }
 
-  return { url: `https://${host}${canonicalUri}`, headers };
+  return {
+    url: `https://${host}${canonicalUri}${query && `?${query}`}`,
+    headers,
+  };
 }
 
 /** Builds a deterministic private R2 object key for a statement PDF. */
@@ -157,21 +177,88 @@ export async function putPdfObject(
   }
 }
 
-/** Deletes a statement PDF from Cloudflare R2 (ignores missing keys). */
-export async function deletePdfObject(
-  key: string,
+/** Deletes every object under `prefix`, including uploads that no database row points to. */
+export async function deletePdfPrefix(
+  prefix: string,
   config = getR2Config(),
 ): Promise<void> {
   if (!config) return;
+  // A list returns at most 1000 keys, so repeat until nothing is left.
+  for (;;) {
+    const { url, headers } = signR2Request({
+      method: "GET",
+      key: "",
+      query: { "list-type": "2", prefix },
+      payloadHash: sha256Hex(""),
+      config,
+    });
+    const res = await fetch(url, { headers });
+    if (!res.ok) {
+      throw new Error(`R2 list failed (${res.status}): ${await res.text()}`);
+    }
+    // Our keys only use characters that XML leaves unescaped.
+    const keys = [...(await res.text()).matchAll(/<Key>([^<]+)<\/Key>/g)];
+    if (!keys.length) return;
+    await deletePdfObjects(
+      keys.map(([, key]) => key),
+      config,
+    );
+  }
+}
+
+/** Copies an object within the bucket, without downloading it. */
+export async function copyPdfObject(
+  fromKey: string,
+  toKey: string,
+  config = getR2Config(),
+): Promise<void> {
+  if (!config) throw new Error("Cloudflare R2 is not configured.");
   const { url, headers } = signR2Request({
-    method: "DELETE",
-    key,
+    method: "PUT",
+    key: toKey,
+    copySource: buildCanonicalUri(config.bucketName, fromKey),
     payloadHash: sha256Hex(""),
     config,
   });
-  const res = await fetch(url, { method: "DELETE", headers });
-  if (!res.ok && res.status !== 404) {
-    throw new Error(`R2 delete failed (${res.status}): ${await res.text()}`);
+  const res = await fetch(url, { method: "PUT", headers });
+  // Like bulk delete, a copy can fail inside a 200 response.
+  const result = await res.text();
+  if (!res.ok || result.includes("<Error>")) {
+    throw new Error(`R2 copy failed (${res.status}): ${result}`);
+  }
+}
+
+/** Deletes statement PDFs, up to 1000 per S3 DeleteObjects request (missing keys are fine). */
+export async function deletePdfObjects(
+  keys: string[],
+  config = getR2Config(),
+): Promise<void> {
+  if (!config || !keys.length) return;
+  if (keys.length > 1000) {
+    await deletePdfObjects(keys.slice(1000), config);
+    keys = keys.slice(0, 1000);
+  }
+  const objects = keys.map((key) => `<Object><Key>${key}</Key></Object>`);
+  const body = `<Delete><Quiet>true</Quiet>${objects.join("")}</Delete>`;
+  const { url, headers } = signR2Request({
+    method: "POST",
+    key: "",
+    query: { delete: "" },
+    payloadHash: sha256Hex(body),
+    config,
+  });
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      ...headers,
+      "content-md5": createHash("md5").update(body).digest("base64"),
+    },
+    body,
+  });
+  // A 200 can still report keys that were not deleted.
+  const result = await res.text();
+  if (!res.ok || result.includes("<Error>")) {
+    throw new Error(`R2 bulk delete failed (${res.status}): ${result}`);
   }
 }
 
@@ -200,10 +287,7 @@ export function createPresignedPdfUrl(
     "response-content-type": "application/pdf",
   };
 
-  const canonicalQueryString = Object.keys(queryParams)
-    .sort()
-    .map((k) => `${encodeRfc3986(k)}=${encodeRfc3986(queryParams[k])}`)
-    .join("&");
+  const canonicalQueryString = canonicalQuery(queryParams);
 
   const canonicalRequest = [
     "GET",
