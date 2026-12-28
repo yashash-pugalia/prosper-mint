@@ -617,7 +617,7 @@ export const actions = {
           matchedPassword,
         ));
         // The nightly cron empties this folder; confirming copies the file out.
-        stagedStorageKey = `tmp-statement-uploads/${userId}/${sha256}.pdf`;
+        stagedStorageKey = `tmp-statement/user-${userId}/${sha256}.pdf`;
         await putPdfObject(stagedStorageKey, uploadBytes);
       }
 
@@ -930,9 +930,7 @@ export const actions = {
         // Only trust staged R2 keys created under the authenticated user's temporary folder.
         const stagedStorageKey =
           typeof stmt.stagedStorageKey === "string" &&
-          stmt.stagedStorageKey.startsWith(
-            `tmp-statement-uploads/${userId}/`,
-          ) &&
+          stmt.stagedStorageKey.startsWith(`tmp-statement/user-${userId}/`) &&
           !stmt.stagedStorageKey.includes("..")
             ? stmt.stagedStorageKey
             : null;

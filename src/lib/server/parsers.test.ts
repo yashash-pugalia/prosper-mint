@@ -681,7 +681,7 @@ test("builds deterministic R2 keys and SigV4 presigned URLs", () => {
     periodEnd: "2026-11-30",
     uniquePart: "msg_abc/123",
   });
-  assert.equal(key, "statements/7/12/2026-11-30_msg_abc123.pdf");
+  assert.equal(key, "statements/user-7/12/2026-11-30_msg_abc123.pdf");
   assert.equal(
     sha256Hex("abc"),
     "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
@@ -703,7 +703,7 @@ test("builds deterministic R2 keys and SigV4 presigned URLs", () => {
   assert.equal(parsed.host, "acc123.r2.cloudflarestorage.com");
   assert.equal(
     parsed.pathname,
-    "/prosper-mint/statements/7/12/2026-11-30_msg_abc123.pdf",
+    "/prosper-mint/statements/user-7/12/2026-11-30_msg_abc123.pdf",
   );
   assert.equal(parsed.searchParams.get("X-Amz-Algorithm"), "AWS4-HMAC-SHA256");
   assert.equal(
