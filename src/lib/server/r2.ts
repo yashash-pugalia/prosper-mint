@@ -177,18 +177,24 @@ export async function putPdfObject(
   }
 }
 
-/** Deletes every object under `prefix`, including uploads that no database row points to. */
+/** Deletes every object under `prefix` (only those last changed before `modifiedBefore`, if given). */
 export async function deletePdfPrefix(
   prefix: string,
   config = getR2Config(),
+  modifiedBefore?: Date,
 ): Promise<void> {
   if (!config) return;
-  // A list returns at most 1000 keys, so repeat until nothing is left.
-  for (;;) {
+  // A list returns at most 1000 keys, so follow the continuation token.
+  let token: string | undefined;
+  do {
     const { url, headers } = signR2Request({
       method: "GET",
       key: "",
-      query: { "list-type": "2", prefix },
+      query: {
+        "list-type": "2",
+        prefix,
+        ...(token && { "continuation-token": token }),
+      },
       payloadHash: sha256Hex(""),
       config,
     });
@@ -196,14 +202,18 @@ export async function deletePdfPrefix(
     if (!res.ok) {
       throw new Error(`R2 list failed (${res.status}): ${await res.text()}`);
     }
+    const list = await res.text();
     // Our keys only use characters that XML leaves unescaped.
-    const keys = [...(await res.text()).matchAll(/<Key>([^<]+)<\/Key>/g)];
-    if (!keys.length) return;
-    await deletePdfObjects(
-      keys.map(([, key]) => key),
-      config,
-    );
-  }
+    const keys = [...list.matchAll(/<Contents>.*?<\/Contents>/gs)]
+      .filter(
+        ([object]) =>
+          !modifiedBefore ||
+          new Date(object.match(/<LastModified>([^<]+)/)![1]) < modifiedBefore,
+      )
+      .map(([object]) => object.match(/<Key>([^<]+)/)![1]);
+    await deletePdfObjects(keys, config);
+    token = list.match(/<NextContinuationToken>([^<]+)/)?.[1];
+  } while (token);
 }
 
 /** Copies an object within the bucket, without downloading it. */

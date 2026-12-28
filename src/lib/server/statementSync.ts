@@ -21,6 +21,7 @@ import {
 import {
   buildStatementStorageKey,
   copyPdfObject,
+  deletePdfObjects,
   isR2Configured,
   putPdfObject,
   sha256Hex,
@@ -367,6 +368,13 @@ export async function persistStatementRecordAndPdf(opts: {
 
     if (isNewLatest) await resetToStatement(tx, opts.accountId);
   });
+
+  // Only after the save, so a failed confirm can be retried. The cron catches a failed delete.
+  if (opts.stagedStorageKey) {
+    await deletePdfObjects([opts.stagedStorageKey]).catch((e) =>
+      console.error("Error deleting temporary upload:", e),
+    );
+  }
 
   return { savedPdf, importedTxns, backfilled };
 }

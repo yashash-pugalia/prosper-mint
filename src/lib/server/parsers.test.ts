@@ -721,21 +721,26 @@ test("builds deterministic R2 keys and SigV4 presigned URLs", () => {
   );
 });
 
-test("bulk deletes every R2 object under a prefix and surfaces per-key errors", async (t) => {
-  const keys = ["statements/7/1/a.pdf", "statements/7/uploads/b.pdf"];
-  const pages = [keys, [], keys];
+test("bulk deletes R2 objects under a prefix, page by page and by age", async (t) => {
+  const object = (key: string, day: number) =>
+    `<Contents><Key>${key}</Key><LastModified>2026-01-0${day}T00:00:00.000Z</LastModified></Contents>`;
+  const pages = [
+    object("tmp/old.pdf", 1) +
+      object("tmp/new.pdf", 3) +
+      "<NextContinuationToken>next=</NextContinuationToken>",
+    object("tmp/older.pdf", 1),
+  ];
+  let listed = 0;
   let deleteResult = "<DeleteResult/>";
-  const calls: string[] = [];
+  const deleted: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
-    calls.push(`${init.method ?? "GET"} ${new URL(url).search.split("=")[0]}`);
     if (init.method === "POST") {
-      for (const key of keys) assert.ok(String(init.body).includes(key));
+      deleted.push(...String(init.body).match(/tmp\/\w+\.pdf/g)!);
       return new Response(deleteResult);
     }
-    const found = pages.shift()!.map((k) => `<Key>${k}</Key>`);
-    return new Response(
-      `<ListBucketResult>${found.join("")}</ListBucketResult>`,
-    );
+    const token = new URL(url).searchParams.get("continuation-token");
+    assert.equal(token, listed % 2 ? "next=" : null);
+    return new Response(pages[listed++ % 2]);
   });
   const config = {
     accountId: "a",
@@ -743,11 +748,16 @@ test("bulk deletes every R2 object under a prefix and surfaces per-key errors", 
     secretAccessKey: "s",
     bucketName: "b",
   };
-  await deletePdfPrefix("statements/7/", config);
-  assert.deepEqual(calls, ["GET ?list-type", "POST ?delete", "GET ?list-type"]);
+
+  await deletePdfPrefix("tmp/", config, new Date("2026-01-02"));
+  assert.deepEqual(deleted, ["tmp/old.pdf", "tmp/older.pdf"]);
+
+  deleted.length = 0;
+  await deletePdfPrefix("tmp/", config);
+  assert.deepEqual(deleted, ["tmp/old.pdf", "tmp/new.pdf", "tmp/older.pdf"]);
 
   deleteResult = "<DeleteResult><Error></Error></DeleteResult>";
-  await assert.rejects(deletePdfPrefix("statements/7/", config), /bulk delete/);
+  await assert.rejects(deletePdfPrefix("tmp/", config), /bulk delete/);
 });
 
 function buildMinimalPdf(line?: string): Uint8Array {

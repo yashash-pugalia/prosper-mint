@@ -14,9 +14,10 @@ export const GET: RequestHandler = async ({ request, url }) => {
   const authError = verifyCronRequest(request);
   if (authError) return authError;
 
-  // Uploads never confirmed; a failure here must not stop the sync.
-  await deletePdfPrefix("tmp-statement-uploads/").catch((e) =>
-    console.error("Error deleting temporary uploads:", e),
+  // Uploads never confirmed, sparing the last hour's. A failure must not stop the sync.
+  const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  await deletePdfPrefix("tmp-statement-uploads/", undefined, hourAgo).catch(
+    (e) => console.error("Error deleting temporary uploads:", e),
   );
 
   const activeConnections = await db
