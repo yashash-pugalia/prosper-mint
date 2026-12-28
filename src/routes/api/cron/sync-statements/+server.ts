@@ -16,7 +16,7 @@ export const GET: RequestHandler = async ({ request, url }) => {
 
   // Uploads never confirmed, sparing the last hour's. A failure must not stop the sync.
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
-  await deletePdfPrefix("tmp-statement/", undefined, hourAgo).catch((e) =>
+  await deletePdfPrefix("tmp-statements/", undefined, hourAgo).catch((e) =>
     console.error("Error deleting temporary uploads:", e),
   );
 

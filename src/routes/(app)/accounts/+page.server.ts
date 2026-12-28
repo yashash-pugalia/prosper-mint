@@ -617,7 +617,7 @@ export const actions = {
           matchedPassword,
         ));
         // The nightly cron empties this folder; confirming copies the file out.
-        stagedStorageKey = `tmp-statement/user-${userId}/${sha256}.pdf`;
+        stagedStorageKey = `tmp-statements/user-${userId}/${sha256}.pdf`;
         await putPdfObject(stagedStorageKey, uploadBytes);
       }
 
@@ -930,7 +930,7 @@ export const actions = {
         // Only trust staged R2 keys created under the authenticated user's temporary folder.
         const stagedStorageKey =
           typeof stmt.stagedStorageKey === "string" &&
-          stmt.stagedStorageKey.startsWith(`tmp-statement/user-${userId}/`) &&
+          stmt.stagedStorageKey.startsWith(`tmp-statements/user-${userId}/`) &&
           !stmt.stagedStorageKey.includes("..")
             ? stmt.stagedStorageKey
             : null;
@@ -999,18 +999,32 @@ export const actions = {
           }
         }
 
-        const saved = await persistStatementRecordAndPdf({
-          userId,
-          accountId: account.id,
-          parsed: stmt,
-          source: stmt.gmailMessageId ? "email" : "upload",
-          gmailConnectionId: stmt.gmailConnectionId ?? null,
-          gmailMessageId: stmt.gmailMessageId ?? null,
-          filename: stmt.filename ?? null,
-          pdfBytes,
-          stagedStorageKey,
-          sha256: rawSha256 ?? stmt.sha256 ?? null,
-        });
+        let saved;
+        try {
+          saved = await persistStatementRecordAndPdf({
+            userId,
+            accountId: account.id,
+            parsed: stmt,
+            source: stmt.gmailMessageId ? "email" : "upload",
+            gmailConnectionId: stmt.gmailConnectionId ?? null,
+            gmailMessageId: stmt.gmailMessageId ?? null,
+            filename: stmt.filename ?? null,
+            pdfBytes,
+            stagedStorageKey,
+            sha256: rawSha256 ?? stmt.sha256 ?? null,
+          });
+        } catch (e) {
+          if (!stagedStorageKey) throw e;
+          // Nothing was saved (the temporary file may be gone), so drop the account just made.
+          console.error("Error saving uploaded statement:", e);
+          if (created)
+            await db
+              .delete(accountTable)
+              .where(eq(accountTable.id, account.id));
+          return fail(500, {
+            message: "Could not save the statement. Upload the PDF again.",
+          });
+        }
         if (saved.savedPdf || saved.backfilled) savedPdfs++;
         importedTxns += saved.importedTxns;
       }
