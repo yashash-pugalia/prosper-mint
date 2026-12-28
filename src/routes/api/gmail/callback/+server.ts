@@ -3,7 +3,6 @@ import { OAuth2RequestError } from "arctic";
 import {
   createGmailOAuthClient,
   holdGmailGrant,
-  isGmailTaken,
   saveGmailConnection,
 } from "#lib/server/gmail.ts";
 
@@ -62,16 +61,26 @@ export async function GET(event: RequestEvent): Promise<Response> {
     };
 
     // One user per Gmail: the Accounts page asks before moving it.
-    if (await isGmailTaken(userId, grant.email)) {
-      holdGmailGrant(event.cookies, userId, grant);
+    const connection = await saveGmailConnection(userId, grant);
+    if (connection.status === "taken") {
+      holdGmailGrant(event.cookies, userId, {
+        ...grant,
+        previousConnectionId: connection.previousConnectionId,
+      });
       return redirect(302, "/accounts");
     }
+    if (connection.status === "retry")
+      return new Response(
+        "The Gmail connection changed. Connect Gmail again.",
+        {
+          status: 409,
+        },
+      );
 
-    const isNew = await saveGmailConnection(userId, grant);
     // Only a brand-new connection should auto-open account discovery.
     redirect(
       302,
-      isNew
+      connection.status === "created"
         ? "/accounts?gmail=connected&discover=1"
         : "/accounts?gmail=connected",
     );

@@ -1,5 +1,5 @@
 {
-  "id": "d6ee7bf3-724a-4f4d-9c21-d378e7c35597",
+  "id": "df0ae607-ce1a-49f4-b10c-8e46a6916500",
   "prevId": "27e9a6df-42f4-420b-9c45-c6c252fe589c",
   "version": "7",
   "dialect": "postgresql",
@@ -421,15 +421,9 @@
         }
       },
       "indexes": {
-        "gmail_connection_user_email_idx": {
-          "name": "gmail_connection_user_email_idx",
+        "gmail_connection_email_idx": {
+          "name": "gmail_connection_email_idx",
           "columns": [
-            {
-              "expression": "userId",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
             {
               "expression": "email",
               "isExpression": false,

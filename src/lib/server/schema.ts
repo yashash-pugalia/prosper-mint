@@ -183,10 +183,7 @@ export const gmailConnectionTable = pgTable(
       .notNull(),
   },
   (table) => ({
-    userEmailIdx: uniqueIndex("gmail_connection_user_email_idx").on(
-      table.userId,
-      table.email,
-    ),
+    emailIdx: uniqueIndex("gmail_connection_email_idx").on(table.email),
   }),
 );
 

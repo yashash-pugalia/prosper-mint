@@ -476,14 +476,13 @@ export const actions = {
     if (!grant)
       return fail(400, { message: "That expired. Connect Gmail again." });
 
-    const isNew = await moveGmailConnection(userId, grant);
+    const moved = await moveGmailConnection(userId, grant);
     dropGmailGrant(cookies);
-    redirect(
-      303,
-      isNew
-        ? "/accounts?gmail=connected&discover=1"
-        : "/accounts?gmail=connected",
-    );
+    if (!moved)
+      return fail(409, {
+        message: "The Gmail connection changed. Connect Gmail again.",
+      });
+    redirect(303, "/accounts?gmail=connected&discover=1");
   },
 
   cancelMoveGmail: async ({ cookies }) => {

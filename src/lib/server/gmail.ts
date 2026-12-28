@@ -52,57 +52,48 @@ export interface GmailGrant {
   expiresAt: Date;
 }
 
-/** Creates or refreshes the user's connection for this address; returns true when it is new. */
-export async function saveGmailConnection(
-  userId: number,
-  grant: GmailGrant,
-): Promise<boolean> {
-  const [existing] = await db
-    .select()
-    .from(gmailConnectionTable)
-    .where(
-      and(
-        eq(gmailConnectionTable.userId, userId),
-        eq(gmailConnectionTable.email, grant.email),
-      ),
-    );
-  const values = {
+function gmailGrantValues(grant: GmailGrant) {
+  return {
     accessToken: encryptSecret(grant.accessToken),
     refreshToken: grant.refreshToken
       ? encryptSecret(grant.refreshToken)
-      : (existing?.refreshToken ?? null),
+      : undefined,
     tokenExpiresAt: grant.expiresAt,
     status: "active" as const,
   };
-  if (existing) {
-    await db
+}
+
+export async function saveGmailConnection(userId: number, grant: GmailGrant) {
+  const values = gmailGrantValues(grant);
+  return db.transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(gmailConnectionTable)
+      .values({ userId, email: grant.email, ...values })
+      .onConflictDoNothing({ target: gmailConnectionTable.email })
+      .returning({ id: gmailConnectionTable.id });
+    if (inserted) return { status: "created" } as const;
+
+    const [existing] = await tx
+      .select({
+        id: gmailConnectionTable.id,
+        userId: gmailConnectionTable.userId,
+      })
+      .from(gmailConnectionTable)
+      .where(eq(gmailConnectionTable.email, grant.email))
+      .for("update");
+    if (!existing) return { status: "retry" } as const;
+    if (existing.userId !== userId)
+      return { status: "taken", previousConnectionId: existing.id } as const;
+
+    await tx
       .update(gmailConnectionTable)
       .set(values)
       .where(eq(gmailConnectionTable.id, existing.id));
-  } else {
-    await db
-      .insert(gmailConnectionTable)
-      .values({ userId, email: grant.email, ...values });
-  }
-  return !existing;
+    return { status: "refreshed" } as const;
+  });
 }
 
-/** Whether another user has this address connected. */
-export async function isGmailTaken(
-  userId: number,
-  email: string,
-): Promise<boolean> {
-  const [other] = await db
-    .select({ id: gmailConnectionTable.id })
-    .from(gmailConnectionTable)
-    .where(
-      and(
-        eq(gmailConnectionTable.email, email),
-        ne(gmailConnectionTable.userId, userId),
-      ),
-    );
-  return Boolean(other);
-}
+type PendingGmailGrant = GmailGrant & { previousConnectionId: number };
 
 // A grant for a taken address waits in an encrypted cookie until the user confirms the move.
 const PENDING_COOKIE = "GMAIL_PENDING";
@@ -110,7 +101,7 @@ const PENDING_COOKIE = "GMAIL_PENDING";
 export function holdGmailGrant(
   cookies: Cookies,
   userId: number,
-  grant: GmailGrant,
+  grant: PendingGmailGrant,
 ) {
   cookies.set(PENDING_COOKIE, encryptSecret(JSON.stringify([userId, grant])), {
     path: "/",
@@ -124,11 +115,12 @@ export function holdGmailGrant(
 export function heldGmailGrant(
   cookies: Cookies,
   userId: number,
-): GmailGrant | null {
+): PendingGmailGrant | null {
   const value = cookies.get(PENDING_COOKIE);
   if (!value) return null;
   const [owner, grant] = JSON.parse(decryptSecret(value)!);
-  if (owner !== userId) return null;
+  if (owner !== userId || typeof grant.previousConnectionId !== "number")
+    return null;
   return { ...grant, expiresAt: new Date(grant.expiresAt) };
 }
 
@@ -139,18 +131,28 @@ export function dropGmailGrant(cookies: Cookies) {
 /** Moves the held address to this user. No revoke: that would end the new grant too. */
 export async function moveGmailConnection(
   userId: number,
-  grant: GmailGrant,
+  grant: PendingGmailGrant,
 ): Promise<boolean> {
-  const isNew = await saveGmailConnection(userId, grant);
-  await db
-    .delete(gmailConnectionTable)
-    .where(
-      and(
-        eq(gmailConnectionTable.email, grant.email),
-        ne(gmailConnectionTable.userId, userId),
-      ),
-    );
-  return isNew;
+  return db.transaction(async (tx) => {
+    const [removed] = await tx
+      .delete(gmailConnectionTable)
+      .where(
+        and(
+          eq(gmailConnectionTable.id, grant.previousConnectionId),
+          eq(gmailConnectionTable.email, grant.email),
+          ne(gmailConnectionTable.userId, userId),
+        ),
+      )
+      .returning({ id: gmailConnectionTable.id });
+    if (!removed) return false;
+
+    await tx.insert(gmailConnectionTable).values({
+      userId,
+      email: grant.email,
+      ...gmailGrantValues(grant),
+    });
+    return true;
+  });
 }
 
 /** Thrown when Gmail rejects the access token (401), e.g. access revoked before tokenExpiresAt. */
