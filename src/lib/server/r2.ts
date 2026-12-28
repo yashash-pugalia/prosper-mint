@@ -150,7 +150,7 @@ export function buildStatementStorageKey(opts: {
       : "undated";
   const safeUnique =
     opts.uniquePart.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 48) || "stmt";
-  return `statements/user-${opts.userId}/${opts.accountId}/${safeDate}_${safeUnique}.pdf`;
+  return `statements/user-${opts.userId}/account-${opts.accountId}/${safeDate}_${safeUnique}.pdf`;
 }
 
 /** Uploads a statement PDF to Cloudflare R2. */
