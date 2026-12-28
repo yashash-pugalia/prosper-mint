@@ -2,8 +2,10 @@ import {
   GOOGLE_OAUTH_CLIENT_ID,
   GOOGLE_OAUTH_CLIENT_SECRET,
 } from "$app/env/private";
+import type { Cookies } from "@sveltejs/kit";
 import { Google } from "arctic";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
+import { google } from "./auth";
 import { decryptSecret, encryptSecret } from "./crypto";
 import { db } from "./db";
 import { gmailConnectionTable } from "./schema";
@@ -25,6 +27,130 @@ export function createGmailOAuthClient(origin: string) {
     GOOGLE_OAUTH_CLIENT_SECRET,
     `${origin}/api/gmail/callback`,
   );
+}
+
+/** Revokes Google access for deleted connections. Best effort: never throws, so it can't fail the removal. */
+export async function revokeGmailAccess(
+  connections: (typeof gmailConnectionTable.$inferSelect)[],
+): Promise<void> {
+  const results = await Promise.allSettled(
+    connections.map(async (c) => {
+      const token = c.refreshToken ?? c.accessToken;
+      if (token) await google.revokeToken(decryptSecret(token)!);
+    }),
+  );
+  for (const r of results) {
+    if (r.status === "rejected")
+      console.error("Gmail token revoke failed:", r.reason);
+  }
+}
+
+export interface GmailGrant {
+  email: string;
+  accessToken: string;
+  refreshToken: string | null;
+  expiresAt: Date;
+}
+
+/** Creates or refreshes the user's connection for this address; returns true when it is new. */
+export async function saveGmailConnection(
+  userId: number,
+  grant: GmailGrant,
+): Promise<boolean> {
+  const [existing] = await db
+    .select()
+    .from(gmailConnectionTable)
+    .where(
+      and(
+        eq(gmailConnectionTable.userId, userId),
+        eq(gmailConnectionTable.email, grant.email),
+      ),
+    );
+  const values = {
+    accessToken: encryptSecret(grant.accessToken),
+    refreshToken: grant.refreshToken
+      ? encryptSecret(grant.refreshToken)
+      : (existing?.refreshToken ?? null),
+    tokenExpiresAt: grant.expiresAt,
+    status: "active" as const,
+  };
+  if (existing) {
+    await db
+      .update(gmailConnectionTable)
+      .set(values)
+      .where(eq(gmailConnectionTable.id, existing.id));
+  } else {
+    await db
+      .insert(gmailConnectionTable)
+      .values({ userId, email: grant.email, ...values });
+  }
+  return !existing;
+}
+
+/** Whether another user has this address connected. */
+export async function isGmailTaken(
+  userId: number,
+  email: string,
+): Promise<boolean> {
+  const [other] = await db
+    .select({ id: gmailConnectionTable.id })
+    .from(gmailConnectionTable)
+    .where(
+      and(
+        eq(gmailConnectionTable.email, email),
+        ne(gmailConnectionTable.userId, userId),
+      ),
+    );
+  return Boolean(other);
+}
+
+// A grant for a taken address waits in an encrypted cookie until the user confirms the move.
+const PENDING_COOKIE = "GMAIL_PENDING";
+
+export function holdGmailGrant(
+  cookies: Cookies,
+  userId: number,
+  grant: GmailGrant,
+) {
+  cookies.set(PENDING_COOKIE, encryptSecret(JSON.stringify([userId, grant])), {
+    path: "/",
+    secure: import.meta.env.PROD,
+    httpOnly: true,
+    maxAge: 60 * 10,
+    sameSite: "lax",
+  });
+}
+
+export function heldGmailGrant(
+  cookies: Cookies,
+  userId: number,
+): GmailGrant | null {
+  const value = cookies.get(PENDING_COOKIE);
+  if (!value) return null;
+  const [owner, grant] = JSON.parse(decryptSecret(value)!);
+  if (owner !== userId) return null;
+  return { ...grant, expiresAt: new Date(grant.expiresAt) };
+}
+
+export function dropGmailGrant(cookies: Cookies) {
+  cookies.delete(PENDING_COOKIE, { path: "/" });
+}
+
+/** Moves the held address to this user. No revoke: that would end the new grant too. */
+export async function moveGmailConnection(
+  userId: number,
+  grant: GmailGrant,
+): Promise<boolean> {
+  const isNew = await saveGmailConnection(userId, grant);
+  await db
+    .delete(gmailConnectionTable)
+    .where(
+      and(
+        eq(gmailConnectionTable.email, grant.email),
+        ne(gmailConnectionTable.userId, userId),
+      ),
+    );
+  return isNew;
 }
 
 /** Thrown when Gmail rejects the access token (401), e.g. access revoked before tokenExpiresAt. */

@@ -1,10 +1,11 @@
 import { type RequestEvent, redirect } from "@sveltejs/kit";
 import { OAuth2RequestError } from "arctic";
-import { and, eq } from "drizzle-orm";
-import { encryptSecret } from "#lib/server/crypto.ts";
-import { db } from "#lib/server/db.ts";
-import { createGmailOAuthClient } from "#lib/server/gmail.ts";
-import { gmailConnectionTable } from "#lib/server/schema.ts";
+import {
+  createGmailOAuthClient,
+  holdGmailGrant,
+  isGmailTaken,
+  saveGmailConnection,
+} from "#lib/server/gmail.ts";
 
 export async function GET(event: RequestEvent): Promise<Response> {
   if (!event.locals.user) {
@@ -37,10 +38,6 @@ export async function GET(event: RequestEvent): Promise<Response> {
     );
 
     const accessToken = tokens.accessToken();
-    const refreshToken = tokens.hasRefreshToken()
-      ? tokens.refreshToken()
-      : null;
-    const tokenExpiresAt = tokens.accessTokenExpiresAt();
 
     const userInfoRes = await fetch(
       "https://openidconnect.googleapis.com/v1/userinfo",
@@ -56,45 +53,27 @@ export async function GET(event: RequestEvent): Promise<Response> {
       return new Response("No email returned from Google", { status: 400 });
     }
 
-    const [existing] = await db
-      .select()
-      .from(gmailConnectionTable)
-      .where(
-        and(
-          eq(gmailConnectionTable.userId, event.locals.user.id),
-          eq(gmailConnectionTable.email, googleUser.email),
-        ),
-      );
+    const userId = event.locals.user.id;
+    const grant = {
+      email: googleUser.email,
+      accessToken,
+      refreshToken: tokens.hasRefreshToken() ? tokens.refreshToken() : null,
+      expiresAt: tokens.accessTokenExpiresAt(),
+    };
 
-    if (existing) {
-      await db
-        .update(gmailConnectionTable)
-        .set({
-          accessToken: encryptSecret(accessToken),
-          refreshToken: refreshToken
-            ? encryptSecret(refreshToken)
-            : existing.refreshToken,
-          tokenExpiresAt,
-          status: "active",
-        })
-        .where(eq(gmailConnectionTable.id, existing.id));
-    } else {
-      await db.insert(gmailConnectionTable).values({
-        userId: event.locals.user.id,
-        email: googleUser.email,
-        accessToken: encryptSecret(accessToken),
-        refreshToken: refreshToken ? encryptSecret(refreshToken) : null,
-        tokenExpiresAt,
-        status: "active",
-      });
+    // One user per Gmail: the Accounts page asks before moving it.
+    if (await isGmailTaken(userId, grant.email)) {
+      holdGmailGrant(event.cookies, userId, grant);
+      return redirect(302, "/accounts");
     }
 
+    const isNew = await saveGmailConnection(userId, grant);
     // Only a brand-new connection should auto-open account discovery.
     redirect(
       302,
-      existing
-        ? "/accounts?gmail=connected"
-        : "/accounts?gmail=connected&discover=1",
+      isNew
+        ? "/accounts?gmail=connected&discover=1"
+        : "/accounts?gmail=connected",
     );
   } catch (e) {
     if (e instanceof OAuth2RequestError) {

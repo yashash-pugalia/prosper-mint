@@ -1,0 +1,2 @@
+ALTER TABLE "transactionTable" DROP CONSTRAINT "transactionTable_gmailMessageId_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "transaction_user_msg_idx" ON "transactionTable" USING btree ("userId","gmailMessageId");

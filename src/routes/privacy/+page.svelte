@@ -15,7 +15,7 @@
 >
   <header class="flex flex-col gap-2">
     <h1 class="text-3xl font-bold tracking-tight">Privacy Policy</h1>
-    <p class="text-muted-foreground">Last updated: December 26, 2026</p>
+    <p class="text-muted-foreground">Last updated: December 28, 2026</p>
     <p>
       Prosper Mint is a personal finance application. This policy explains what
       information the app handles, why it handles it, and the choices available
@@ -113,10 +113,10 @@
     <h2 class="text-lg font-semibold">Retention and your choices</h2>
     <p>
       We retain account and financial records while your Prosper Mint account is
-      active. Disconnecting Gmail removes the app’s saved connection and tokens;
-      imported statements and transactions remain in your Prosper Mint account.
-      You can also revoke Prosper Mint’s Google access from your Google Account
-      security settings.
+      active. Disconnecting Gmail removes the app’s saved connection and tokens
+      and asks Google to revoke access; imported statements and transactions
+      remain in your Prosper Mint account. You can also revoke Prosper Mint’s
+      Google access from your Google Account security settings.
     </p>
     <p>
       There is no self-service account deletion feature yet. To request deletion

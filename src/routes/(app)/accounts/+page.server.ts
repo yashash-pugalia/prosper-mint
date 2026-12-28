@@ -1,4 +1,4 @@
-import { fail } from "@sveltejs/kit";
+import { fail, redirect } from "@sveltejs/kit";
 import {
   and,
   desc,
@@ -22,9 +22,13 @@ import { loadAccounts } from "#lib/server/accounts.ts";
 import { decryptSecret, encryptSecret } from "#lib/server/crypto.ts";
 import { db } from "#lib/server/db.ts";
 import {
+  dropGmailGrant,
   extractPdfText,
   fetchPdfAttachment,
   getValidAccessToken,
+  heldGmailGrant,
+  moveGmailConnection,
+  revokeGmailAccess,
   searchGmailMessages,
   withGmailToken,
 } from "#lib/server/gmail.ts";
@@ -125,7 +129,7 @@ async function resolveUnlockProfile(
   return { dob, phone };
 }
 
-export const load = async ({ locals }) => {
+export const load = async ({ locals, cookies }) => {
   const userId = locals.user?.id;
   if (!userId)
     return {
@@ -134,6 +138,7 @@ export const load = async ({ locals }) => {
       accountTransactions: [],
       cardCycles: [],
       hasAccounts: false,
+      pendingGmail: null,
     };
 
   // Rank each account's transactions newest first in one pass, so the page can keep just the latest few.
@@ -248,6 +253,7 @@ export const load = async ({ locals }) => {
     accountTransactions,
     cardCycles,
     hasAccounts: hasStatementAccounts.length > 0,
+    pendingGmail: heldGmailGrant(cookies, userId)?.email ?? null,
   };
 };
 
@@ -462,6 +468,28 @@ export const actions = {
     return { message: link ? "Payment linked." : "Payment unlinked." };
   },
 
+  moveGmail: async ({ locals, cookies }) => {
+    const userId = locals.user?.id;
+    if (!userId) return fail(401, { message: "Unauthorized" });
+
+    const grant = heldGmailGrant(cookies, userId);
+    if (!grant)
+      return fail(400, { message: "That expired. Connect Gmail again." });
+
+    const isNew = await moveGmailConnection(userId, grant);
+    dropGmailGrant(cookies);
+    redirect(
+      303,
+      isNew
+        ? "/accounts?gmail=connected&discover=1"
+        : "/accounts?gmail=connected",
+    );
+  },
+
+  cancelMoveGmail: async ({ cookies }) => {
+    dropGmailGrant(cookies);
+  },
+
   disconnectGmail: async ({ request, locals }) => {
     const userId = locals.user?.id;
     if (!userId) return fail(401, { message: "Unauthorized" });
@@ -472,14 +500,16 @@ export const actions = {
       return fail(400, { message: "Gmail connection ID is required." });
 
     try {
-      await db
+      const removed = await db
         .delete(gmailConnectionTable)
         .where(
           and(
             eq(gmailConnectionTable.id, connectionId),
             eq(gmailConnectionTable.userId, userId),
           ),
-        );
+        )
+        .returning();
+      await revokeGmailAccess(removed);
       return { message: "Gmail disconnected" };
     } catch (e) {
       return fail(500, { message: `Error disconnecting Gmail: ${e}` });
