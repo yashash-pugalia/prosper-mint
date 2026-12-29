@@ -359,7 +359,9 @@ export async function persistStatementRecordAndPdf(opts: {
         const inserted = await tx
           .insert(transactionTable)
           .values(rows)
-          .onConflictDoNothing({ target: transactionTable.gmailMessageId })
+          .onConflictDoNothing({
+            target: [transactionTable.userId, transactionTable.gmailMessageId],
+          })
           .returning();
         importedTxns = inserted.length;
         if (!isNewLatest) await moveBalance(tx, inserted, 1);
@@ -654,7 +656,9 @@ export async function syncTxAlertsForConnection(opts: {
     const inserted = await tx
       .insert(transactionTable)
       .values(pending.map((p) => p.row))
-      .onConflictDoNothing({ target: transactionTable.gmailMessageId })
+      .onConflictDoNothing({
+        target: [transactionTable.userId, transactionTable.gmailMessageId],
+      })
       .returning();
     await moveBalance(tx, inserted, 1);
     const insertedKeys = new Set(inserted.map((r) => r.gmailMessageId));

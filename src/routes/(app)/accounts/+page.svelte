@@ -330,6 +330,8 @@
     }
   });
 
+  let cancelMoveForm = $state<HTMLFormElement>();
+
   function openEditAccount(account: AccountRow) {
     editingAccount = { ...account };
     clearPdfPassword = false;
@@ -2104,5 +2106,35 @@
         {actionableAccounts.length > 0 ? "Done" : "Exit"}
       </Button>
     {/if}
+  </Modal.Content>
+</Modal.Root>
+
+<Modal.Root
+  open={Boolean(data.pendingGmail)}
+  onOpenChange={(open) => {
+    if (!open) cancelMoveForm?.requestSubmit();
+  }}
+>
+  <Modal.Content class="sm:max-w-md">
+    <Modal.Header>
+      <Modal.Title>Move this Gmail here?</Modal.Title>
+      <Modal.Description>
+        {data.pendingGmail} is connected to another Prosper Mint account. Moving it
+        disconnects it there, and that account stops syncing.
+      </Modal.Description>
+    </Modal.Header>
+    <div class="flex justify-end gap-2">
+      <form
+        bind:this={cancelMoveForm}
+        action="?/cancelMoveGmail"
+        method="post"
+        use:enhance
+      >
+        <Button type="submit" variant="outline">Cancel</Button>
+      </form>
+      <form action="?/moveGmail" method="post">
+        <Button type="submit">Move Gmail</Button>
+      </form>
+    </div>
   </Modal.Content>
 </Modal.Root>

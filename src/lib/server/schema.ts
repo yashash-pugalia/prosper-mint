@@ -71,40 +71,52 @@ export const accountTable = pgTable("accountTable", {
   lastSyncedAt: timestamp("lastSyncedAt", { withTimezone: true }),
 });
 
-export const transactionTable = pgTable("transactionTable", {
-  id: serial("id").primaryKey(),
-  amount: money("amount").notNull(),
-  accountId: integer("accountId")
-    .references(() => accountTable.id, { onDelete: "cascade" })
-    .notNull(),
-  userId: integer("userId")
-    .notNull()
-    .references(() => userTable.id, { onDelete: "cascade" }),
-  createdAt: timestamp("createdAt", { withTimezone: true })
-    .defaultNow()
-    .notNull(),
-  merchant: text("merchant"),
-  notes: text("notes"),
-  tag: text("tag"),
-  source: text("source")
-    .$type<"manual" | "email" | "upload">()
-    .default("manual")
-    .notNull(),
-  gmailMessageId: text("gmailMessageId").unique(),
-  gmailConnectionId: integer("gmailConnectionId").references(
-    () => gmailConnectionTable.id,
-    {
-      onDelete: "set null",
-    },
-  ),
-  excludeFromCashflow: boolean("excludeFromCashflow").default(false).notNull(),
-  linkedStatementId: integer("linkedStatementId").references(
-    () => accountStatementTable.id,
-    {
-      onDelete: "set null",
-    },
-  ),
-});
+export const transactionTable = pgTable(
+  "transactionTable",
+  {
+    id: serial("id").primaryKey(),
+    amount: money("amount").notNull(),
+    accountId: integer("accountId")
+      .references(() => accountTable.id, { onDelete: "cascade" })
+      .notNull(),
+    userId: integer("userId")
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    merchant: text("merchant"),
+    notes: text("notes"),
+    tag: text("tag"),
+    source: text("source")
+      .$type<"manual" | "email" | "upload">()
+      .default("manual")
+      .notNull(),
+    gmailMessageId: text("gmailMessageId"),
+    gmailConnectionId: integer("gmailConnectionId").references(
+      () => gmailConnectionTable.id,
+      {
+        onDelete: "set null",
+      },
+    ),
+    excludeFromCashflow: boolean("excludeFromCashflow")
+      .default(false)
+      .notNull(),
+    linkedStatementId: integer("linkedStatementId").references(
+      () => accountStatementTable.id,
+      {
+        onDelete: "set null",
+      },
+    ),
+  },
+  // Per user: a Gmail moved to another user can be imported there again.
+  (table) => ({
+    userMessageIdx: uniqueIndex("transaction_user_msg_idx").on(
+      table.userId,
+      table.gmailMessageId,
+    ),
+  }),
+);
 
 export const accountStatementTable = pgTable(
   "accountStatementTable",
@@ -171,10 +183,7 @@ export const gmailConnectionTable = pgTable(
       .notNull(),
   },
   (table) => ({
-    userEmailIdx: uniqueIndex("gmail_connection_user_email_idx").on(
-      table.userId,
-      table.email,
-    ),
+    emailIdx: uniqueIndex("gmail_connection_email_idx").on(table.email),
   }),
 );
 
