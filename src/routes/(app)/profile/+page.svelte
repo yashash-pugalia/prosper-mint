@@ -344,7 +344,12 @@
       class="flex flex-col gap-3.5"
       action="?/update"
       method="post"
-      onchange={(e) => e.currentTarget.requestSubmit()}
+      onfocusout={(e) => {
+        // not onchange: date inputs fire it while the year is still being typed
+        const { name, value } = e.target as HTMLInputElement;
+        const saved = data.user?.[name as "name" | "dob" | "phone"] ?? "";
+        if (name && value !== saved) e.currentTarget.requestSubmit();
+      }}
       use:enhance={() =>
         async ({ update }) => {
           await update({ reset: false });
