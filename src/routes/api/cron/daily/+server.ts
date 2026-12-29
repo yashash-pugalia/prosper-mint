@@ -10,11 +10,13 @@ import {
   userTable,
 } from "#lib/server/schema.ts";
 import { syncConnection } from "#lib/server/statementSync.ts";
+import { syncFailures } from "#lib/server/syncFailures.ts";
 
 const errorMessage = (e: unknown) => ({
   error: e instanceof Error ? e.message : String(e),
 });
 
+// Daily: clears expired sessions, login codes and temporary uploads, then syncs Gmail.
 export const GET: RequestHandler = async ({ request, url }) => {
   const authError = verifyCronRequest(request);
   if (authError) return authError;
@@ -48,12 +50,26 @@ export const GET: RequestHandler = async ({ request, url }) => {
     .where(eq(gmailConnectionTable.status, "active"));
 
   const results = [];
+  let failedCount = 0;
   for (const row of activeConnections) {
     const { statements, alerts } = await syncConnection({
       connection: row.connection,
       user: row.user,
       origin: url.origin,
     });
+    const failures = syncFailures(statements, alerts);
+    for (const failure of failures) {
+      console.error(`Sync failed, connection ${row.connection.id}: ${failure}`);
+    }
+    if (failures.length) failedCount++;
+    else if (
+      statements.status === "fulfilled" &&
+      alerts.status === "fulfilled"
+    ) {
+      console.log(
+        `Synced connection ${row.connection.id}: ${alerts.value.insertedCount} alert txn(s), ${statements.value.saved} statement PDF(s), ${statements.value.importedTxns} statement txn(s)`,
+      );
+    }
     results.push({
       connectionId: row.connection.id,
       statements:
@@ -67,8 +83,11 @@ export const GET: RequestHandler = async ({ request, url }) => {
     });
   }
 
-  return Response.json({
-    syncedConnections: activeConnections.length,
-    results,
-  });
+  console.log(
+    `Cron done: ${activeConnections.length} active connection(s), ${failedCount} failed`,
+  );
+  return Response.json(
+    { syncedConnections: activeConnections.length, results },
+    { status: failedCount ? 500 : 200 },
+  );
 };
