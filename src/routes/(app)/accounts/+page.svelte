@@ -1144,7 +1144,7 @@
   open={linkCycle !== null}
   onOpenChange={(o) => !o && (linkCycleId = null)}
 >
-  <Modal.Content class="sm:max-w-md">
+  <Modal.Content>
     {#if linkCycle}
       {@const hasLinked = linkCandidates.some(
         (t) => t.linkedStatementId === linkCycle.id,
@@ -1534,7 +1534,7 @@
 
 <!-- Upload Statement PDF Modal -->
 <Modal.Root bind:open={uploadPdfModalOpen}>
-  <Modal.Content class="sm:max-w-md">
+  <Modal.Content>
     <Modal.Header>
       <Modal.Title>Upload Statement PDF</Modal.Title>
       <Modal.Description>
@@ -2115,7 +2115,7 @@
     if (!open) cancelMoveForm?.requestSubmit();
   }}
 >
-  <Modal.Content class="sm:max-w-md">
+  <Modal.Content>
     <Modal.Header>
       <Modal.Title>Move this Gmail here?</Modal.Title>
       <Modal.Description>

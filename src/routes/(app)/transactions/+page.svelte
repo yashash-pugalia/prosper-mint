@@ -968,7 +968,7 @@
 </Modal.Root>
 
 <Modal.Root bind:open={addModalOpen}>
-  <Modal.Content class="sm:max-w-md">
+  <Modal.Content>
     <Modal.Header>
       <Modal.Title>Add Manual Transaction</Modal.Title>
     </Modal.Header>
@@ -1095,7 +1095,7 @@
 
 <!-- Filter Modal -->
 <Modal.Root bind:open={filtersOpen}>
-  <Modal.Content class="sm:max-w-md">
+  <Modal.Content>
     <Modal.Header>
       <Modal.Title>Filter transactions</Modal.Title>
     </Modal.Header>

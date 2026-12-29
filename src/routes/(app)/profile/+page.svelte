@@ -294,7 +294,8 @@
 </div>
 
 <Modal.Root bind:open={deleteAccountOpen}>
-  <Modal.Content class="sm:max-w-md">
+  <!-- No closing while deleting: it would not stop the delete. -->
+  <Modal.Content disableClosing={deleting}>
     <Modal.Header>
       <Modal.Title>Delete your account?</Modal.Title>
       <Modal.Description>
@@ -331,7 +332,7 @@
 
 <!-- Edit Profile Drawer/Modal -->
 <Modal.Root bind:open={editProfileOpen}>
-  <Modal.Content class="sm:max-w-md">
+  <Modal.Content>
     <Modal.Header>
       <Modal.Title>Profile</Modal.Title>
       <Modal.Description>
