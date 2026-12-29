@@ -1,9 +1,14 @@
 import type { RequestHandler } from "@sveltejs/kit";
-import { eq } from "drizzle-orm";
+import { eq, lt } from "drizzle-orm";
+import { lucia } from "#lib/server/auth.ts";
 import { verifyCronRequest } from "#lib/server/cronAuth.ts";
 import { db } from "#lib/server/db.ts";
 import { deletePdfPrefix } from "#lib/server/r2.ts";
-import { gmailConnectionTable, userTable } from "#lib/server/schema.ts";
+import {
+  emailOtpTable,
+  gmailConnectionTable,
+  userTable,
+} from "#lib/server/schema.ts";
 import { syncConnection } from "#lib/server/statementSync.ts";
 
 const errorMessage = (e: unknown) => ({
@@ -14,7 +19,15 @@ export const GET: RequestHandler = async ({ request, url }) => {
   const authError = verifyCronRequest(request);
   if (authError) return authError;
 
-  // Uploads never confirmed, sparing the last hour's. A failure must not stop the sync.
+  // Before the sync, so a slow or failed sync can't skip the cleanup. No cleanup failure stops the sync.
+  await lucia
+    .deleteExpiredSessions()
+    .catch((e) => console.error("Error deleting expired sessions:", e));
+  await db
+    .delete(emailOtpTable)
+    .where(lt(emailOtpTable.expiresAt, new Date()))
+    .catch((e) => console.error("Error deleting expired login codes:", e));
+  // Uploads never confirmed, sparing the last hour's.
   const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
   await deletePdfPrefix("tmp-statements/", undefined, hourAgo).catch((e) =>
     console.error("Error deleting temporary uploads:", e),

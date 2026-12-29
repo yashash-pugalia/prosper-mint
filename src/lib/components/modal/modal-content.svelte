@@ -8,8 +8,22 @@
   let {
     class: className,
     children,
+    disableClosing = false,
     ...restProps
-  }: ComponentProps<typeof Dialog.Content> = $props();
+  }: ComponentProps<typeof Dialog.Content> & {
+    // No X, Escape or outside click, e.g. while a submit is in flight.
+    disableClosing?: boolean;
+  } = $props();
+
+  const closingProps = $derived(
+    disableClosing
+      ? ({
+          showCloseButton: false,
+          escapeKeydownBehavior: "ignore",
+          interactOutsideBehavior: "ignore",
+        } as const)
+      : {},
+  );
 </script>
 
 {#if isMobile.current}
@@ -20,11 +34,12 @@
       className,
     )}
     {...restProps}
+    {...closingProps}
   >
     {@render children?.()}
   </Sheet.Content>
 {:else}
-  <Dialog.Content class={className} {...restProps}>
+  <Dialog.Content class={className} {...restProps} {...closingProps}>
     {@render children?.()}
   </Dialog.Content>
 {/if}

@@ -41,7 +41,7 @@
       authorized to use. You can disconnect Gmail from Prosper Mint or revoke
       its access from your Google Account settings. See our
       <a class="underline underline-offset-4" href="/privacy">Privacy Policy</a>
-      for how information is handled and how to request deletion.
+      for how information is handled and how to delete it.
     </p>
   </section>
 
