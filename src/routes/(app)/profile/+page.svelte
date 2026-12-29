@@ -335,6 +335,12 @@
           type="date"
           name="dob"
           value={data.user?.dob ?? ""}
+          // change fires on every keystroke of the year, so save on blur
+          onchange={(e) => e.stopPropagation()}
+          onblur={(e) => {
+            if (e.currentTarget.value !== (data.user?.dob ?? ""))
+              e.currentTarget.form?.requestSubmit();
+          }}
         />
       </div>
 
