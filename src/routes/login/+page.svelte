@@ -1,9 +1,11 @@
 <script lang="ts">
   import { enhance } from "$app/forms";
+  import { REGEXP_ONLY_DIGITS } from "bits-ui";
   import { toast } from "svelte-sonner";
   import { Badge } from "#lib/components/ui/badge/index.js";
   import { Button } from "#lib/components/ui/button/index.js";
   import * as Card from "#lib/components/ui/card/index.js";
+  import * as InputOTP from "#lib/components/ui/input-otp/index.js";
   import { Input } from "#lib/components/ui/input/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
   import { Separator } from "#lib/components/ui/separator/index.js";
@@ -81,16 +83,21 @@
             </div>
             <div class="flex flex-col gap-1.5">
               <Label for="login-code">6-Digit Code</Label>
-              <Input
-                id="login-code"
-                type="text"
+              <InputOTP.Root
+                inputId="login-code"
                 name="code"
-                inputmode="numeric"
                 maxlength={6}
-                class="font-mono"
-                placeholder="123456"
+                pattern={REGEXP_ONLY_DIGITS}
                 required
-              />
+              >
+                {#snippet children({ cells })}
+                  <InputOTP.Group class="w-full">
+                    {#each cells as cell, i (i)}
+                      <InputOTP.Slot {cell} class="flex-1" />
+                    {/each}
+                  </InputOTP.Group>
+                {/snippet}
+              </InputOTP.Root>
             </div>
             <Button type="submit" class="w-full">Verify & Sign In</Button>
             <Button
