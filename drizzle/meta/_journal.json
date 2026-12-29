@@ -43,6 +43,13 @@
       "when": 1798461349923,
       "tag": "0005_gmail_ownership_and_dedup",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798463434745,
+      "tag": "0006_cascade_user_delete",
+      "breakpoints": true
     }
   ]
 }

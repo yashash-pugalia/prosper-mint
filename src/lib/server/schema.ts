@@ -30,7 +30,7 @@ export const sessionTable = pgTable("sessionTable", {
   expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
   userId: integer("userId")
     .notNull()
-    .references(() => userTable.id),
+    .references(() => userTable.id, { onDelete: "cascade" }),
 });
 export const oauthAccountTable = pgTable(
   "oauthAccountTable",
@@ -39,7 +39,7 @@ export const oauthAccountTable = pgTable(
     providerUserId: text("providerUserId").notNull(),
     userId: integer("userId")
       .notNull()
-      .references(() => userTable.id),
+      .references(() => userTable.id, { onDelete: "cascade" }),
   },
   (table) => ({
     pk: primaryKey({ columns: [table.providerId, table.providerUserId] }),
