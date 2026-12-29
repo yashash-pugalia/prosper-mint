@@ -301,7 +301,12 @@
       class="flex flex-col gap-3.5"
       action="?/update"
       method="post"
-      onchange={(e) => e.currentTarget.requestSubmit()}
+      onfocusout={(e) => {
+        // not onchange: date inputs fire it while the year is still being typed
+        const { name, value } = e.target as HTMLInputElement;
+        const saved = data.user?.[name as "name" | "dob" | "phone"] ?? "";
+        if (name && value !== saved) e.currentTarget.requestSubmit();
+      }}
       use:enhance={() =>
         async ({ update }) => {
           await update({ reset: false });
@@ -335,12 +340,6 @@
           type="date"
           name="dob"
           value={data.user?.dob ?? ""}
-          // change fires on every keystroke of the year, so save on blur
-          onchange={(e) => e.stopPropagation()}
-          onblur={(e) => {
-            if (e.currentTarget.value !== (data.user?.dob ?? ""))
-              e.currentTarget.form?.requestSubmit();
-          }}
         />
       </div>
 
