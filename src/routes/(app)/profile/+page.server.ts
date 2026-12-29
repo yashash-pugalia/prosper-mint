@@ -1,7 +1,10 @@
-import { fail } from "@sveltejs/kit";
+import { fail, redirect } from "@sveltejs/kit";
 import { count, eq, sql } from "drizzle-orm";
 import { loadAccounts } from "#lib/server/accounts.ts";
+import { lucia } from "#lib/server/auth.ts";
 import { db } from "#lib/server/db.ts";
+import { revokeGmailAccess } from "#lib/server/gmail.ts";
+import { deletePdfPrefix } from "#lib/server/r2.ts";
 import {
   gmailConnectionTable,
   transactionTable,
@@ -84,5 +87,37 @@ export const actions = {
       console.error("Error updating profile:", e);
       return fail(500, { message: "Failed to update profile." });
     }
+  },
+  deleteAccount: async ({ locals, cookies }) => {
+    const userId = locals.user?.id;
+    if (!userId) return fail(401, { message: "Unauthorized" });
+
+    try {
+      const connections = await db
+        .select()
+        .from(gmailConnectionTable)
+        .where(eq(gmailConnectionTable.userId, userId));
+
+      // Files go first: if this fails the account is still there to retry from.
+      await Promise.all([
+        deletePdfPrefix(`statements/user-${userId}/`),
+        deletePdfPrefix(`tmp-statements/user-${userId}/`),
+      ]);
+
+      // Every row keyed by user id cascades; the nightly cron clears leftover login codes.
+      await db.delete(userTable).where(eq(userTable.id, userId));
+
+      await revokeGmailAccess(connections);
+    } catch (e) {
+      console.error("Error deleting account:", e);
+      return fail(500, { message: "Failed to delete your account." });
+    }
+
+    const sessionCookie = lucia.createBlankSessionCookie();
+    cookies.set(sessionCookie.name, sessionCookie.value, {
+      path: ".",
+      ...sessionCookie.attributes,
+    });
+    redirect(303, "/");
   },
 };

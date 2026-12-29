@@ -13,6 +13,8 @@
   let { data, form } = $props();
 
   let editProfileOpen = $state(false);
+  let deleteAccountOpen = $state(false);
+  let deleting = $state(false);
 
   $effect(() => {
     if (form?.message) toast(form.message);
@@ -285,11 +287,52 @@
       </Item.Root>
     </Item.Group>
   </section>
+
+  <Button variant="destructive" onclick={() => (deleteAccountOpen = true)}>
+    Delete my account
+  </Button>
 </div>
+
+<Modal.Root bind:open={deleteAccountOpen}>
+  <!-- No closing while deleting: it would not stop the delete. -->
+  <Modal.Content disableClosing={deleting}>
+    <Modal.Header>
+      <Modal.Title>Delete your account?</Modal.Title>
+      <Modal.Description>
+        This permanently deletes your profile, accounts, transactions, statement
+        files and Gmail connections. It cannot be undone.
+      </Modal.Description>
+    </Modal.Header>
+    <form
+      class="flex justify-end gap-2"
+      action="?/deleteAccount"
+      method="post"
+      use:enhance={() => {
+        deleting = true;
+        return async ({ update }) => {
+          await update();
+          deleting = false;
+        };
+      }}
+    >
+      <Button
+        type="button"
+        variant="outline"
+        disabled={deleting}
+        onclick={() => (deleteAccountOpen = false)}
+      >
+        Cancel
+      </Button>
+      <Button type="submit" variant="destructive" disabled={deleting}>
+        {deleting ? "Deleting…" : "Delete account"}
+      </Button>
+    </form>
+  </Modal.Content>
+</Modal.Root>
 
 <!-- Edit Profile Drawer/Modal -->
 <Modal.Root bind:open={editProfileOpen}>
-  <Modal.Content class="sm:max-w-md">
+  <Modal.Content>
     <Modal.Header>
       <Modal.Title>Profile</Modal.Title>
       <Modal.Description>
