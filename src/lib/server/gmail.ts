@@ -409,9 +409,10 @@ export async function fetchTxAlertEmails(
   accessToken: string,
   query: string,
   maxResults = 500,
-): Promise<SyncedTxAlert[]> {
+): Promise<{ alerts: SyncedTxAlert[]; failedToLoad: number }> {
   const emails = await searchGmailMessages(accessToken, query, maxResults);
   const alerts: SyncedTxAlert[] = [];
+  let failedToLoad = 0;
   for (let i = 0; i < emails.length; i += 10) {
     const parsedAlerts = await Promise.all(
       emails.slice(i, i + 10).map(async ({ id, date }) => {
@@ -419,7 +420,11 @@ export async function fetchTxAlertEmails(
           `https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`,
           { headers: { Authorization: `Bearer ${accessToken}` } },
         );
-        if (!msgRes.ok) return null;
+        if (!msgRes.ok) {
+          console.error(`Alert email ${id} failed to load: ${msgRes.status}`);
+          failedToLoad++;
+          return null;
+        }
         const msg: {
           payload?: FullGmailPart & {
             headers?: { name: string; value: string }[];
@@ -436,6 +441,10 @@ export async function fetchTxAlertEmails(
           dateHeader: getHeader("Date"),
           body: extractBodyText(msg.payload),
         });
+        if (!alert)
+          console.warn(
+            `Alert email ${id} not recognised, from ${getHeader("From")}`,
+          );
         const receivedAt = new Date(date);
         return alert
           ? {
@@ -452,5 +461,5 @@ export async function fetchTxAlertEmails(
       ...parsedAlerts.filter((alert): alert is SyncedTxAlert => Boolean(alert)),
     );
   }
-  return alerts;
+  return { alerts, failedToLoad };
 }

@@ -1,3 +1,4 @@
+import { DrizzleQueryError } from "drizzle-orm";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
@@ -29,6 +30,7 @@ import {
   sha256Hex,
 } from "./r2";
 import { parseStatementPdf } from "./statementParser";
+import { syncFailures } from "./syncFailures";
 import { parseTxAlertEmail } from "./txAlertParser";
 
 test("parses HDFC Millennia credit card statement with due dates, productName, and auto-tags", () => {
@@ -1230,4 +1232,28 @@ test("counts a card bill as paid when less than ₹1 is short", () => {
   const bill = { statementBalance: 415.8 };
   assert.equal(isPaid({ ...bill, amountPaid: 414.81 }), true);
   assert.equal(isPaid({ ...bill, amountPaid: 414.8 }), false);
+});
+
+test("syncFailures fails a run without logging row values", () => {
+  const ok = { status: "fulfilled" as const, value: { errors: [] } };
+  const loaded = { status: "fulfilled" as const, value: { failedToLoad: 0 } };
+  assert.deepEqual(syncFailures(ok, loaded), []);
+  assert.deepEqual(
+    syncFailures(ok, { status: "fulfilled", value: { failedToLoad: 2 } }),
+    ["2 alert email(s) failed to load"],
+  );
+  const dbError = Object.assign(new Error("null value in column"), {
+    code: "23502",
+    detail: "Failing row contains (SECRET)",
+  });
+  assert.deepEqual(
+    syncFailures(
+      { status: "rejected", reason: new Error("Gmail down") },
+      {
+        status: "rejected",
+        reason: new DrizzleQueryError("insert", ["SECRET"], dbError),
+      },
+    ),
+    ["Gmail down", "null value in column (23502)"],
+  );
 });

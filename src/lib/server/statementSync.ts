@@ -37,6 +37,7 @@ import {
   type ParsedAccountCandidate,
   parseStatementPdf,
 } from "./statementParser";
+import { describeError } from "./syncFailures";
 
 export const DEFAULT_STATEMENT_QUERY =
   "from:(bank.in) has:attachment filename:pdf newer_than:90d";
@@ -509,7 +510,12 @@ export async function syncStatementsForConnection(opts: {
         subject: email.subject,
         filename,
       });
-      if (!parsed) continue;
+      if (!parsed) {
+        console.warn(
+          `Statement email ${email.id} not recognised, from ${email.from}`,
+        );
+        continue;
+      }
       if (!findMatchingStatementAccount(parsed, existingAccounts)) {
         unmatched++;
         continue;
@@ -545,9 +551,8 @@ export async function syncStatementsForConnection(opts: {
       if (err instanceof Error && err.message === "PDF_PASSWORD_FAILED") {
         locked++;
       } else {
-        errors.push(
-          `${email.subject}: ${err instanceof Error ? err.message : String(err)}`,
-        );
+        // Reaches the logs, so no subject either.
+        errors.push(`Statement email ${email.id}: ${describeError(err)}`);
       }
     }
   }
@@ -577,7 +582,11 @@ export async function syncTxAlertsForConnection(opts: {
   connection: typeof gmailConnectionTable.$inferSelect;
   userId: number;
   origin: string;
-}): Promise<{ insertedCount: number; unmatched: number }> {
+}): Promise<{
+  insertedCount: number;
+  unmatched: number;
+  failedToLoad: number;
+}> {
   const existingAccounts = await db
     .select()
     .from(accountTable)
@@ -586,9 +595,11 @@ export async function syncTxAlertsForConnection(opts: {
   const activeAccounts = existingAccounts.filter(
     (account) => account.status === "active" && account.type !== "cash",
   );
-  if (!activeAccounts.length) return { insertedCount: 0, unmatched: 0 };
+  if (!activeAccounts.length)
+    return { insertedCount: 0, unmatched: 0, failedToLoad: 0 };
   const senders = senderAddresses(activeAccounts, "txAlert");
-  if (!senders.length) return { insertedCount: 0, unmatched: 0 };
+  if (!senders.length)
+    return { insertedCount: 0, unmatched: 0, failedToLoad: 0 };
   const statementEnds = await latestStatementEnds(
     activeAccounts.map((a) => a.id),
   );
@@ -598,11 +609,14 @@ export async function syncTxAlertsForConnection(opts: {
   const firstSearchDate = cycleStarts.length
     ? addDays(cycleStarts.sort()[0], -1).replaceAll("-", "/")
     : `${today.slice(0, 4)}/${today.slice(5, 7)}/01`;
-  const alerts = await withGmailToken(opts.connection, opts.origin, (token) =>
-    fetchTxAlertEmails(
-      token,
-      `from:(${senders.join(" OR ")}) after:${firstSearchDate} -filename:pdf`,
-    ),
+  const { alerts, failedToLoad } = await withGmailToken(
+    opts.connection,
+    opts.origin,
+    (token) =>
+      fetchTxAlertEmails(
+        token,
+        `from:(${senders.join(" OR ")}) after:${firstSearchDate} -filename:pdf`,
+      ),
   );
 
   let unmatched = 0;
@@ -689,7 +703,7 @@ export async function syncTxAlertsForConnection(opts: {
     .set({ lastSyncedAt: new Date() })
     .where(eq(gmailConnectionTable.id, opts.connection.id));
 
-  return { insertedCount, unmatched };
+  return { insertedCount, unmatched, failedToLoad };
 }
 
 /** One Gmail sync for a connection (statements, then alerts); the Sync button and the nightly cron both use this. */

@@ -561,6 +561,8 @@ export const actions = {
     const parts: string[] = [];
     if (alertsRes) {
       parts.push(`${alertsRes.insertedCount} alert txn(s)`);
+      if (alertsRes.failedToLoad)
+        parts.push(`${alertsRes.failedToLoad} alert email(s) failed to load`);
       if (alertsRes.unmatched)
         parts.push(
           `${alertsRes.unmatched} alerts skipped for unadded accounts`,
