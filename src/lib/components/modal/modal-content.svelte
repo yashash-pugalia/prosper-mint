@@ -39,7 +39,11 @@
     {@render children?.()}
   </Sheet.Content>
 {:else}
-  <Dialog.Content class={className} {...restProps} {...closingProps}>
+  <Dialog.Content
+    class={cn("flex max-h-[88dvh] flex-col overflow-y-auto", className)}
+    {...restProps}
+    {...closingProps}
+  >
     {@render children?.()}
   </Dialog.Content>
 {/if}

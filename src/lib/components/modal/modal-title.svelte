@@ -9,11 +9,11 @@
 </script>
 
 {#if isMobile.current}
-  <Sheet.Title {...restProps}>
+  <Sheet.Title class="text-base" {...restProps}>
     {@render children?.()}
   </Sheet.Title>
 {:else}
-  <Dialog.Title {...restProps}>
+  <Dialog.Title class="text-base" {...restProps}>
     {@render children?.()}
   </Dialog.Title>
 {/if}
