@@ -84,6 +84,7 @@
     label: string;
     sourceSubject: string;
     alreadyAdded: boolean;
+    added?: boolean;
     gmailMessageId?: string;
     gmailConnectionId?: number;
     filename?: string;
@@ -326,8 +327,10 @@
         lastConfirmedKey = key;
         discovery = {
           ...discovery,
-          accounts: discovery.accounts.filter(
-            (a) => `${a.type}:${a.institution}:${a.accountNo}` !== key,
+          accounts: discovery.accounts.map((a) =>
+            `${a.type}:${a.institution}:${a.accountNo}` === key
+              ? { ...a, added: true }
+              : a,
           ),
         };
       }
@@ -1605,7 +1608,9 @@
     if (!open && addStep === "loading") discovering = false;
   }}
 >
-  <Modal.Content class="sm:max-w-lg grid-cols-[minmax(0,1fr)]">
+  <Modal.Content
+    class="max-h-[88dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-lg"
+  >
     {#if addStep === "provider"}
       <Modal.Header class="pe-8 text-center sm:text-left">
         <p
@@ -1620,7 +1625,7 @@
 
       <RadioGroup.Root
         bind:value={selectedProviderId}
-        class="max-h-72 overflow-y-auto pr-0.5"
+        class="grid-cols-[minmax(0,1fr)]"
       >
         {#each PROVIDERS as provider}
           {@const checked = selectedProviderId === provider.id}
@@ -1643,8 +1648,8 @@
             {:else}
               <BankLogo institution={provider.id} sizeClass="w-6 h-6" />
             {/if}
-            <span class="text-sm font-medium truncate">{provider.label}</span>
-            <span class="ml-auto flex gap-1 shrink-0">
+            <span class="text-sm font-medium shrink-0">{provider.label}</span>
+            <span class="ml-auto flex flex-wrap justify-end gap-1">
               {#each provider.supports as kind}
                 <Badge variant="outline">
                   {kind === "credit"
@@ -1838,13 +1843,9 @@
     {:else if addStep === "loading" || discovering}
       <div class="py-12 flex flex-col items-center text-center gap-3">
         <div
-          class="w-14 h-14 rounded-xl bg-primary/10 text-primary grid place-items-center"
-        >
-          <iconify-icon
-            icon="lucide:loader-circle"
-            class="text-3xl animate-spin"
-          ></iconify-icon>
-        </div>
+          class="size-8 animate-spin rounded-full border-3 border-border border-t-primary"
+          aria-hidden="true"
+        ></div>
         <div>
           <Modal.Title class="text-lg font-bold tracking-tight">
             Discovering your accounts..
@@ -1949,7 +1950,7 @@
             name="passwords"
             value={JSON.stringify(emailPasswords)}
           />
-          <div class="flex flex-col gap-2 w-full max-h-72 overflow-y-auto pr-1">
+          <div class="flex flex-col gap-2 w-full">
             {#each discovery.lockedItems as item (item.id)}
               <div
                 class="flex flex-wrap items-center gap-x-3 gap-y-2 bg-background rounded-lg px-3 py-2.5"
@@ -1973,7 +1974,7 @@
                 <Input
                   id="disc-pw-{item.id}"
                   type="password"
-                  class="w-full sm:w-40 sm:shrink-0"
+                  class="w-full"
                   bind:value={emailPasswords[item.id]}
                   placeholder="Password"
                   aria-describedby={item.hint
@@ -1996,33 +1997,32 @@
       {/if}
 
       {#if actionableAccounts.length > 0}
-        <div class="flex flex-col gap-2.5 max-h-72 overflow-y-auto">
+        <div class="flex flex-col gap-2.5">
           {#each actionableAccounts as acc}
             {@const accKey = `${acc.type}:${acc.institution}:${acc.accountNo}`}
             <div
               class="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border rounded-xl p-3.5"
             >
               <div class="grow min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-2">
                   <BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
                   <span class="font-semibold text-sm">{acc.institution}</span>
-                  {#if acc.productName}
-                    <Badge variant="secondary">{acc.productName}</Badge>
-                  {/if}
-                  <Badge variant="outline">
-                    {acc.type === "credit" ? "Credit Card" : "Savings"}
-                  </Badge>
-                  <span class="font-mono text-xs">
-                    **{acc.accountNo.slice(-4)}
+                </div>
+                <div class="flex flex-wrap items-center gap-2 mt-2">
+                  <span class="text-xs text-muted-foreground">
+                    {[
+                      acc.productName,
+                      acc.type === "credit" ? "Credit Card" : "Savings",
+                      `**${acc.accountNo.slice(-4)}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                   {#if acc.alreadyAdded}
                     <Badge variant="secondary" class="bg-info/15 text-info">
                       Existing account
                     </Badge>
                   {/if}
-                </div>
-                <div class="text-xs text-muted-foreground mt-1">
-                  {acc.label}
                 </div>
                 <div class="flex flex-wrap gap-3 text-xs mt-2 tabular-nums">
                   <span>
@@ -2035,9 +2035,6 @@
                     </span>
                   {/if}
                   <span>Txns: <strong>{acc.transactions.length}</strong></span>
-                  {#if acc.extraStatements?.length}
-                    <span>+{acc.extraStatements.length} older</span>
-                  {/if}
                 </div>
               </div>
               <form
@@ -2071,9 +2068,13 @@
                   size="sm"
                   class="w-full sm:w-auto"
                   type="submit"
-                  disabled={confirmingKeys.includes(accKey)}
+                  variant={acc.added ? "outline" : "default"}
+                  disabled={acc.added || confirmingKeys.includes(accKey)}
                 >
-                  {#if confirmingKeys.includes(accKey)}
+                  {#if acc.added}
+                    <iconify-icon icon="lucide:circle-check"></iconify-icon>
+                    {acc.alreadyAdded ? "Imported" : "Added"}
+                  {:else if confirmingKeys.includes(accKey)}
                     <iconify-icon
                       icon="lucide:loader-circle"
                       class="animate-spin"
@@ -2089,11 +2090,9 @@
         </div>
       {:else if !discovery.needsDobOrPassword}
         <p class="text-center text-xs text-muted-foreground">
-          {lastConfirmedKey
-            ? "All discovered accounts have been added."
-            : existingFound.length > 0
-              ? "No new accounts to add."
-              : "No supported bank/card statements matched this scan."}
+          {existingFound.length > 0
+            ? "No new accounts to add."
+            : "No supported bank/card statements matched this scan."}
         </p>
       {/if}
 
