@@ -28,7 +28,7 @@ export interface KindConfig {
 
 export interface Institution {
   name: string;
-  /** Short form for toasts; omit when `name` minus a trailing "Bank" is already short. */
+  /** Short form for account cards and toasts; omit when `name` is already short. */
   shortName?: string;
   /** Uppercase substrings that identify this institution in a sender, subject or PDF text. */
   match: string[];
@@ -114,7 +114,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
   },
   "KOTAK MAHINDRA BANK": {
     name: "Kotak Mahindra Bank",
-    shortName: "Kotak",
+    shortName: "Kotak Bank",
     match: ["KOTAK"],
     logo: "/institution-logos/kotak-mahindra-bank.png",
     credit: {
@@ -175,7 +175,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
   },
   "STATE BANK OF INDIA": {
     name: "State Bank of India",
-    shortName: "SBI",
+    shortName: "SBI Bank",
     match: ["SBI", "STATE BANK", "SBIN0", "YONO"],
     logo: "/institution-logos/state-bank-of-india.png",
     savings: {

@@ -43,8 +43,6 @@
 
   let addModalOpen = $state(false);
   let filtersOpen = $state(false);
-  let bulkView = $state<"menu" | "tag" | "merchant">("menu");
-  let bulkTagQuery = $state("");
   let bulkMerchantInput = $state("");
   let bulkBusy = $state(false);
 
@@ -72,7 +70,7 @@
     selectedTrIds = selectedTrIds.includes(id)
       ? selectedTrIds.filter((i) => i !== id)
       : [...selectedTrIds, id];
-    if (!selectedTrIds.length) bulkView = "menu";
+    if (!selectedTrIds.length) bulkMerchantInput = "";
   }
 
   async function runBulkAction(actionType: string, value = "") {
@@ -93,7 +91,7 @@
           ),
         );
         await invalidateAll();
-        bulkView = "menu";
+        bulkMerchantInput = "";
       } else if (result.type === "failure") {
         toast(
           String(
@@ -157,7 +155,7 @@
   const groupedMonths = $derived.by(() => {
     if (params.sortBy === "amount_desc" || params.sortBy === "amount_asc") {
       return [
-        { label: "All Matching Transactions", items: visibleTransactions },
+        { label: "All matching transactions", items: visibleTransactions },
       ];
     }
     const groups = new Map<string, typeof visibleTransactions>();
@@ -233,8 +231,8 @@
   <!-- Action bar -->
   <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
     <Button size="sm" class="shrink-0" onclick={() => (addModalOpen = true)}>
-      <iconify-icon icon="lucide:plus" class="text-base"></iconify-icon>
-      Add
+      <iconify-icon icon="lucide:plus"></iconify-icon>
+      Add transaction
     </Button>
     <Button
       variant="outline"
@@ -243,7 +241,7 @@
       aria-label="Export CSV"
       onclick={exportCsv}
     >
-      <iconify-icon icon="lucide:download" class="text-base"></iconify-icon>
+      <iconify-icon icon="lucide:download"></iconify-icon>
       <span class="hidden sm:inline">Export</span>
     </Button>
   </div>
@@ -274,8 +272,7 @@
             aria-label="Filter transactions"
             onclick={() => (filtersOpen = true)}
           >
-            <iconify-icon icon="lucide:sliders-horizontal" class="text-lg"
-            ></iconify-icon>
+            <iconify-icon icon="lucide:sliders-horizontal"></iconify-icon>
             {#if activeFilterCount > 0}
               <span
                 class="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold grid place-items-center"
@@ -355,272 +352,149 @@
       {/if}
     </div>
 
-    {#snippet bulkPanel()}
+    {#snippet bulkPanel(panelId: string)}
       {@const selectedIn = data.transactions
         .filter((t) => selectedTrIds.includes(t.id) && t.amount > 0)
         .reduce((a, b) => a + b.amount, 0)}
       {@const selectedOut = data.transactions
         .filter((t) => selectedTrIds.includes(t.id) && t.amount < 0)
         .reduce((a, b) => a + b.amount, 0)}
-      <div class="flex flex-col gap-3">
-        {#if bulkView === "menu"}
-          <div class="flex flex-col items-center gap-1.5 pt-1">
-            <Badge>{selectedTrIds.length} selected</Badge>
+      <div class="flex min-h-0 flex-col gap-3">
+        <div class="flex flex-col items-center gap-1.5 pt-1">
+          <Badge>{selectedTrIds.length} selected</Badge>
+          <div
+            class="flex items-center gap-3 text-sm font-semibold tabular-nums"
+          >
+            {#if selectedIn > 0}
+              <span>
+                +{formatInr(selectedIn)}
+              </span>
+            {/if}
+            {#if selectedOut < 0}
+              <span class="text-muted-foreground">
+                {formatInr(selectedOut)}
+              </span>
+            {/if}
+            {#if selectedIn === 0 && selectedOut === 0}
+              <span class="text-muted-foreground">₹0</span>
+            {/if}
+          </div>
+        </div>
+
+        <Modal.Body>
+          <div class="flex flex-col gap-3">
             <div
-              class="flex items-center gap-3 text-sm font-semibold tabular-nums"
+              class="rounded-xl border bg-background/50 p-4 flex flex-col gap-4"
             >
-              {#if selectedIn > 0}
-                <span>
-                  +{formatInr(selectedIn)}
-                </span>
-              {/if}
-              {#if selectedOut < 0}
-                <span class="text-muted-foreground">
-                  {formatInr(selectedOut)}
-                </span>
-              {/if}
-              {#if selectedIn === 0 && selectedOut === 0}
-                <span class="text-muted-foreground">₹0</span>
-              {/if}
+              <div class="flex flex-col gap-1">
+                <Label for="bulk-tag-{panelId}">Tag all</Label>
+                <NativeSelect.Root
+                  id="bulk-tag-{panelId}"
+                  class="w-full"
+                  value=""
+                  disabled={bulkBusy}
+                  onchange={(e) => {
+                    runBulkAction("tag", e.currentTarget.value);
+                    e.currentTarget.value = "";
+                  }}
+                >
+                  <NativeSelect.Option value="" disabled>
+                    Select a tag
+                  </NativeSelect.Option>
+                  {#each tags as tag}
+                    <NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
+                  {/each}
+                </NativeSelect.Root>
+              </div>
+              <form
+                class="flex flex-col gap-1"
+                onsubmit={(e) => {
+                  e.preventDefault();
+                  if (bulkMerchantInput.trim())
+                    runBulkAction("merchant", bulkMerchantInput.trim());
+                }}
+              >
+                <Label for="bulk-merchant-{panelId}">Merchant</Label>
+                <div class="flex gap-2">
+                  <Input
+                    id="bulk-merchant-{panelId}"
+                    type="text"
+                    list="merchant-options"
+                    placeholder="Merchant name"
+                    disabled={bulkBusy}
+                    bind:value={bulkMerchantInput}
+                  />
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    disabled={bulkBusy || !bulkMerchantInput.trim()}
+                  >
+                    Save
+                  </Button>
+                </div>
+              </form>
+              <Label class="justify-between">
+                Exclude from cash flow
+                <Switch
+                  size="sm"
+                  disabled={bulkBusy}
+                  checked={data.transactions
+                    .filter((t) => selectedTrIds.includes(t.id))
+                    .every((t) => t.excludeFromCashflow)}
+                  onCheckedChange={(checked) =>
+                    runBulkAction(checked ? "exclude" : "include")}
+                />
+              </Label>
+            </div>
+
+            <div
+              class="rounded-xl border bg-background/50 divide-y overflow-hidden"
+            >
+              <Button
+                variant="ghost"
+                type="button"
+                disabled={bulkBusy}
+                onclick={() => runBulkAction("removeTag")}
+                class="w-full justify-start"
+              >
+                <iconify-icon icon="lucide:tag" class="text-muted-foreground"
+                ></iconify-icon>
+                <span>Remove tag</span>
+              </Button>
+              <Button
+                variant="ghost"
+                type="button"
+                disabled={bulkBusy}
+                onclick={() => runBulkAction("removeMerchant")}
+                class="w-full justify-start"
+              >
+                <iconify-icon
+                  icon="lucide:building-2"
+                  class="text-muted-foreground"
+                ></iconify-icon>
+                <span>Remove merchant</span>
+              </Button>
+            </div>
+
+            <div
+              class="rounded-xl border bg-background/50 divide-y overflow-hidden"
+            >
+              <Button
+                variant="ghost"
+                type="button"
+                onclick={() => {
+                  selectedTrIds = [];
+                  bulkMerchantInput = "";
+                }}
+                class="w-full justify-start"
+              >
+                <iconify-icon icon="lucide:ban" class="text-muted-foreground"
+                ></iconify-icon>
+                <span>Deselect all</span>
+              </Button>
             </div>
           </div>
-
-          <div
-            class="rounded-xl border bg-background/50 divide-y overflow-hidden"
-          >
-            <Button
-              variant="ghost"
-              type="button"
-              disabled={bulkBusy}
-              onclick={() => {
-                bulkTagQuery = "";
-                bulkView = "tag";
-              }}
-              class="w-full justify-start"
-            >
-              <iconify-icon
-                icon="lucide:tag"
-                class="text-base text-muted-foreground"
-              ></iconify-icon>
-              <span class="grow text-left">Tag all</span>
-              <iconify-icon
-                icon="lucide:chevron-right"
-                class="text-base text-muted-foreground"
-              ></iconify-icon>
-            </Button>
-            <Button
-              variant="ghost"
-              type="button"
-              disabled={bulkBusy}
-              onclick={() => runBulkAction("removeTag")}
-              class="w-full justify-start"
-            >
-              <iconify-icon
-                icon="lucide:tag"
-                class="text-base text-muted-foreground"
-              ></iconify-icon>
-              <span>Remove tag</span>
-            </Button>
-          </div>
-
-          <div
-            class="rounded-xl border bg-background/50 divide-y overflow-hidden"
-          >
-            <Button
-              variant="ghost"
-              type="button"
-              disabled={bulkBusy}
-              onclick={() => {
-                bulkMerchantInput = "";
-                bulkView = "merchant";
-              }}
-              class="w-full justify-start"
-            >
-              <iconify-icon
-                icon="lucide:store"
-                class="text-base text-muted-foreground"
-              ></iconify-icon>
-              <span class="grow text-left">Edit merchant</span>
-              <iconify-icon
-                icon="lucide:chevron-right"
-                class="text-base text-muted-foreground"
-              ></iconify-icon>
-            </Button>
-            <Button
-              variant="ghost"
-              type="button"
-              disabled={bulkBusy}
-              onclick={() => runBulkAction("removeMerchant")}
-              class="w-full justify-start"
-            >
-              <iconify-icon
-                icon="lucide:building-2"
-                class="text-base text-muted-foreground"
-              ></iconify-icon>
-              <span>Remove merchant</span>
-            </Button>
-          </div>
-
-          <div
-            class="rounded-xl border bg-background/50 divide-y overflow-hidden"
-          >
-            <Button
-              variant="ghost"
-              type="button"
-              disabled={bulkBusy}
-              onclick={() => runBulkAction("exclude")}
-              class="w-full justify-start"
-            >
-              <iconify-icon
-                icon="lucide:eye-off"
-                class="text-base text-muted-foreground"
-              ></iconify-icon>
-              <span>Exclude from cash flow</span>
-            </Button>
-            <Button
-              variant="ghost"
-              type="button"
-              disabled={bulkBusy}
-              onclick={() => runBulkAction("include")}
-              class="w-full justify-start"
-            >
-              <iconify-icon
-                icon="lucide:eye"
-                class="text-base text-muted-foreground"
-              ></iconify-icon>
-              <span>Include in cash flow</span>
-            </Button>
-          </div>
-
-          <div
-            class="rounded-xl border bg-background/50 divide-y overflow-hidden"
-          >
-            <Button
-              variant="ghost"
-              type="button"
-              onclick={() => {
-                selectedTrIds = [];
-                bulkView = "menu";
-              }}
-              class="w-full justify-start"
-            >
-              <iconify-icon
-                icon="lucide:ban"
-                class="text-base text-muted-foreground"
-              ></iconify-icon>
-              <span>Deselect all</span>
-            </Button>
-          </div>
-        {:else if bulkView === "tag"}
-          <div class="flex items-center justify-between gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onclick={() => (bulkView = "menu")}
-            >
-              <iconify-icon icon="lucide:arrow-left" class="text-base"
-              ></iconify-icon>
-              Back
-            </Button>
-            <span
-              class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-            >
-              Tag all
-            </span>
-          </div>
-          <div class="relative">
-            <iconify-icon
-              icon="lucide:search"
-              class="text-base text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            ></iconify-icon>
-            <Input
-              type="text"
-              placeholder="Search tags..."
-              class="pl-9"
-              bind:value={bulkTagQuery}
-            />
-          </div>
-          <div
-            class="rounded-xl border bg-background/50 divide-y max-h-72 overflow-y-auto"
-          >
-            {#each tags.filter((tag) => tag
-                .toLowerCase()
-                .includes(bulkTagQuery.trim().toLowerCase())) as tag}
-              <Button
-                variant="ghost"
-                type="button"
-                disabled={bulkBusy}
-                onclick={() => runBulkAction("tag", tag)}
-                class="w-full justify-start"
-              >
-                <span>{tag}</span>
-              </Button>
-            {/each}
-          </div>
-        {:else if bulkView === "merchant"}
-          {@const mq = bulkMerchantInput.trim().toLowerCase()}
-          {@const filteredMerchants = merchants
-            .filter((m) => !mq || m.toLowerCase().includes(mq))
-            .slice(0, 15)}
-          <div class="flex items-center justify-between gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onclick={() => (bulkView = "menu")}
-            >
-              <iconify-icon icon="lucide:arrow-left" class="text-base"
-              ></iconify-icon>
-              Back
-            </Button>
-            <span
-              class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-            >
-              Edit merchant
-            </span>
-          </div>
-          <form
-            onsubmit={(e) => {
-              e.preventDefault();
-              if (bulkMerchantInput.trim())
-                runBulkAction("merchant", bulkMerchantInput.trim());
-            }}
-          >
-            <Input
-              type="text"
-              placeholder="Type merchant & press Enter..."
-              bind:value={bulkMerchantInput}
-            />
-          </form>
-          <div
-            class="rounded-xl border bg-background/50 divide-y max-h-72 overflow-y-auto"
-          >
-            {#if bulkMerchantInput.trim()}
-              <Button
-                variant="ghost"
-                type="button"
-                disabled={bulkBusy}
-                onclick={() =>
-                  runBulkAction("merchant", bulkMerchantInput.trim())}
-                class="w-full justify-start text-primary hover:text-primary"
-              >
-                <iconify-icon icon="lucide:check" class="text-base"
-                ></iconify-icon>
-                <span>Set "{bulkMerchantInput.trim()}"</span>
-              </Button>
-            {/if}
-            {#each filteredMerchants as m}
-              <Button
-                variant="ghost"
-                type="button"
-                disabled={bulkBusy}
-                onclick={() => runBulkAction("merchant", m)}
-                class="w-full justify-start"
-              >
-                {m}
-              </Button>
-            {/each}
-          </div>
-        {/if}
+        </Modal.Body>
       </div>
     {/snippet}
 
@@ -631,12 +505,12 @@
       {@const acc = data.accounts.find((a) => a.id === t.accountId)}
       {@const billLinked =
         t.tag === "Credit Bill" && t.linkedStatementId !== null}
-      <div class="flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2">
+      <div class="flex min-h-0 flex-col gap-3">
+        <div class="hidden sm:flex items-center justify-between gap-2">
           <span
             class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
           >
-            Transaction Details
+            Transaction details
           </span>
           <Button
             variant="outline"
@@ -646,218 +520,219 @@
             aria-label="Close details"
             onclick={() => (showDetailsId = 0)}
           >
-            <iconify-icon icon="lucide:x" class="text-lg"></iconify-icon>
+            <iconify-icon icon="lucide:x"></iconify-icon>
           </Button>
         </div>
 
-        <form
-          id="txn-update-{panelId}"
-          class="flex flex-col gap-3"
-          action="?/update"
-          method="post"
-          use:enhance={() =>
-            async ({ update }) => {
-              await update({ reset: false });
-            }}
-        >
-          <input type="hidden" name="id" value={t.id} />
-          <input
-            type="hidden"
-            name="excludeFromCashflow"
-            value={t.excludeFromCashflow ? "on" : ""}
-          />
-
-          <div
-            class="rounded-xl border bg-background/50 p-4 flex flex-col items-center text-center gap-2"
+        <Modal.Body>
+          <form
+            id="txn-update-{panelId}"
+            class="flex flex-col gap-3"
+            action="?/update"
+            method="post"
+            use:enhance={() =>
+              async ({ update }) => {
+                await update({ reset: false });
+              }}
           >
-            <div class="font-bold text-2xl tabular-nums">
-              {formatInr(t.amount, { signed: true })}
-            </div>
-
-            <Tooltip.Root disabled={!billLinked}>
-              <Tooltip.Trigger>
-                {#snippet child({ props })}
-                  <span {...props}>
-                    <NativeSelect.Root
-                      id="txn-tag"
-                      size="sm"
-                      class="text-[11px] max-w-48"
-                      name="tag"
-                      value={t.tag ?? ""}
-                      disabled={billLinked}
-                      onchange={(e) => e.currentTarget.form?.requestSubmit()}
-                    >
-                      <NativeSelect.Option value="">
-                        Untagged
-                      </NativeSelect.Option>
-                      {#each tags as tag}
-                        <NativeSelect.Option value={tag}>
-                          {tag}
-                        </NativeSelect.Option>
-                      {/each}
-                    </NativeSelect.Root>
-                  </span>
-                {/snippet}
-              </Tooltip.Trigger>
-              <Tooltip.Content>
-                To change the tag, set the card bill to None.
-              </Tooltip.Content>
-            </Tooltip.Root>
-            <!-- A disabled select submits nothing, which would save as Untagged. -->
-            {#if billLinked}
-              <input type="hidden" name="tag" value={t.tag} />
-            {/if}
+            <input type="hidden" name="id" value={t.id} />
+            <input
+              type="hidden"
+              name="excludeFromCashflow"
+              value={t.excludeFromCashflow ? "on" : ""}
+            />
 
             <div
-              class="w-full border-t pt-2.5 mt-1 flex flex-col gap-1.5 text-xs text-left"
+              class="rounded-xl border bg-background/50 p-4 flex flex-col items-center text-center gap-2"
             >
-              <div class="flex items-center gap-2 text-muted-foreground">
-                <iconify-icon icon="lucide:calendar" class="text-sm"
-                ></iconify-icon>
-                <span>
-                  {formatIst(t.createdAt, {
-                    weekday: "short",
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
-                    hour12: true,
-                  })}
-                </span>
+              <div class="font-bold text-2xl tabular-nums">
+                {formatInr(t.amount, { signed: true })}
               </div>
-              {#if acc}
+
+              <Tooltip.Root disabled={!billLinked}>
+                <Tooltip.Trigger>
+                  {#snippet child({ props })}
+                    <span {...props}>
+                      <NativeSelect.Root
+                        id="txn-tag"
+                        size="sm"
+                        class="text-[11px] max-w-48"
+                        name="tag"
+                        value={t.tag ?? ""}
+                        disabled={billLinked}
+                        onchange={(e) => e.currentTarget.form?.requestSubmit()}
+                      >
+                        <NativeSelect.Option value="">
+                          Untagged
+                        </NativeSelect.Option>
+                        {#each tags as tag}
+                          <NativeSelect.Option value={tag}>
+                            {tag}
+                          </NativeSelect.Option>
+                        {/each}
+                      </NativeSelect.Root>
+                    </span>
+                  {/snippet}
+                </Tooltip.Trigger>
+                <Tooltip.Content>
+                  To change the tag, set the card bill to None.
+                </Tooltip.Content>
+              </Tooltip.Root>
+              <!-- A disabled select submits nothing, which would save as Untagged. -->
+              {#if billLinked}
+                <input type="hidden" name="tag" value={t.tag} />
+              {/if}
+
+              <div
+                class="w-full border-t pt-2.5 mt-1 flex flex-col gap-1.5 text-xs text-left"
+              >
                 <div class="flex items-center gap-2 text-muted-foreground">
-                  <BankLogo
-                    institution={acc.institution}
-                    sizeClass="w-3.5 h-3.5"
-                  />
+                  <iconify-icon icon="lucide:calendar" class="text-sm"
+                  ></iconify-icon>
                   <span>
-                    {t.amount > 0 ? "Credited to" : "Debited from"}
-                    <span class="font-mono">**{acc.accountNo.slice(-4)}</span>
+                    {formatIst(t.createdAt, {
+                      weekday: "short",
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                      hour12: true,
+                    })}
                   </span>
                 </div>
+                {#if acc}
+                  <div class="flex items-center gap-2 text-muted-foreground">
+                    <BankLogo
+                      institution={acc.institution}
+                      sizeClass="w-3.5 h-3.5"
+                    />
+                    <span>
+                      {t.amount > 0 ? "Credited to" : "Debited from"}
+                      <span class="font-mono">**{acc.accountNo.slice(-4)}</span>
+                    </span>
+                  </div>
+                {/if}
+              </div>
+            </div>
+
+            <div
+              class="rounded-xl border bg-background/50 p-4 flex flex-col gap-4"
+            >
+              <div class="flex flex-col gap-1">
+                <Label for="txn-merchant">Merchant</Label>
+                <Input
+                  id="txn-merchant"
+                  type="text"
+                  list="merchant-options"
+                  name="merchant"
+                  value={t.merchant ?? ""}
+                  placeholder="Merchant name"
+                  onchange={(e) => e.currentTarget.form?.requestSubmit()}
+                />
+              </div>
+
+              <!-- Imported transactions stay on their account (shown above), only manual ones can move. -->
+              {#if t.source === "manual"}
+                <div class="flex flex-col gap-1">
+                  <Label for="txn-account">Account</Label>
+                  <NativeSelect.Root
+                    id="txn-account"
+                    size="sm"
+                    class="w-full"
+                    name="accountId"
+                    value={t.accountId}
+                    onchange={(e) => e.currentTarget.form?.requestSubmit()}
+                  >
+                    {#each data.accounts as account}
+                      <NativeSelect.Option value={account.id}>
+                        {account.productName || account.institution} **{account.accountNo.slice(
+                          -4,
+                        )}
+                      </NativeSelect.Option>
+                    {/each}
+                  </NativeSelect.Root>
+                </div>
+              {:else}
+                <input type="hidden" name="accountId" value={t.accountId} />
               {/if}
-            </div>
-          </div>
 
-          <div
-            class="rounded-xl border bg-background/50 p-4 flex flex-col gap-4"
-          >
-            <div class="flex flex-col gap-1">
-              <Label for="txn-merchant">Merchant / Payee / Payer</Label>
-              <Input
-                id="txn-merchant"
-                type="text"
-                list="merchant-options"
-                name="merchant"
-                value={t.merchant ?? ""}
-                placeholder="Add merchant..."
-                onchange={(e) => e.currentTarget.form?.requestSubmit()}
-              />
-            </div>
+              {#if t.tag === "Credit Bill" && data.ccStatements.length > 0}
+                <div class="flex flex-col gap-1">
+                  <Label for="txn-cc">Credit card bill paid (optional)</Label>
+                  <NativeSelect.Root
+                    id="txn-cc"
+                    size="sm"
+                    class="w-full"
+                    name="linkedStatementId"
+                    value={t.linkedStatementId ?? ""}
+                    onchange={(e) => e.currentTarget.form?.requestSubmit()}
+                  >
+                    <NativeSelect.Option value="">None</NativeSelect.Option>
+                    {#each data.ccStatements as stmt}
+                      <NativeSelect.Option value={stmt.id}>
+                        {stmt.productName || stmt.institution} **{stmt.accountNo.slice(
+                          -4,
+                        )} · due {formatDate(stmt.dueDate)} · {formatInr(
+                          stmt.statementBalance ?? 0,
+                        )}
+                      </NativeSelect.Option>
+                    {/each}
+                  </NativeSelect.Root>
+                </div>
+              {/if}
 
-            <!-- Imported transactions stay on their account (shown above), only manual ones can move. -->
-            {#if t.source === "manual"}
-              <div class="flex flex-col gap-1">
-                <Label for="txn-account">Account</Label>
-                <NativeSelect.Root
-                  id="txn-account"
-                  size="sm"
-                  class="w-full"
-                  name="accountId"
-                  value={t.accountId}
-                  onchange={(e) => e.currentTarget.form?.requestSubmit()}
+              <Label class="justify-between">
+                <span
+                  class="flex items-center gap-1.5 text-xs text-muted-foreground"
                 >
-                  {#each data.accounts as account}
-                    <NativeSelect.Option value={account.id}>
-                      {account.productName || account.institution} **{account.accountNo.slice(
-                        -4,
-                      )}
-                    </NativeSelect.Option>
-                  {/each}
-                </NativeSelect.Root>
-              </div>
-            {:else}
-              <input type="hidden" name="accountId" value={t.accountId} />
-            {/if}
-
-            {#if t.tag === "Credit Bill" && data.ccStatements.length > 0}
-              <div class="flex flex-col gap-1">
-                <Label for="txn-cc">Credit card bill paid (optional)</Label>
-                <NativeSelect.Root
-                  id="txn-cc"
+                  <iconify-icon icon="lucide:eye-off" class="text-sm"
+                  ></iconify-icon>
+                  Exclude from cash flow
+                </span>
+                <Switch
                   size="sm"
+                  checked={t.excludeFromCashflow}
+                  onCheckedChange={(checked) => {
+                    const updateForm = document.getElementById(
+                      `txn-update-${panelId}`,
+                    ) as HTMLFormElement | null;
+                    const hidden = updateForm?.querySelector<HTMLInputElement>(
+                      'input[name="excludeFromCashflow"]',
+                    );
+                    if (hidden) {
+                      hidden.value = checked ? "on" : "";
+                      updateForm?.requestSubmit();
+                    }
+                  }}
+                />
+              </Label>
+
+              <div class="flex flex-col gap-1.5 border-t pt-4">
+                <Label for="txn-notes">Notes</Label>
+                <Textarea
+                  id="txn-notes"
                   class="w-full"
-                  name="linkedStatementId"
-                  value={t.linkedStatementId ?? ""}
+                  placeholder="Something about this transaction you would like to recall later?"
+                  name="notes"
+                  value={t.notes ?? ""}
                   onchange={(e) => e.currentTarget.form?.requestSubmit()}
-                >
-                  <NativeSelect.Option value="">None</NativeSelect.Option>
-                  {#each data.ccStatements as stmt}
-                    <NativeSelect.Option value={stmt.id}>
-                      {stmt.productName || stmt.institution} **{stmt.accountNo.slice(
-                        -4,
-                      )} · due {formatDate(stmt.dueDate)} · {formatInr(
-                        stmt.statementBalance ?? 0,
-                      )}
-                    </NativeSelect.Option>
-                  {/each}
-                </NativeSelect.Root>
+                />
               </div>
-            {/if}
-
-            <Label class="justify-between">
-              <span
-                class="flex items-center gap-1.5 text-xs text-muted-foreground"
-              >
-                <iconify-icon icon="lucide:eye-off" class="text-sm"
-                ></iconify-icon>
-                Exclude from Cash Flow
-              </span>
-              <Switch
-                size="sm"
-                checked={t.excludeFromCashflow}
-                onCheckedChange={(checked) => {
-                  const updateForm = document.getElementById(
-                    `txn-update-${panelId}`,
-                  ) as HTMLFormElement | null;
-                  const hidden = updateForm?.querySelector<HTMLInputElement>(
-                    'input[name="excludeFromCashflow"]',
-                  );
-                  if (hidden) {
-                    hidden.value = checked ? "on" : "";
-                    updateForm?.requestSubmit();
-                  }
-                }}
-              />
-            </Label>
-
-            <div class="flex flex-col gap-1.5 border-t pt-4">
-              <Label for="txn-notes">Notes</Label>
-              <Textarea
-                id="txn-notes"
-                class="w-full"
-                placeholder="Something about this transaction you would like to recall later?"
-                name="notes"
-                value={t.notes ?? ""}
-                onchange={(e) => e.currentTarget.form?.requestSubmit()}
-              />
             </div>
-          </div>
-        </form>
+          </form>
+        </Modal.Body>
 
         {#if t.source === "manual"}
-          <Button
-            variant="ghost"
-            size="sm"
-            class="w-full text-destructive hover:text-destructive hover:bg-destructive/10"
-            type="button"
-            onclick={() => (deleteConfirm = { id: t.id })}
-          >
-            <iconify-icon icon="lucide:trash-2"></iconify-icon>
-            Delete transaction
-          </Button>
+          <Modal.Footer>
+            <Button
+              variant="destructive"
+              type="button"
+              onclick={() => (deleteConfirm = { id: t.id })}
+            >
+              Delete transaction
+            </Button>
+          </Modal.Footer>
         {/if}
       </div>
     {/snippet}
@@ -865,10 +740,10 @@
     <!-- Desktop sticky side panel -->
     {#if selectedTrIds.length}
       <div
-        class="hidden sm:flex bg-card flex-col gap-2 w-96 max-w-1/2 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto shrink-0"
+        class="hidden sm:flex bg-card flex-col gap-2 w-96 max-w-1/2 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100dvh-9.5rem)] overflow-y-auto shrink-0"
         in:fly={{ y: 24, duration: 150 }}
       >
-        {@render bulkPanel()}
+        {@render bulkPanel("desktop")}
       </div>
       <!-- Mobile: compact bar so more rows can be selected; sheet opens on demand -->
       {#if !bulkSheetOpen}
@@ -885,7 +760,7 @@
     {:else}
       {#each data.transactions.filter((t) => t.id === showDetailsId) as t (t.id)}
         <div
-          class="hidden sm:flex bg-card flex-col w-96 max-w-1/2 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100vh-2rem)] overflow-y-auto shrink-0"
+          class="hidden sm:flex bg-card flex-col w-96 max-w-1/2 p-4 border rounded-xl shadow-sm sticky top-4 max-h-[calc(100dvh-9.5rem)] overflow-y-auto shrink-0"
           in:fly={{ y: 24, duration: 150 }}
         >
           {@render detailsPanel(t, "desktop")}
@@ -898,11 +773,11 @@
       open={bulkSheetOpen && selectedTrIds.length > 0}
       onOpenChange={(open) => (bulkSheetOpen = open)}
     >
-      <Modal.Content showCloseButton={false}>
-        <Modal.Header class="sr-only">
+      <Modal.Content>
+        <Modal.Header>
           <Modal.Title>Bulk actions</Modal.Title>
         </Modal.Header>
-        {@render bulkPanel()}
+        {@render bulkPanel("mobile")}
       </Modal.Content>
     </Modal.Root>
 
@@ -913,8 +788,8 @@
         if (!open) showDetailsId = 0;
       }}
     >
-      <Modal.Content showCloseButton={false}>
-        <Modal.Header class="sr-only">
+      <Modal.Content>
+        <Modal.Header>
           <Modal.Title>Transaction details</Modal.Title>
         </Modal.Header>
         {#if lastDetailsTx}
@@ -947,21 +822,22 @@
       <form
         action="?/delete"
         method="post"
-        class="flex justify-end gap-2"
         use:enhance={() => {
           deleteConfirm = null;
           return ({ update }) => update();
         }}
       >
         <input type="hidden" name="id" value={deleteConfirm.id} />
-        <Button
-          type="button"
-          variant="outline"
-          onclick={() => (deleteConfirm = null)}
-        >
-          Cancel
-        </Button>
-        <Button type="submit" variant="destructive">Delete</Button>
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="outline"
+            onclick={() => (deleteConfirm = null)}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" variant="destructive">Delete</Button>
+        </Modal.Footer>
       </form>
     {/if}
   </Modal.Content>
@@ -970,126 +846,130 @@
 <Modal.Root bind:open={addModalOpen}>
   <Modal.Content>
     <Modal.Header>
-      <Modal.Title>Add Manual Transaction</Modal.Title>
+      <Modal.Title>Add manual transaction</Modal.Title>
     </Modal.Header>
-    <form
-      class="flex flex-col gap-3"
-      action="?/add"
-      method="post"
-      use:enhance={({ formElement, formData }) => {
-        const rawDate = formData.get("date")?.toString();
-        if (rawDate) formData.set("date", new Date(rawDate).toISOString());
-        return async ({ update, result }) => {
-          await update();
-          if (result.type === "success") {
-            formElement.reset();
-            addModalKind = "expense";
-            addModalOpen = false;
-          }
-        };
-      }}
-    >
-      <input type="hidden" name="kind" value={addModalKind} />
-      <div class="grid grid-cols-2 gap-2 bg-muted p-1 rounded-xl">
-        <Button
-          type="button"
-          variant={addModalKind === "expense" ? "default" : "ghost"}
-          size="sm"
-          onclick={() => (addModalKind = "expense")}
-        >
-          Expense (-)
-        </Button>
-        <Button
-          type="button"
-          variant={addModalKind === "income" ? "default" : "ghost"}
-          size="sm"
-          onclick={() => (addModalKind = "income")}
-        >
-          Income (+)
-        </Button>
-      </div>
+    <Modal.Body>
+      <form
+        id="add-txn-form"
+        class="flex flex-col gap-3"
+        action="?/add"
+        method="post"
+        use:enhance={({ formElement, formData }) => {
+          const rawDate = formData.get("date")?.toString();
+          if (rawDate) formData.set("date", new Date(rawDate).toISOString());
+          return async ({ update, result }) => {
+            await update();
+            if (result.type === "success") {
+              formElement.reset();
+              addModalKind = "expense";
+              addModalOpen = false;
+            }
+          };
+        }}
+      >
+        <input type="hidden" name="kind" value={addModalKind} />
+        <div class="grid grid-cols-2 gap-2 bg-muted p-1 rounded-xl">
+          <Button
+            type="button"
+            variant={addModalKind === "expense" ? "default" : "ghost"}
+            size="sm"
+            onclick={() => (addModalKind = "expense")}
+          >
+            Expense (-)
+          </Button>
+          <Button
+            type="button"
+            variant={addModalKind === "income" ? "default" : "ghost"}
+            size="sm"
+            onclick={() => (addModalKind = "income")}
+          >
+            Income (+)
+          </Button>
+        </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="flex flex-col gap-1">
+            <Label for="add-txn-amt">Amount (₹)</Label>
+            <Input
+              id="add-txn-amt"
+              type="number"
+              step="0.01"
+              min="0.01"
+              name="amount"
+              placeholder="0.00"
+              required
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <Label for="add-txn-date">Date & time</Label>
+            <Input
+              id="add-txn-date"
+              type="datetime-local"
+              name="date"
+              value={new Date(
+                Date.now() - new Date().getTimezoneOffset() * 60_000,
+              )
+                .toISOString()
+                .slice(0, 16)}
+            />
+          </div>
+        </div>
+
         <div class="flex flex-col gap-1">
-          <Label for="add-txn-amt">Amount (₹)</Label>
-          <Input
-            id="add-txn-amt"
-            type="number"
-            step="0.01"
-            min="0.01"
-            name="amount"
-            placeholder="0.00"
+          <Label for="add-txn-acc">Account</Label>
+          <NativeSelect.Root
+            id="add-txn-acc"
+            name="accountId"
+            class="w-full"
             required
-          />
-        </div>
-        <div class="flex flex-col gap-1">
-          <Label for="add-txn-date">Date & Time</Label>
-          <Input
-            id="add-txn-date"
-            type="datetime-local"
-            name="date"
-            value={new Date(
-              Date.now() - new Date().getTimezoneOffset() * 60_000,
-            )
-              .toISOString()
-              .slice(0, 16)}
-          />
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-1">
-        <Label for="add-txn-acc">Account</Label>
-        <NativeSelect.Root
-          id="add-txn-acc"
-          name="accountId"
-          class="w-full"
-          required
-        >
-          {#each data.accounts as acc}
-            <NativeSelect.Option value={acc.id}>
-              {acc.productName || acc.institution}{acc.type === "savings" ||
-              acc.type === "credit"
-                ? ` **${acc.accountNo.slice(-4)}`
-                : ""}
-            </NativeSelect.Option>
-          {/each}
-        </NativeSelect.Root>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <div class="flex flex-col gap-1">
-          <Label for="add-txn-merchant">Merchant / Payee</Label>
-          <Input
-            id="add-txn-merchant"
-            type="text"
-            name="merchant"
-            list="merchant-options"
-            placeholder="e.g. Swiggy"
-          />
-        </div>
-        <div class="flex flex-col gap-1">
-          <Label for="add-txn-tag">Tag</Label>
-          <NativeSelect.Root id="add-txn-tag" name="tag" class="w-full">
-            <NativeSelect.Option value="">Auto-detect</NativeSelect.Option>
-            {#each tags as tag}
-              <NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
+          >
+            {#each data.accounts as acc}
+              <NativeSelect.Option value={acc.id}>
+                {acc.productName || acc.institution}{acc.type === "savings" ||
+                acc.type === "credit"
+                  ? ` **${acc.accountNo.slice(-4)}`
+                  : ""}
+              </NativeSelect.Option>
             {/each}
           </NativeSelect.Root>
         </div>
-      </div>
 
-      <div class="flex flex-col gap-1">
-        <Label for="add-txn-notes">Notes (optional)</Label>
-        <Textarea
-          id="add-txn-notes"
-          name="notes"
-          rows={2}
-          placeholder="Add any details..."
-        />
-      </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="flex flex-col gap-1">
+            <Label for="add-txn-merchant">Merchant</Label>
+            <Input
+              id="add-txn-merchant"
+              type="text"
+              name="merchant"
+              list="merchant-options"
+              placeholder="Merchant name"
+            />
+          </div>
+          <div class="flex flex-col gap-1">
+            <Label for="add-txn-tag">Tag</Label>
+            <NativeSelect.Root id="add-txn-tag" name="tag" class="w-full">
+              <NativeSelect.Option value="">Auto-detect</NativeSelect.Option>
+              {#each tags as tag}
+                <NativeSelect.Option value={tag}>{tag}</NativeSelect.Option>
+              {/each}
+            </NativeSelect.Root>
+          </div>
+        </div>
 
-      <Button class="mt-1" type="submit">Save Transaction</Button>
-    </form>
+        <div class="flex flex-col gap-1">
+          <Label for="add-txn-notes">Notes (optional)</Label>
+          <Textarea
+            id="add-txn-notes"
+            name="notes"
+            rows={2}
+            placeholder="Add any details..."
+          />
+        </div>
+      </form>
+    </Modal.Body>
+    <Modal.Footer>
+      <Button type="submit" form="add-txn-form">Save transaction</Button>
+    </Modal.Footer>
   </Modal.Content>
 </Modal.Root>
 
@@ -1100,7 +980,7 @@
       <Modal.Title>Filter transactions</Modal.Title>
     </Modal.Header>
 
-    <div class="flex flex-col gap-4">
+    <Modal.Body>
       <!-- Source / Accounts -->
       <div class="flex flex-col gap-2">
         <span
@@ -1173,10 +1053,10 @@
             <NativeSelect.Option value="desc">Newest first</NativeSelect.Option>
             <NativeSelect.Option value="asc">Oldest first</NativeSelect.Option>
             <NativeSelect.Option value="amount_desc">
-              High to Low
+              High to low
             </NativeSelect.Option>
             <NativeSelect.Option value="amount_asc">
-              Low to High
+              Low to high
             </NativeSelect.Option>
           </NativeSelect.Root>
         </div>
@@ -1241,7 +1121,7 @@
             onclick={() =>
               (params.noMerchant = params.noMerchant === "1" ? "" : "1")}
           >
-            No Merchant
+            No merchant
             <Badge variant="secondary">{data.noMerchantCount}</Badge>
           </Button>
           <Button
@@ -1249,28 +1129,26 @@
             size="sm"
             onclick={() => (excludedOnly = !excludedOnly)}
           >
-            <iconify-icon icon="lucide:eye-off" class="text-sm"></iconify-icon>
-            Excluded
+            Excluded from cash flow
           </Button>
         </div>
       </div>
+    </Modal.Body>
 
-      <div class="flex gap-2 pt-2 border-t">
-        <Button
-          variant="outline"
-          class="flex-1"
-          disabled={!hasActiveFilters}
-          onclick={() => {
-            resetFilters();
-            filtersOpen = false;
-          }}
-        >
-          Reset
-        </Button>
-        <Button class="flex-2" onclick={() => (filtersOpen = false)}>
-          Show {visibleTransactions.length} transactions
-        </Button>
-      </div>
-    </div>
+    <Modal.Footer>
+      <Button
+        variant="outline"
+        disabled={!hasActiveFilters}
+        onclick={() => {
+          resetFilters();
+          filtersOpen = false;
+        }}
+      >
+        Reset
+      </Button>
+      <Button onclick={() => (filtersOpen = false)}>
+        Show {visibleTransactions.length} transactions
+      </Button>
+    </Modal.Footer>
   </Modal.Content>
 </Modal.Root>

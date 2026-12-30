@@ -46,13 +46,13 @@
 
   const summaryTiles = $derived([
     {
-      label: "Bank Accounts",
+      label: "Bank accounts",
       count: bankCount,
       icon: "lucide:landmark",
       href: "/accounts?type=savings",
     },
     {
-      label: "Credit Cards",
+      label: "Credit cards",
       count: creditCount,
       icon: "lucide:credit-card",
       href: "/accounts?type=credit",
@@ -64,7 +64,7 @@
       href: "/accounts?type=cash",
     },
     {
-      label: "Connected Emails",
+      label: "Connected emails",
       count: data.gmailConnections.length,
       icon: "lucide:mail",
       href: "/accounts",
@@ -98,9 +98,7 @@
       onclick={() => (editProfileOpen = true)}
     >
       <span>{data.user?.name || "Set your name"}</span>
-      <iconify-icon
-        icon="lucide:chevron-right"
-        class="text-base text-muted-foreground"
+      <iconify-icon icon="lucide:chevron-right" class="text-muted-foreground"
       ></iconify-icon>
     </Button>
     {#if data.user?.email}
@@ -151,7 +149,7 @@
             <iconify-icon icon="mdi:gmail" class="text-xl"></iconify-icon>
           </Item.Media>
           <Item.Content>
-            <Item.Title>Gmail Sync</Item.Title>
+            <Item.Title>Gmail sync</Item.Title>
           </Item.Content>
           <Item.Actions>
             <span class="text-xs text-muted-foreground truncate max-w-44">
@@ -304,7 +302,6 @@
       </Modal.Description>
     </Modal.Header>
     <form
-      class="flex justify-end gap-2"
       action="?/deleteAccount"
       method="post"
       use:enhance={() => {
@@ -315,17 +312,19 @@
         };
       }}
     >
-      <Button
-        type="button"
-        variant="outline"
-        disabled={deleting}
-        onclick={() => (deleteAccountOpen = false)}
-      >
-        Cancel
-      </Button>
-      <Button type="submit" variant="destructive" disabled={deleting}>
-        {deleting ? "Deleting…" : "Delete account"}
-      </Button>
+      <Modal.Footer>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={deleting}
+          onclick={() => (deleteAccountOpen = false)}
+        >
+          Cancel
+        </Button>
+        <Button type="submit" variant="destructive" disabled={deleting}>
+          {deleting ? "Deleting…" : "Delete account"}
+        </Button>
+      </Modal.Footer>
     </form>
   </Modal.Content>
 </Modal.Root>
@@ -340,75 +339,67 @@
         banks.
       </Modal.Description>
     </Modal.Header>
-    <form
-      class="flex flex-col gap-3.5"
-      action="?/update"
-      method="post"
-      onfocusout={(e) => {
-        // not onchange: date inputs fire it while the year is still being typed
-        const { name, value } = e.target as HTMLInputElement;
-        const saved = data.user?.[name as "name" | "dob" | "phone"] ?? "";
-        if (name && value !== saved) e.currentTarget.requestSubmit();
-      }}
-      use:enhance={() =>
-        async ({ update }) => {
-          await update({ reset: false });
+    <Modal.Body>
+      <form
+        class="flex flex-col gap-3.5"
+        action="?/update"
+        method="post"
+        onfocusout={(e) => {
+          // not onchange: date inputs fire it while the year is still being typed
+          const { name, value } = e.target as HTMLInputElement;
+          const saved = data.user?.[name as "name" | "dob" | "phone"] ?? "";
+          if (name && value !== saved) e.currentTarget.requestSubmit();
         }}
-    >
-      <div class="flex flex-col gap-1">
-        <Label for="profile-email">Email</Label>
-        <Input
-          id="profile-email"
-          type="email"
-          value={data.user?.email ?? ""}
-          disabled
-        />
-      </div>
+        use:enhance={() =>
+          async ({ update }) => {
+            await update({ reset: false });
+          }}
+      >
+        <div class="flex flex-col gap-1">
+          <Label for="profile-email">Email</Label>
+          <Input
+            id="profile-email"
+            type="email"
+            value={data.user?.email ?? ""}
+            disabled
+          />
+        </div>
 
-      <div class="flex flex-col gap-1">
-        <Label for="profile-name">Name</Label>
-        <Input
-          id="profile-name"
-          type="text"
-          name="name"
-          value={data.user?.name ?? ""}
-          required
-        />
-      </div>
+        <div class="flex flex-col gap-1">
+          <Label for="profile-name">Name</Label>
+          <Input
+            id="profile-name"
+            type="text"
+            name="name"
+            value={data.user?.name ?? ""}
+            required
+          />
+        </div>
 
-      <div class="flex flex-col gap-1">
-        <Label for="profile-dob">Date of Birth</Label>
-        <Input
-          id="profile-dob"
-          type="date"
-          name="dob"
-          value={data.user?.dob ?? ""}
-        />
-      </div>
+        <div class="flex flex-col gap-1">
+          <Label for="profile-dob">Date of birth</Label>
+          <Input
+            id="profile-dob"
+            type="date"
+            name="dob"
+            value={data.user?.dob ?? ""}
+          />
+        </div>
 
-      <div class="flex flex-col gap-1">
-        <Label for="profile-phone">Registered Mobile</Label>
-        <Input
-          id="profile-phone"
-          type="tel"
-          inputmode="numeric"
-          pattern={"[0-9]{10}"}
-          maxlength={10}
-          name="phone"
-          value={data.user?.phone ?? ""}
-          placeholder="e.g. 9876512345"
-        />
-      </div>
-
-      <div class="flex justify-end mt-1">
-        <Button
-          type="button"
-          variant="outline"
-          onclick={() => (editProfileOpen = false)}
-        >
-          Done
-        </Button>
-      </div>
-    </form>
+        <div class="flex flex-col gap-1">
+          <Label for="profile-phone">Registered mobile</Label>
+          <Input
+            id="profile-phone"
+            type="tel"
+            inputmode="numeric"
+            pattern={"[0-9]{10}"}
+            maxlength={10}
+            name="phone"
+            value={data.user?.phone ?? ""}
+            placeholder="e.g. 9876512345"
+          />
+        </div>
+      </form>
+    </Modal.Body>
   </Modal.Content>
 </Modal.Root>
