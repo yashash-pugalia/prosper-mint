@@ -19,8 +19,10 @@ import { calculateNetWorthBreakdown } from "./netWorth";
 import { decryptPdfBytes } from "./pdfDecrypt";
 import {
   getCandidatePdfPasswords,
+  getPdfPasswordHint,
   getSavedAccountPdfPasswords,
   inferAccountTypeFromHeader,
+  inferStatementEmailAccountType,
 } from "./pdfPasswords";
 import { extractPdfText } from "./pdfText";
 import {
@@ -29,7 +31,7 @@ import {
   deletePdfPrefix,
   sha256Hex,
 } from "./r2";
-import { parseStatementPdf } from "./statementParser";
+import { parseStatementPdf, statementEmailLabel } from "./statementParser";
 import { syncFailures } from "./syncFailures";
 import { parseTxAlertEmail } from "./txAlertParser";
 
@@ -597,6 +599,59 @@ test("generates candidate PDF passwords and infers credit card meta", () => {
   const meta = inferTransactionMeta("CRED CLUB PAYMENT", 15000);
   assert.equal(meta.tag, "Credit Bill");
   assert.equal(meta.excludeFromCashflow, true);
+});
+
+test("selects statement password hints from email metadata", () => {
+  const hintFor = (from: string, subject: string) => {
+    const institution = inferInstitution(from);
+    return getPdfPasswordHint(
+      institution,
+      inferStatementEmailAccountType(institution, { from, subject }),
+    );
+  };
+  const subject = "Your e-statement";
+  const savingsFrom = "SBI <CBSSBI.CAS@alerts.sbi.bank.in>";
+  const savingsHint =
+    INSTITUTIONS["STATE BANK OF INDIA"].savings?.pdfPasswordHint;
+  assert.ok(savingsHint);
+  assert.equal(hintFor(savingsFrom, subject), savingsHint);
+  const cardFrom = "SBI Card <Statements@sbicard.com>";
+  assert.equal(hintFor(cardFrom, subject), null);
+  const otherSbiFrom = "SBI <statements@example.com>";
+  assert.equal(hintFor(otherSbiFrom, "Your credit card statement"), null);
+  const unknownFrom = "statements@example.com";
+  assert.equal(hintFor(unknownFrom, "SBI Savings Account Statement"), null);
+});
+
+test("labels locked statements using email details without guessing missing identifiers", () => {
+  assert.equal(
+    statementEmailLabel("HDFC BANK", "credit", {
+      subject: "Your HDFC Bank - Swiggy BLCK HDFC Bank Credit Card Statement",
+      snippet: "Here is the statement for your credit card ending in 1322.",
+    }),
+    "Credit Card · Swiggy BLCK · ••1322",
+  );
+  assert.equal(
+    statementEmailLabel("STATE BANK OF INDIA", "savings", {
+      subject: "E-account statement for your SBI account(s).",
+      snippet: "Account number XXXXX7860. Statement date: 30 Nov 2026.",
+    }),
+    "Savings · ••7860",
+  );
+  assert.equal(
+    statementEmailLabel("DCB BANK", "savings", {
+      subject: "Your Monthly Latest DCB Bank Consolidated Account Statement",
+      snippet: "Account ending 1234 and account ending 8765 for Nov 2026.",
+    }),
+    "Savings",
+  );
+  assert.equal(
+    statementEmailLabel(null, null, {
+      subject: "Your December 2026 statement",
+      snippet: "Reference: 1234",
+    }),
+    "Statement",
+  );
 });
 
 test("parses DCB savings statement with period, closing balance, and balance-derived direction", () => {

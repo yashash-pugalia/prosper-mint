@@ -41,6 +41,21 @@ export function inferAccountTypeFromHeader(
   return null;
 }
 
+export function inferStatementEmailAccountType(
+  institution: string | null,
+  { from, subject }: { from: string; subject: string },
+): "savings" | "credit" | null {
+  const sender = (from.match(/<([^<>]+)>\s*$/)?.[1] ?? from)
+    .trim()
+    .toLowerCase();
+  const config = getInstitution(institution);
+  if (sender === config?.credit?.statementSender?.toLowerCase())
+    return "credit";
+  if (sender === config?.savings?.statementSender?.toLowerCase())
+    return "savings";
+  return inferAccountTypeFromHeader(`${from} ${subject}`);
+}
+
 /** Collects saved per-account PDF passwords matching the inferred bank/type (or all if unknown). */
 export function getSavedAccountPdfPasswords(
   accounts: { institution: string; type: string; pdfPassword: string | null }[],

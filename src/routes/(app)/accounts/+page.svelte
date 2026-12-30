@@ -112,9 +112,13 @@
     emailCount: number;
     needsDobOrPassword: boolean;
     accounts: DiscoveredAccount[];
-    lockedSubjects: string[];
-    lockedItems: { id: string; subject: string; institution: string | null }[];
-    lockedHints?: string[];
+    lockedItems: {
+      id: string;
+      subject: string;
+      label: string;
+      institution: string | null;
+      hint: string | null;
+    }[];
     errors: string[];
   } | null>(null);
   let lastConfirmedKey = $state("");
@@ -1903,7 +1907,7 @@
         </div>
       {/if}
 
-      {#if discovery.needsDobOrPassword || discovery.lockedSubjects.length > 0}
+      {#if discovery.lockedItems.length > 0}
         <form
           class="bg-muted p-3 rounded-xl flex flex-wrap gap-3 items-end w-full min-w-0 text-left"
           action="?/discoverAccounts"
@@ -1924,25 +1928,16 @@
             </a>
             helps auto-unlock password-protected statements for most supported banks.
           </p>
-          {#if discovery.lockedSubjects.length > 0}
-            <div
-              class="w-full text-xs text-warning bg-warning/15 px-2.5 py-1.5 rounded-lg flex flex-col gap-1"
-            >
-              <strong>
-                {discovery.lockedItems.length}
-                {discovery.lockedItems.length === 1
-                  ? "statement is"
-                  : "statements are"} locked — enter each password you know
-              </strong>
-              {#if discovery.lockedHints?.length}
-                {#each discovery.lockedHints as hint}
-                  <div class="text-[11px] text-muted-foreground">
-                    Hint: {hint}
-                  </div>
-                {/each}
-              {/if}
-            </div>
-          {/if}
+          <div
+            class="w-full text-xs text-warning bg-warning/15 px-2.5 py-1.5 rounded-lg"
+          >
+            <strong>
+              {discovery.lockedItems.length}
+              {discovery.lockedItems.length === 1
+                ? "statement is"
+                : "statements are"} locked — enter each password you know
+            </strong>
+          </div>
           <input
             type="hidden"
             name="connectionId"
@@ -1969,9 +1964,10 @@
                 >
                   <span>{item.institution ?? "Statement"}</span>
                   <span
-                    class="block w-full truncate text-[11px] font-normal text-muted-foreground"
+                    class="block w-full break-words text-[11px] font-normal text-muted-foreground"
+                    title={item.subject}
                   >
-                    {item.subject}
+                    {item.label}
                   </span>
                 </Label>
                 <Input
@@ -1980,7 +1976,18 @@
                   class="w-full sm:w-40 sm:shrink-0"
                   bind:value={emailPasswords[item.id]}
                   placeholder="Password"
+                  aria-describedby={item.hint
+                    ? `disc-hint-${item.id}`
+                    : undefined}
                 />
+                {#if item.hint}
+                  <p
+                    id="disc-hint-{item.id}"
+                    class="basis-full text-[11px] text-muted-foreground"
+                  >
+                    Hint: {item.hint}
+                  </p>
+                {/if}
               </div>
             {/each}
           </div>

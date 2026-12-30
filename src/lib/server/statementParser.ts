@@ -1,5 +1,9 @@
 import { inferTransactionMeta } from "#lib/categories.ts";
-import { type InstitutionKey, inferInstitution } from "#lib/institutions.ts";
+import {
+  type AccountKind,
+  type InstitutionKey,
+  inferInstitution,
+} from "#lib/institutions.ts";
 
 export interface ParsedTransaction {
   date: string; // ISO string
@@ -25,6 +29,60 @@ export interface ParsedAccountCandidate {
   label: string;
   sourceSubject: string;
   transactions: ParsedTransaction[];
+}
+
+function hdfcSubjectProduct(subject: string): string | undefined {
+  return (
+    subject.match(/-\s*([A-Za-z0-9+&\- ]+?)\s+Credit Card/i)?.[1] ??
+    subject.match(
+      /^([A-Za-z0-9+&\- ]+?)\s+HDFC Bank Credit Card Statement\b/i,
+    )?.[1]
+  );
+}
+
+export function statementEmailLabel(
+  institution: string | null,
+  type: AccountKind | null,
+  { subject, snippet }: { subject: string; snippet: string },
+): string {
+  const label =
+    type === "credit"
+      ? "Credit Card"
+      : type === "savings"
+        ? "Savings"
+        : "Statement";
+  // shortcut: only HDFC's known product subject formats, add others when real examples establish them.
+  const product =
+    type === "credit" && institution === "HDFC BANK"
+      ? hdfcSubjectProduct(subject)
+          ?.replace(/\bHDFC\s*Bank\b/gi, "")
+          .trim()
+      : undefined;
+  const reference =
+    type === "credit"
+      ? "card"
+      : type === "savings"
+        ? "account"
+        : "(?:card|account)";
+  const suffixPattern = new RegExp(
+    `\\b${reference}(?:\\s+(?:number|no\\.?))?\\s*(?:\\(?ending(?:\\s+(?:in|with))?\\s*[:#-]?\\s*[x*•]*|[:#-]?\\s*(?:\\d{0,12}[x*•]+|\\d{2,12}))([0-9]{4})(?![\\w*•])`,
+    "gi",
+  );
+  const suffixes = new Set(
+    [...`${subject}\n${snippet}`.matchAll(suffixPattern)].map(
+      (match) => match[1],
+    ),
+  );
+  const last4 = suffixes.size === 1 ? [...suffixes][0] : null;
+  return [
+    label,
+    product && !/^(?:your|statement)$/i.test(product) && !/\d{5}/.test(product)
+      ? product
+      : null,
+    last4 ? `••${last4}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 const MONTHS: Record<string, string> = {
@@ -225,11 +283,11 @@ export function parseHdfcCreditCardStatement(
       /STATEMENT DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{4}|[0-9]{1,2}\s+[A-Za-z]{3}\s+[0-9]{4})/i,
     );
 
-  const productNameMatch =
-    text.match(/([A-Za-z0-9+&\- ]+?)\s+Credit Card\s+Statement/i) ??
-    sourceSubject.match(/-\s*([A-Za-z0-9+&\- ]+?)\s+Credit Card/i) ??
-    text.match(/([A-Za-z0-9+& ]+?)\s+HDFC Bank\s+Credit Card/i);
-  const cleanedProductName = productNameMatch?.[1]
+  const rawProductName =
+    text.match(/([A-Za-z0-9+&\- ]+?)\s+Credit Card\s+Statement/i)?.[1] ??
+    hdfcSubjectProduct(sourceSubject) ??
+    text.match(/([A-Za-z0-9+& ]+?)\s+HDFC Bank\s+Credit Card/i)?.[1];
+  const cleanedProductName = rawProductName
     ?.replace(/HDFC\s*Bank/gi, "")
     .replace(/^[\s\-–:]+|[\s\-–:]+$/g, "")
     .trim();
