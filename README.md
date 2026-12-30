@@ -17,7 +17,7 @@ Personal finance tracker for Indian bank accounts and credit cards. It imports s
 - Net worth history, monthly cash flow and spending by category
 - Daily scheduled Gmail sync
 - Installable as an app (PWA), with light and dark mode
-- Sign in with an emailed code, GitHub or Google
+- Sign in with an emailed code or Google
 
 ## Supported banks
 
@@ -59,7 +59,6 @@ npm run dev            # http://localhost:5173
 | `POSTGRES_URL`                                                                      | Database                                                          |
 | `DATA_ENCRYPTION_KEY`                                                               | Encrypts Gmail tokens and PDF passwords (`openssl rand -hex 32`)  |
 | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI` | Google sign-in and Gmail import                                   |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`                                          | GitHub sign-in                                                    |
 | `R2_ACCOUNT_ID`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`       | Storing statement PDFs                                            |
 | `RESEND_API_KEY`, `RESEND_FROM`                                                     | Login emails. Without a key, dev shows the code on the login page |
 | `CRON_SECRET`                                                                       | Protects the daily sync endpoint                                  |

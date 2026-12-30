@@ -117,10 +117,6 @@
           <Separator class="flex-1" />
         </div>
 
-        <Button variant="outline" href="/login/github" class="w-full">
-          <iconify-icon icon="fa6-brands:github"></iconify-icon>
-          Continue with GitHub
-        </Button>
         <Button variant="outline" href="/login/google" class="w-full">
           <iconify-icon icon="fa6-brands:google"></iconify-icon>
           Continue with Google
