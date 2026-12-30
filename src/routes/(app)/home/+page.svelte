@@ -266,9 +266,9 @@
           >
             <iconify-icon icon="lucide:landmark" class="text-base"
             ></iconify-icon>
-            Liquid Accounts
+            Liquid accounts
           </span>
-          <Button variant="link" size="xs" href="/accounts">See All</Button>
+          <Button variant="link" size="xs" href="/accounts">View all</Button>
         </div>
 
         {#if cashAccounts.length === 0}
@@ -329,7 +329,7 @@
               <iconify-icon icon="lucide:credit-card" class="text-xl shrink-0"
               ></iconify-icon>
               <span class="text-xs font-semibold">
-                CC Outstanding ({creditCards.length})
+                CC outstanding ({creditCards.length})
               </span>
             </Label>
             <Button variant="link" size="sm" href="/accounts" class="shrink-0">
@@ -345,7 +345,7 @@
             <span
               class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
             >
-              Net Worth History
+              Net worth history
             </span>
             <div
               class="text-3xl sm:text-4xl font-bold tracking-tight tabular-nums mt-2"
@@ -380,13 +380,13 @@
         >
           <iconify-icon icon="lucide:arrow-up-down" class="text-base"
           ></iconify-icon>
-          Cash Flow
+          Cash flow
         </span>
         <NativeSelect.Root bind:value={summaryRange} size="sm">
           {#each availableMonths as m}
             <NativeSelect.Option value={m.value}>{m.label}</NativeSelect.Option>
           {/each}
-          <NativeSelect.Option value="all">All Time</NativeSelect.Option>
+          <NativeSelect.Option value="all">All time</NativeSelect.Option>
         </NativeSelect.Root>
       </div>
 
@@ -480,11 +480,12 @@
                   {#each categoryBreakdown as item, i}
                     <Button
                       href={categoryHref(item.tag)}
-                      variant={activeCategory?.tag === item.tag
-                        ? "secondary"
-                        : "ghost"}
+                      variant="ghost"
                       size="sm"
-                      class="w-full justify-between"
+                      class={[
+                        "w-full justify-between",
+                        activeCategory?.tag === item.tag && "bg-muted",
+                      ]}
                       onmouseenter={() => (hoveredCategoryTag = item.tag)}
                       onmouseleave={() => (hoveredCategoryTag = null)}
                     >
@@ -518,7 +519,7 @@
               <span>All tagged</span>
             {/if}
             <Button variant="link" size="xs" href="/transactions">
-              Explore →
+              Explore
             </Button>
           </div>
         </div>
@@ -534,7 +535,7 @@
         >
           <iconify-icon icon="lucide:calendar-clock" class="text-base"
           ></iconify-icon>
-          Upcoming Dues
+          Upcoming dues
         </span>
         <Button variant="link" size="xs" href="/accounts">Cards</Button>
       </div>
@@ -555,7 +556,7 @@
                   <BankLogo institution={card.institution} />
                   <div class="min-w-0">
                     <div class="font-medium truncate">
-                      {card.productName || card.institution} Bill
+                      {card.productName || card.institution} bill
                     </div>
                     <div class="text-xs text-muted-foreground">
                       {cycle.dueDate
@@ -582,9 +583,9 @@
       >
         <iconify-icon icon="lucide:receipt-text" class="text-base"
         ></iconify-icon>
-        Recent Transactions
+        Recent transactions
       </span>
-      <Button variant="link" size="xs" href="/transactions">See All</Button>
+      <Button variant="link" size="xs" href="/transactions">View all</Button>
     </div>
 
     {#if data.transactions.length === 0}

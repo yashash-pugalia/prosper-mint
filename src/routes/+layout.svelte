@@ -119,7 +119,7 @@
         {:else if page.url.pathname !== "/login"}
           <Button href="/login" size="sm">
             <iconify-icon icon="lucide:log-in"></iconify-icon>
-            Sign In
+            Sign in
           </Button>
         {/if}
       </div>
@@ -148,7 +148,7 @@
         {:else if page.url.pathname !== "/login"}
           <Button href="/login" size="sm">
             <iconify-icon icon="lucide:log-in"></iconify-icon>
-            Sign In
+            Sign in
           </Button>
         {/if}
       </div>
@@ -172,7 +172,7 @@
                   aria-label={item.label}
                   class="flex-1"
                 >
-                  <iconify-icon icon={item.icon} class="text-xl"></iconify-icon>
+                  <iconify-icon icon={item.icon}></iconify-icon>
                 </Button>
               {/snippet}
             </Tooltip.Trigger>
@@ -189,8 +189,8 @@
         class="flex flex-wrap items-center justify-between gap-3 border-t py-6"
       >
         <div class="flex items-center">
-          <Button variant="link" size="sm" href="/privacy">Privacy</Button>
-          <Button variant="link" size="sm" href="/terms">Terms</Button>
+          <Button variant="ghost" size="sm" href="/privacy">Privacy</Button>
+          <Button variant="ghost" size="sm" href="/terms">Terms</Button>
           <span class="px-2 text-xs">v{__APP_VERSION__}</span>
         </div>
 
@@ -201,7 +201,7 @@
                 {#snippet child({ props })}
                   <Button
                     {...props}
-                    variant="link"
+                    variant="ghost"
                     size="sm"
                     href={e.href}
                     aria-label={e.label}
