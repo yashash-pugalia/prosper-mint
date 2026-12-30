@@ -15,6 +15,11 @@ import { isPaid } from "../index";
 import { buildMonthlyCashSeries } from "../monthlyCash";
 import { verifyCronRequest } from "./cronAuth";
 import { decryptSecret, encryptSecret } from "./crypto";
+import {
+  fetchGoogleProfile,
+  googleProfileScopes,
+  parseGoogleProfile,
+} from "./googleProfile";
 import { calculateNetWorthBreakdown } from "./netWorth";
 import { decryptPdfBytes } from "./pdfDecrypt";
 import {
@@ -32,6 +37,57 @@ import {
 import { parseStatementPdf } from "./statementParser";
 import { syncFailures } from "./syncFailures";
 import { parseTxAlertEmail } from "./txAlertParser";
+
+test("prefills complete Google birthdays and Indian mobile numbers only", () => {
+  assert.deepEqual(
+    parseGoogleProfile({
+      birthdays: [{ date: { year: 2000, month: 2, day: 29 } }],
+      phoneNumbers: [
+        { canonicalForm: "+14155550100" },
+        { metadata: { primary: true }, value: "+91 98765-43210" },
+      ],
+    }),
+    { dob: "2000-02-29", phone: "9876543210" },
+  );
+  for (const date of [
+    { month: 2, day: 28 },
+    { year: 2001, month: 2, day: 29 },
+  ]) {
+    assert.deepEqual(
+      parseGoogleProfile({
+        birthdays: [{ date }],
+        phoneNumbers: [{ canonicalForm: "+14155550100" }],
+      }),
+      { dob: "", phone: "" },
+    );
+  }
+  assert.deepEqual(parseGoogleProfile({}), { dob: "", phone: "" });
+});
+
+test("requests only the Google profile fields the user grants", async (context) => {
+  const fetchMock = context.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string) => {
+      assert.equal(
+        new URL(url).searchParams.get("personFields"),
+        "phoneNumbers",
+      );
+      return Response.json({
+        phoneNumbers: [{ canonicalForm: "+919876543210" }],
+      });
+    },
+  );
+  assert.equal(await fetchGoogleProfile("token", ["email"]), undefined);
+  assert.deepEqual(
+    await fetchGoogleProfile("token", [googleProfileScopes.phoneNumbers]),
+    {
+      dob: "",
+      phone: "9876543210",
+    },
+  );
+  assert.equal(fetchMock.mock.callCount(), 1);
+});
 
 test("parses HDFC Millennia credit card statement with due dates, productName, and auto-tags", () => {
   const text = `

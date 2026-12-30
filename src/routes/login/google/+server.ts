@@ -2,12 +2,17 @@ import { redirect } from "@sveltejs/kit";
 import type { RequestEvent } from "@sveltejs/kit";
 import { generateCodeVerifier, generateState } from "arctic";
 import { google } from "#lib/server/auth.ts";
+import { googleProfileScopes } from "#lib/server/googleProfile.ts";
 
 export async function GET(event: RequestEvent): Promise<Response> {
   const state = generateState();
   const codeVerifier = generateCodeVerifier();
 
-  const url = google.createAuthorizationURL(state, codeVerifier, ["email"]);
+  const url = google.createAuthorizationURL(state, codeVerifier, [
+    "email",
+    "profile",
+    ...Object.values(googleProfileScopes),
+  ]);
 
   event.cookies.set("GOOGLE_OAUTH_STATE", state, {
     path: "/",

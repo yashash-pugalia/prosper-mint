@@ -66,6 +66,8 @@ npm run dev            # http://localhost:5173
 
 For Gmail import, enable the Gmail API in your Google Cloud project and add `http://localhost:5173/api/gmail/callback` as a redirect URI, alongside the sign-in one from `.env.example`.
 
+Before deploying Google signup prefills, enable the People API and add the `https://www.googleapis.com/auth/user.birthday.read` and `https://www.googleapis.com/auth/user.phonenumbers.read` scopes to the production OAuth consent screen.
+
 ### Scripts
 
 | Command               | Does                                   |

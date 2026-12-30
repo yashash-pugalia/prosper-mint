@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { enhance } from "$app/forms";
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { setMode, userPrefersMode } from "mode-watcher";
   import { toast } from "svelte-sonner";
   import * as Modal from "#lib/components/modal/index.js";
@@ -13,12 +16,27 @@
   let { data, form } = $props();
 
   let editProfileOpen = $state(false);
+  let googleProfile = $state<{ dob: string; phone: string } | null>(null);
   let deleteAccountOpen = $state(false);
   let deleting = $state(false);
 
   $effect(() => {
     if (form?.message) toast(form.message);
   });
+
+  onMount(() => {
+    if (page.url.searchParams.get("welcome") !== "1") return;
+    googleProfile = data.googleProfile;
+    const url = new URL(page.url.href);
+    url.searchParams.delete("welcome");
+    void goto(url, { state: page.state, shallow: true, replace: true });
+    editProfileOpen = true;
+  });
+
+  function openProfileEditor() {
+    googleProfile = null;
+    editProfileOpen = true;
+  }
 
   const bankCount = $derived(
     data.accounts.filter((a) => a.type === "savings").length,
@@ -95,7 +113,7 @@
     <Button
       variant="outline"
       class="mt-1 rounded-full"
-      onclick={() => (editProfileOpen = true)}
+      onclick={openProfileEditor}
     >
       <span>{data.user?.name || "Set your name"}</span>
       <iconify-icon
@@ -120,7 +138,7 @@
           {...props}
           type="button"
           class="{props.class} flex-nowrap text-left hover:bg-muted"
-          onclick={() => (editProfileOpen = true)}
+          onclick={openProfileEditor}
         >
           <Item.Media variant="icon">
             <iconify-icon icon="lucide:id-card" class="text-xl"></iconify-icon>
@@ -338,6 +356,10 @@
       <Modal.Description>
         Helps auto-unlock password-protected statements for most supported
         banks.
+        {#if googleProfile}
+          Check the details from Google before saving, especially whether the
+          mobile number is registered with your bank.
+        {/if}
       </Modal.Description>
     </Modal.Header>
     <form
@@ -345,14 +367,17 @@
       action="?/update"
       method="post"
       onfocusout={(e) => {
+        if (googleProfile) return;
         // not onchange: date inputs fire it while the year is still being typed
         const { name, value } = e.target as HTMLInputElement;
         const saved = data.user?.[name as "name" | "dob" | "phone"] ?? "";
         if (name && value !== saved) e.currentTarget.requestSubmit();
       }}
       use:enhance={() =>
-        async ({ update }) => {
+        async ({ result, update }) => {
           await update({ reset: false });
+          if (googleProfile && result.type === "success")
+            editProfileOpen = false;
         }}
     >
       <div class="flex flex-col gap-1">
@@ -382,7 +407,7 @@
           id="profile-dob"
           type="date"
           name="dob"
-          value={data.user?.dob ?? ""}
+          value={data.user?.dob ?? googleProfile?.dob ?? ""}
         />
       </div>
 
@@ -395,12 +420,12 @@
           pattern={"[0-9]{10}"}
           maxlength={10}
           name="phone"
-          value={data.user?.phone ?? ""}
+          value={data.user?.phone ?? googleProfile?.phone ?? ""}
           placeholder="e.g. 9876512345"
         />
       </div>
 
-      <div class="flex justify-end mt-1">
+      <div class="flex justify-end gap-2 mt-1">
         <Button
           type="button"
           variant="outline"
@@ -408,6 +433,9 @@
         >
           Done
         </Button>
+        {#if googleProfile}
+          <Button type="submit">Save</Button>
+        {/if}
       </div>
     </form>
   </Modal.Content>
