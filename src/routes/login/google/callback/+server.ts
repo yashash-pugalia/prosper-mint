@@ -3,6 +3,7 @@ import { OAuth2RequestError } from "arctic";
 import { and, eq } from "drizzle-orm";
 import { google, lucia } from "#lib/server/auth.ts";
 import { db } from "#lib/server/db.ts";
+import { fetchGoogleProfile } from "#lib/server/googleProfile.ts";
 import { oauthAccountTable, userTable } from "#lib/server/schema.ts";
 
 export async function GET(event: RequestEvent): Promise<Response> {
@@ -87,8 +88,26 @@ export async function GET(event: RequestEvent): Promise<Response> {
         path: ".",
         ...sessionCookie.attributes,
       });
+      const profile = await fetchGoogleProfile(
+        tokens.accessToken(),
+        tokens.hasScopes() ? tokens.scopes() : undefined,
+      );
+      if (profile?.dob || profile?.phone) {
+        event.cookies.set(
+          `google-profile-${user.id}`,
+          `${profile.dob}|${profile.phone}`,
+          {
+            path: "/profile",
+            secure: import.meta.env.PROD,
+            maxAge: 60,
+          },
+        );
+      }
     }
-    return new Response(null, { status: 302, headers: { Location: "/home" } });
+    return new Response(null, {
+      status: 302,
+      headers: { Location: existingUser ? "/home" : "/profile?welcome=1" },
+    });
   } catch (e) {
     // the specific error message depends on the provider
     if (e instanceof OAuth2RequestError)

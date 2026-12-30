@@ -11,14 +11,27 @@ import {
   userTable,
 } from "#lib/server/schema.ts";
 
-export const load = async ({ locals }) => {
+export const load = async ({ locals, cookies, url, setHeaders }) => {
   const userId = locals.user?.id;
+  let googleProfile: { dob: string; phone: string } | null = null;
   if (!userId) {
     return {
+      googleProfile,
       accounts: [],
       gmailConnections: [],
       txnStats: { total: 0, tagged: 0, withMerchant: 0 },
     };
+  }
+
+  if (url.searchParams.get("welcome") === "1") {
+    const cookie = `google-profile-${userId}`;
+    const prefill = cookies.get(cookie);
+    if (prefill) {
+      setHeaders({ "cache-control": "private, no-store" });
+      cookies.delete(cookie, { path: "/profile" });
+      const [dob = "", phone = ""] = prefill.split("|");
+      googleProfile = { dob, phone };
+    }
   }
 
   const [accounts, gmailConnections, [txnStats]] = await Promise.all([
@@ -42,6 +55,7 @@ export const load = async ({ locals }) => {
   ]);
 
   return {
+    googleProfile,
     accounts,
     gmailConnections,
     txnStats: txnStats ?? { total: 0, tagged: 0, withMerchant: 0 },

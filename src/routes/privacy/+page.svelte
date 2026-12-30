@@ -101,11 +101,11 @@
     </p>
     <p>
       To operate Prosper Mint, information may be processed by Google (sign-in
-      and Gmail), GitHub (sign-in), Resend (one-time login emails), Vercel (app
-      hosting and scheduled syncs), Neon (database), and Cloudflare (statement
-      file storage). These providers process information to provide their
-      services to the app. We do not sell personal or financial information or
-      share it for advertising.
+      and Gmail), Resend (one-time login emails), Vercel (app hosting and
+      scheduled syncs), Neon (database), and Cloudflare (statement file
+      storage). These providers process information to provide their services to
+      the app. We do not sell personal or financial information or share it for
+      advertising.
     </p>
   </section>
 

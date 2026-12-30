@@ -1,18 +1,15 @@
 import { dev } from "$app/env";
 import {
-  GITHUB_CLIENT_ID,
-  GITHUB_CLIENT_SECRET,
   GOOGLE_OAUTH_CLIENT_ID,
   GOOGLE_OAUTH_CLIENT_SECRET,
   GOOGLE_OAUTH_REDIRECT_URI,
 } from "$app/env/private";
 import { DrizzlePostgreSQLAdapter } from "@lucia-auth/adapter-drizzle";
-import { GitHub, Google } from "arctic";
+import { Google } from "arctic";
 import { Lucia } from "lucia";
 import { db } from "./db";
 import { sessionTable, userTable } from "./schema";
 
-export const github = new GitHub(GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET, null);
 export const google = new Google(
   GOOGLE_OAUTH_CLIENT_ID,
   GOOGLE_OAUTH_CLIENT_SECRET,
