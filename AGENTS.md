@@ -34,14 +34,14 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 # Prosper Mint: owner's preferences (append new ones here as they come up)
 
 - UI: use the shadcn components in `src/lib/components/ui` (e.g. `Button`) over raw elements. Keep stock variants and sizes; no custom height, padding or font-weight classes. Only add classes for layout and positioning.
-- Verify UI changes in the real logged-in local browser on mobile and desktop widths. Never add temporary test routes or pages.
-- Worktree setup: copy `.env` from the main checkout, run `npm ci`, start the dev server on a free port (main uses 5173), and leave server and browser running.
-- Keep the worktree dev server running while we work; stop it before the thread is settled or when its PR is merged.
+- Verify UI changes in the real logged-in local browser on mobile and desktop widths.
+- Worktree setup: copy `.env` from the main checkout, run `npm ci` and start the dev server.
+- Leave the dev server and browser running, also after finishing a task. Stop the server only before the thread is settled or once its PR is merged.
+- After a PR merges, remove its dedicated Git worktree once it has no uncommitted work to keep. Never force-remove a dirty worktree.
 - Before calling a PR ready, run `npm run check`, `npm run lint` and `npm test`.
 - Commits and PRs carry no Claude attribution lines.
 - After a change, clean up what it left unused (components, props, imports, helpers, server queries, DB columns) in the same change.
-- The local `.env` points at a dev DB: when testing, you may add, edit and delete real rows (transactions, mark-paid, links) in the browser. Undo what you can afterwards.
-- Always keep the worktree dev server running until the thread is settled or the PR is merged. Do not stop it after finishing a task.
+- The local `.env` points at a dev DB: when testing, you may add, edit and delete real rows (transactions, mark-paid, links) in the browser. Just let the user know.
 - Never use opacity to dim text or icons; change the text colour instead (e.g. `text-muted-foreground`), because opacity also fades children like bank logos. Opacity is only for real states (disabled, blur, overlays, loading).
 - Colours: only semantic tokens (`text-muted-foreground`, `bg-success/15 text-success`, `text-warning`, `text-info`, `bg-overlay`, `chart-N`, etc., defined in `src/routes/app.css`). Never raw palette colours (`emerald-600`), hex values, `dark:` colour pairs, `text-white` or `bg-black`. Add a token if none fits.
-- Popups: use `#lib/components/modal` (`Modal.Root/Content/Header/Title/Description`), never `Dialog.*` or `Sheet.*` directly in pages. It renders a bottom Sheet below `sm` and a Dialog from `sm` up. Keep `ui/dialog` and `ui/sheet` stock.
+- Popups: use `#lib/components/modal`, never `Dialog.*` or `Sheet.*` in pages.
