@@ -35,6 +35,6 @@
   </div>
   <Button size="lg" href={page.data.user ? "/home" : "/"}>
     <iconify-icon icon="lucide:house"></iconify-icon>
-    Go to Home
+    Go to home
   </Button>
 </div>

@@ -61,7 +61,7 @@
                 required
               />
             </div>
-            <Button type="submit" class="w-full">Send One-Time Code</Button>
+            <Button type="submit" class="w-full">Send one-time code</Button>
           </form>
         {:else}
           <form
@@ -82,7 +82,7 @@
               {/if}
             </div>
             <div class="flex flex-col gap-1.5">
-              <Label for="login-code">6-Digit Code</Label>
+              <Label for="login-code">6-digit code</Label>
               <InputOTP.Root
                 inputId="login-code"
                 name="code"
@@ -99,10 +99,10 @@
                 {/snippet}
               </InputOTP.Root>
             </div>
-            <Button type="submit" class="w-full">Verify & Sign In</Button>
+            <Button type="submit" class="w-full">Verify & sign in</Button>
             <Button
               type="button"
-              variant="ghost"
+              variant="link"
               size="xs"
               onclick={() => (otpSent = false)}
             >

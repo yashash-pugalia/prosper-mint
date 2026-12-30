@@ -314,7 +314,7 @@ export const actions = {
     if (!userId) return fail(401, { message: "Unauthorized" });
 
     const formData = await request.formData();
-    const name = formData.get("name")?.toString().trim() || "Cash on Hand";
+    const name = formData.get("name")?.toString().trim() || "Cash on hand";
     const balance = Number(formData.get("balance") ?? 0) || 0;
     const accountNo =
       formData.get("accountNo")?.toString().trim() ||
@@ -1042,9 +1042,11 @@ export const actions = {
 
     // One account per call, so name it: "ICICI Coral credit card" (the bank is skipped when the product name already starts with it).
     const inst = getInstitution(selected[0].institution);
-    const bank =
+    const bank = (
       inst?.shortName ??
-      (inst?.name ?? selected[0].institution).replace(/\s+Bank$/i, "");
+      inst?.name ??
+      selected[0].institution
+    ).replace(/\s+Bank$/i, "");
     const product = selected[0].productName ?? "";
     const kind =
       selected[0].type === "credit" ? "credit card" : "savings account";
