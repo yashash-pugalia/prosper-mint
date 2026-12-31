@@ -59,36 +59,20 @@
     <div
       class="mt-6 w-full max-w-5xl overflow-hidden rounded-xl border shadow-2xl"
     >
-      <picture>
-        <source
-          media="(max-width: 639px)"
-          srcset="/screenshot-mobile-home.png"
-          width="860"
-          height="1864"
-        />
-        <img
-          src="/screenshot.png"
-          alt="Prosper Mint dashboard"
-          width="2560"
-          height="1600"
-          class="w-full dark:hidden"
-        />
-      </picture>
-      <picture>
-        <source
-          media="(max-width: 639px)"
-          srcset="/screenshot-mobile-home.png"
-          width="860"
-          height="1864"
-        />
-        <img
-          src="/screenshot-wide-home.png"
-          alt="Prosper Mint dashboard"
-          width="2560"
-          height="1600"
-          class="hidden w-full dark:block"
-        />
-      </picture>
+      <img
+        src="/screenshot.png"
+        alt="Prosper Mint dashboard"
+        width="2560"
+        height="1600"
+        class="w-full dark:hidden"
+      />
+      <img
+        src="/screenshot-wide-home.png"
+        alt="Prosper Mint dashboard"
+        width="2560"
+        height="1600"
+        class="hidden w-full dark:block"
+      />
     </div>
   </section>
 
