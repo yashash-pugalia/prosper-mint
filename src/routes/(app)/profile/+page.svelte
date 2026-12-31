@@ -129,13 +129,12 @@
           <Item.Media variant="icon">
             <iconify-icon icon="mdi:gmail" class="text-xl"></iconify-icon>
           </Item.Media>
-          <Item.Content>
-            <Item.Title>Gmail sync</Item.Title>
+          <Item.Content class="min-w-0">
+            <Item.Title>
+              {data.gmailConnections[0]?.email ?? "Not connected"}
+            </Item.Title>
           </Item.Content>
           <Item.Actions>
-            <span class="text-xs text-muted-foreground truncate max-w-44">
-              {data.gmailConnections[0]?.email ?? "Not connected"}
-            </span>
             <iconify-icon icon="lucide:chevron-right" class="text-lg"
             ></iconify-icon>
           </Item.Actions>
