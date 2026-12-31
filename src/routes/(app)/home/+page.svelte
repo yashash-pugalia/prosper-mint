@@ -295,7 +295,7 @@
               <Label
                 class="px-3 py-2.5 rounded-xl border text-left transition-colors hover:bg-muted/70 cursor-pointer {included
                   ? 'bg-muted'
-                  : 'opacity-50'}"
+                  : 'text-muted-foreground'}"
               >
                 <Checkbox
                   checked={included}
@@ -322,7 +322,7 @@
           <div
             class="mt-auto flex items-center gap-2.5 px-3 py-2.5 rounded-xl border transition-colors hover:bg-muted/70"
             class:bg-muted={includeCards}
-            class:opacity-50={!includeCards}
+            class:text-muted-foreground={!includeCards}
           >
             <Label class="grow min-w-0 cursor-pointer">
               <Checkbox bind:checked={includeCards} />
@@ -332,7 +332,12 @@
                 CC outstanding ({creditCards.length})
               </span>
             </Label>
-            <Button variant="link" size="sm" href="/accounts" class="shrink-0">
+            <Button
+              variant="link"
+              size="sm"
+              href="/accounts"
+              class={["shrink-0", !includeCards && "text-muted-foreground"]}
+            >
               -{formatInr(totalCardOwed)}
             </Button>
           </div>

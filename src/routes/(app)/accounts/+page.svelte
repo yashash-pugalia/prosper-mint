@@ -542,21 +542,23 @@
                 ? 'bg-muted border-primary/30 shadow-sm'
                 : 'bg-card hover:bg-muted/70'} {acc.status === 'closed' &&
               !isSelected
-                ? 'opacity-60'
+                ? 'text-muted-foreground'
                 : ''}"
             >
               <div class="flex items-center justify-between gap-2 w-full">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
                   <span
-                    class="text-[11px] font-medium uppercase tracking-wide text-current/70 truncate"
+                    class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground truncate"
                   >
                     {getInstitution(acc.institution)?.shortName ??
                       acc.institution}
                   </span>
                 </div>
                 {#if acc.type === "savings" || acc.type === "credit"}
-                  <span class="font-mono text-xs text-current/70 shrink-0">
+                  <span
+                    class="font-mono text-xs text-muted-foreground shrink-0"
+                  >
                     **{acc.accountNo.slice(-4)}
                   </span>
                 {/if}
@@ -570,7 +572,9 @@
                       : acc.institution)}
               </div>
               <div class="flex h-5 items-center justify-between gap-2 mt-0.5">
-                <span class="text-xs text-current/70 tabular-nums truncate">
+                <span
+                  class="text-xs text-muted-foreground tabular-nums truncate"
+                >
                   {typeLabel[acc.type] ?? acc.type} · {formatInr(acc.balance)}
                 </span>
                 {#if hasDue}
@@ -588,7 +592,7 @@
       {#if activeAccount.type === "savings"}
         <div
           class="bg-card rounded-xl border shadow-sm overflow-hidden grid grid-cols-1 sm:grid-cols-12"
-          class:opacity-60={activeAccount.status === "closed"}
+          class:text-muted-foreground={activeAccount.status === "closed"}
         >
           <div
             class="sm:col-span-6 flex flex-col justify-between border-b sm:border-b-0 sm:border-r"
