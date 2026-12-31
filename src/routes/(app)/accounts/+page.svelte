@@ -416,7 +416,7 @@
             {#if conn.status !== "active"}
               <Button
                 href="/api/gmail/connect?email={encodeURIComponent(conn.email)}"
-                size="xs"
+                size="sm"
               >
                 <iconify-icon icon="lucide:refresh-cw"></iconify-icon>
                 Reconnect
@@ -445,7 +445,7 @@
                         <Button
                           {...props}
                           variant="outline"
-                          size="xs"
+                          size="sm"
                           type="submit"
                           disabled={!data.hasAccounts || syncingId === conn.id}
                         >
@@ -470,7 +470,7 @@
             {/if}
             <Button
               variant="destructive"
-              size="xs"
+              size="sm"
               type="button"
               onclick={() =>
                 (disconnectTarget = { id: conn.id, email: conn.email })}
@@ -500,7 +500,7 @@
           {#each [{ value: "all", label: `All (${accounts.length})` }, { value: "savings", label: `Banks (${bankAccounts.length})` }, { value: "credit", label: `Cards (${creditCards.length})` }, { value: "cash", label: `Cash (${cashAccounts.length})` }] as tab}
             {@const active = accountTypeFilter === tab.value}
             <Button
-              size="xs"
+              size="sm"
               variant={active ? "default" : "ghost"}
               type="button"
               onclick={() => {
@@ -521,7 +521,7 @@
           class="bg-card rounded-xl border p-5 text-sm text-muted-foreground flex flex-wrap items-center justify-between gap-3"
         >
           <span>No accounts in this category yet.</span>
-          <Button size="xs" variant="outline" onclick={openAddAccountFlow}>
+          <Button size="sm" variant="outline" onclick={openAddAccountFlow}>
             <iconify-icon icon="lucide:plus"></iconify-icon>
             Add account
           </Button>
@@ -621,7 +621,7 @@
                   <Button
                     type="button"
                     variant="outline"
-                    size="xs"
+                    size="sm"
                     onclick={() =>
                       activeAccount && openEditAccount(activeAccount)}
                   >
@@ -662,7 +662,7 @@
                 </span>
                 <Button
                   variant="ghost"
-                  size="xs"
+                  size="sm"
                   class="tabular-nums min-w-0 max-w-[60%]"
                   aria-label="Copy {name}: {value || '—'}"
                   onclick={() => {
@@ -736,7 +736,7 @@
                       <Button
                         type="button"
                         variant="outline"
-                        size="xs"
+                        size="sm"
                         disabled={openingPdfId === stmt.id}
                         onclick={() => openStatementPdf(stmt.id)}
                       >
@@ -780,7 +780,7 @@
                   <Button
                     type="button"
                     variant="outline"
-                    size="xs"
+                    size="sm"
                     onclick={() =>
                       activeAccount && openEditAccount(activeAccount)}
                   >
@@ -933,7 +933,7 @@
                     <Button
                       type="button"
                       variant={isPaid(cycle) ? "success" : "outline"}
-                      size="xs"
+                      size="sm"
                       onclick={() => (linkCycleId = cycle.id)}
                     >
                       {#if isPaid(cycle)}
@@ -949,7 +949,7 @@
                       <Button
                         type="button"
                         variant="outline"
-                        size="xs"
+                        size="sm"
                         disabled={openingPdfId === cycle.id}
                         onclick={() => openStatementPdf(cycle.id)}
                       >
@@ -1010,7 +1010,7 @@
               <Button
                 type="button"
                 variant="outline"
-                size="xs"
+                size="sm"
                 onclick={() => activeAccount && openEditAccount(activeAccount)}
               >
                 <iconify-icon icon="lucide:pencil"></iconify-icon>
@@ -1126,7 +1126,7 @@
                 </span>
                 <Button
                   type="submit"
-                  size="xs"
+                  size="sm"
                   variant={linked ? "success" : "outline"}
                 >
                   {linked ? "Linked" : "Link"}
@@ -1636,7 +1636,7 @@
             target="_blank"
             rel="noopener noreferrer"
             variant="outline"
-            size="xs"
+            size="sm"
             class="shrink-0"
           >
             Request support
@@ -1697,7 +1697,7 @@
             </RadioGroup.Root>
 
             <div class="flex justify-center">
-              <Button href="/api/gmail/connect" variant="outline" size="xs">
+              <Button href="/api/gmail/connect" variant="outline" size="sm">
                 Choose another email
               </Button>
             </div>
