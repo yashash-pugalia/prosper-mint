@@ -377,7 +377,7 @@
     <div>
       <h1 class="text-2xl font-bold tracking-tight">Accounts</h1>
       <p class="text-xs text-muted-foreground mt-0.5">
-        Gmail sync, bank accounts, credit card cycles, and cash on hand
+        Gmail sync, bank accounts, credit cards, and cash on hand
       </p>
     </div>
     <Button size="sm" onclick={openAddAccountFlow}>
