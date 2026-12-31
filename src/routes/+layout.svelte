@@ -107,10 +107,11 @@
               {#snippet child({ props })}<a
                   {...props}
                   href="/profile"
-                  class="rounded-full shrink-0"
-                  class:ring-2={page.route.id === "/(app)/profile"}
-                  class:ring-offset-2={page.route.id === "/(app)/profile"}
-                  class:ring-primary={page.route.id === "/(app)/profile"}
+                  class={[
+                    "rounded-full shrink-0",
+                    page.route.id === "/(app)/profile" &&
+                      "ring-2 ring-primary/30",
+                  ]}
                 >
                   <Avatar.Root size="lg">
                     <Avatar.Fallback>
@@ -136,10 +137,11 @@
               {#snippet child({ props })}<a
                   {...props}
                   href="/profile"
-                  class="rounded-full shrink-0"
-                  class:ring-2={page.route.id === "/(app)/profile"}
-                  class:ring-offset-2={page.route.id === "/(app)/profile"}
-                  class:ring-primary={page.route.id === "/(app)/profile"}
+                  class={[
+                    "rounded-full shrink-0",
+                    page.route.id === "/(app)/profile" &&
+                      "ring-2 ring-primary/30",
+                  ]}
                 >
                   <Avatar.Root size="default">
                     <Avatar.Fallback>
