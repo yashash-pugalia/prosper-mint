@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { type SubmitFunction, enhance } from "$app/forms";
-  import { invalidateAll } from "$app/navigation";
   import { page } from "$app/state";
   import { toast } from "svelte-sonner";
   import BankLogo from "#lib/components/BankLogo.svelte";
@@ -14,7 +13,6 @@
   import { Label } from "#lib/components/ui/label/index.js";
   import * as RadioGroup from "#lib/components/ui/radio-group/index.js";
   import { Switch } from "#lib/components/ui/switch/index.js";
-  import * as Tooltip from "#lib/components/ui/tooltip/index.js";
   import { formatDate, indiaDayStart } from "#lib/dates.ts";
   import { formatInr, isPaid } from "#lib/index.ts";
   import {
@@ -33,7 +31,6 @@
   let selectedConnectionId = $state(0);
   let cashModalOpen = $state(false);
   let editAccountModalOpen = $state(false);
-  let disconnectTarget = $state<{ id: number; email: string } | null>(null);
   let deleteTarget = $state<AccountRow | null>(null);
   let autoDiscoverForm: HTMLFormElement;
   let accountTypeFilter = $state<"all" | "savings" | "credit" | "cash">("all");
@@ -124,7 +121,6 @@
   let lastConfirmedKey = $state("");
   let confirmingKeys = $state<string[]>([]);
   let discovering = $state(false);
-  let syncingId = $state(0);
   let openingPdfId = $state(0);
 
   async function openStatementPdf(cycleId: number) {
@@ -385,103 +381,6 @@
       Add account
     </Button>
   </div>
-
-  {#if data.gmailConnections.length > 0}
-    <div class="flex flex-col gap-2">
-      {#each data.gmailConnections as conn}
-        <div
-          class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-4 py-2.5 shadow-sm"
-        >
-          <div class="flex flex-wrap items-center gap-2.5">
-            <iconify-icon
-              icon="lucide:mail"
-              class="text-lg text-muted-foreground"
-            ></iconify-icon>
-            <span class="font-medium text-sm">{conn.email}</span>
-            <Badge
-              variant={conn.status === "active" ? "secondary" : "destructive"}
-              class={conn.status === "active"
-                ? "bg-success/15 text-success"
-                : ""}
-            >
-              {conn.status}
-            </Badge>
-            {#if conn.lastSyncedAt}
-              <span class="text-[11px] text-muted-foreground">
-                Synced {formatDate(conn.lastSyncedAt)}
-              </span>
-            {/if}
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            {#if conn.status !== "active"}
-              <Button
-                href="/api/gmail/connect?email={encodeURIComponent(conn.email)}"
-                size="sm"
-              >
-                <iconify-icon icon="lucide:refresh-cw"></iconify-icon>
-                Reconnect
-              </Button>
-            {:else}
-              <form
-                action="?/sync"
-                method="post"
-                use:enhance={() => {
-                  syncingId = conn.id;
-                  return async ({ result, update }) => {
-                    await update();
-                    // update() only reloads data on success; a failed sync can still flip the connection to 'error'.
-                    if (result.type === "failure") await invalidateAll();
-                    syncingId = 0;
-                  };
-                }}
-              >
-                <input type="hidden" name="connectionId" value={conn.id} />
-                <Tooltip.Root disabled={data.hasAccounts}>
-                  <Tooltip.Trigger>
-                    {#snippet child({ props })}<span
-                        {...props}
-                        class="inline-flex"
-                      >
-                        <Button
-                          {...props}
-                          variant="outline"
-                          size="sm"
-                          type="submit"
-                          disabled={!data.hasAccounts || syncingId === conn.id}
-                        >
-                          {#if syncingId === conn.id}
-                            <iconify-icon
-                              icon="lucide:loader-circle"
-                              class="animate-spin"
-                            ></iconify-icon>
-                            Syncing...
-                          {:else}
-                            <iconify-icon icon="lucide:refresh-cw"
-                            ></iconify-icon>
-                            Sync
-                          {/if}
-                        </Button>
-                      </span>{/snippet}
-                  </Tooltip.Trigger><Tooltip.Content collisionPadding={8}>
-                    Add an account first
-                  </Tooltip.Content>
-                </Tooltip.Root>
-              </form>
-            {/if}
-            <Button
-              variant="destructive"
-              size="sm"
-              type="button"
-              onclick={() =>
-                (disconnectTarget = { id: conn.id, email: conn.email })}
-            >
-              Disconnect
-            </Button>
-          </div>
-        </div>
-      {/each}
-    </div>
-  {/if}
 
   <!-- Unified Single-Select Account Strip (Bank Accounts, Credit Cards, Cash) -->
   {#if accounts.length === 0}
@@ -1366,45 +1265,6 @@
           </div>
         </form>
       </Modal.Body>
-    {/if}
-  </Modal.Content>
-</Modal.Root>
-
-<!-- Confirm Disconnect Gmail Modal -->
-<Modal.Root
-  open={!!disconnectTarget}
-  onOpenChange={(open) => {
-    if (!open) disconnectTarget = null;
-  }}
->
-  <Modal.Content class="sm:max-w-sm">
-    {#if disconnectTarget}
-      <Modal.Header>
-        <Modal.Title>Disconnect {disconnectTarget.email}?</Modal.Title>
-        <Modal.Description>
-          Your accounts and transactions stay, but this Gmail will no longer be
-          synced.
-        </Modal.Description>
-      </Modal.Header>
-      <form
-        action="?/disconnectGmail"
-        method="post"
-        use:enhance={() => {
-          disconnectTarget = null;
-        }}
-      >
-        <input type="hidden" name="connectionId" value={disconnectTarget.id} />
-        <Modal.Footer>
-          <Button
-            type="button"
-            variant="outline"
-            onclick={() => (disconnectTarget = null)}
-          >
-            Cancel
-          </Button>
-          <Button type="submit" variant="destructive">Disconnect</Button>
-        </Modal.Footer>
-      </form>
     {/if}
   </Modal.Content>
 </Modal.Root>

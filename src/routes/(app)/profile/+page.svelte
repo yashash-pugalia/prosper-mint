@@ -1,5 +1,8 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import { enhance } from "$app/forms";
+  import { invalidateAll } from "$app/navigation";
+  import { page } from "$app/state";
   import { setMode, userPrefersMode } from "mode-watcher";
   import { toast } from "svelte-sonner";
   import * as Modal from "#lib/components/modal/index.js";
@@ -10,12 +13,24 @@
   import * as Item from "#lib/components/ui/item/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
   import * as NativeSelect from "#lib/components/ui/native-select/index.js";
+  import * as Tooltip from "#lib/components/ui/tooltip/index.js";
+  import { formatDate } from "#lib/dates.ts";
 
   let { data, form } = $props();
 
   let editProfileOpen = $state(false);
   let deleteAccountOpen = $state(false);
   let deleting = $state(false);
+  let emailsOpen = $state(false);
+  let syncingId = $state(0);
+  let disconnectTarget = $state<{ id: number; email: string } | null>(null);
+
+  onMount(() => {
+    if (page.url.searchParams.get("gmail") === "connected") {
+      emailsOpen = true;
+      toast.success("Gmail connected");
+    }
+  });
 
   $effect(() => {
     if (form?.message) toast(form.message);
@@ -30,6 +45,9 @@
   const cashCount = $derived(
     data.accounts.filter((a) => a.type === "cash").length,
   );
+
+  // Sync only fills bank and card accounts.
+  const canSync = $derived(bankCount + creditCount > 0);
 
   const profileComplete = $derived(
     Boolean(data.user?.name && data.user?.dob && data.user?.phone),
@@ -68,7 +86,7 @@
       label: "Connected emails",
       count: data.gmailConnections.length,
       icon: "lucide:mail",
-      href: "/accounts",
+      onclick: () => (emailsOpen = true),
     },
   ]);
 </script>
@@ -171,9 +189,13 @@
   <!-- 2-Column Summary Grid -->
   <div class="grid grid-cols-2 gap-3">
     {#each summaryTiles as tile}
-      <a
+      <svelte:element
+        this={tile.href ? "a" : "button"}
         href={tile.href}
-        class="bg-card rounded-xl border p-4 shadow-xs hover:bg-muted/50 transition-colors flex flex-col justify-between gap-3"
+        type={tile.href ? undefined : "button"}
+        role={tile.href ? "link" : "button"}
+        onclick={tile.onclick}
+        class="bg-card rounded-xl border p-4 text-left shadow-xs hover:bg-muted/50 transition-colors flex flex-col justify-between gap-3"
       >
         <div class="flex items-start justify-between gap-2">
           <div class="w-8 h-8 rounded-xl bg-muted/80 grid place-items-center">
@@ -185,7 +207,7 @@
         <span class="text-xs font-medium text-muted-foreground">
           {tile.label}
         </span>
-      </a>
+      </svelte:element>
     {/each}
   </div>
 
@@ -289,6 +311,154 @@
         </Button>
       </Modal.Footer>
     </form>
+  </Modal.Content>
+</Modal.Root>
+
+<Modal.Root bind:open={emailsOpen}>
+  <Modal.Content>
+    <Modal.Header>
+      <Modal.Title>Connected emails</Modal.Title>
+      <Modal.Description>
+        {data.gmailConnections.length > 0
+          ? "Gmail inboxes synced for statements and transaction alerts."
+          : "Connect your Gmail account to scan statement PDFs automatically."}
+      </Modal.Description>
+    </Modal.Header>
+    {#if data.gmailConnections.length > 0}
+      <Modal.Body>
+        {#each data.gmailConnections as conn (conn.id)}
+          <Item.Root variant="outline">
+            <Item.Content class="min-w-0">
+              <Item.Title class="break-all">{conn.email}</Item.Title>
+              <Item.Description class="flex items-center gap-2">
+                <Badge
+                  variant={conn.status === "active" ? "success" : "destructive"}
+                >
+                  {conn.status}
+                </Badge>
+                {#if conn.lastSyncedAt}
+                  Synced {formatDate(conn.lastSyncedAt)}
+                {/if}
+              </Item.Description>
+            </Item.Content>
+            <Item.Footer class="justify-end">
+              {#if conn.status !== "active"}
+                <Button
+                  href="/api/gmail/connect?email={encodeURIComponent(
+                    conn.email,
+                  )}"
+                  size="sm"
+                >
+                  <iconify-icon icon="lucide:refresh-cw"></iconify-icon>
+                  Reconnect
+                </Button>
+              {:else}
+                <form
+                  action="?/sync"
+                  method="post"
+                  use:enhance={() => {
+                    syncingId = conn.id;
+                    return async ({ result, update }) => {
+                      await update();
+                      // update() only reloads data on success; a failed sync can still flip the connection to 'error'.
+                      if (result.type === "failure") await invalidateAll();
+                      syncingId = 0;
+                    };
+                  }}
+                >
+                  <input type="hidden" name="connectionId" value={conn.id} />
+                  <Tooltip.Root disabled={canSync}>
+                    <Tooltip.Trigger>
+                      {#snippet child({ props })}<span
+                          {...props}
+                          class="inline-flex"
+                        >
+                          <Button
+                            {...props}
+                            variant="outline"
+                            size="sm"
+                            type="submit"
+                            disabled={!canSync || syncingId === conn.id}
+                          >
+                            {#if syncingId === conn.id}
+                              <iconify-icon
+                                icon="lucide:loader-circle"
+                                class="animate-spin"
+                              ></iconify-icon>
+                              Syncing...
+                            {:else}
+                              <iconify-icon icon="lucide:refresh-cw"
+                              ></iconify-icon>
+                              Sync
+                            {/if}
+                          </Button>
+                        </span>{/snippet}
+                    </Tooltip.Trigger><Tooltip.Content collisionPadding={8}>
+                      Add an account first
+                    </Tooltip.Content>
+                  </Tooltip.Root>
+                </form>
+              {/if}
+              <Button
+                variant="destructive"
+                size="sm"
+                type="button"
+                onclick={() =>
+                  (disconnectTarget = { id: conn.id, email: conn.email })}
+              >
+                Disconnect
+              </Button>
+            </Item.Footer>
+          </Item.Root>
+        {/each}
+      </Modal.Body>
+    {/if}
+    <Modal.Footer>
+      <Button href="/api/gmail/connect">
+        <iconify-icon icon="mdi:gmail"></iconify-icon>
+        {data.gmailConnections.length > 0
+          ? "Connect another email"
+          : "Connect Gmail"}
+      </Button>
+    </Modal.Footer>
+  </Modal.Content>
+</Modal.Root>
+
+<Modal.Root
+  open={!!disconnectTarget}
+  onOpenChange={(open) => {
+    if (!open) disconnectTarget = null;
+  }}
+>
+  <Modal.Content class="sm:max-w-sm">
+    {#if disconnectTarget}
+      <Modal.Header>
+        <Modal.Title>Disconnect {disconnectTarget.email}?</Modal.Title>
+        <Modal.Description>
+          Your accounts and transactions stay, but this Gmail will no longer be
+          synced.
+        </Modal.Description>
+      </Modal.Header>
+      <form
+        action="?/disconnectGmail"
+        method="post"
+        use:enhance={() => {
+          disconnectTarget = null;
+        }}
+      >
+        <input type="hidden" name="connectionId" value={disconnectTarget.id} />
+        <Modal.Footer>
+          <Button
+            type="button"
+            variant="outline"
+            onclick={() => (disconnectTarget = null)}
+          >
+            Cancel
+          </Button>
+          <Button type="submit" variant="destructive">Disconnect</Button>
+        </Modal.Footer>
+      </form>
+    {/if}
   </Modal.Content>
 </Modal.Root>
 

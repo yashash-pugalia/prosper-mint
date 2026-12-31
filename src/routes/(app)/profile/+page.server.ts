@@ -1,15 +1,17 @@
 import { fail, redirect } from "@sveltejs/kit";
-import { count, eq, sql } from "drizzle-orm";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { loadAccounts } from "#lib/server/accounts.ts";
 import { lucia } from "#lib/server/auth.ts";
 import { db } from "#lib/server/db.ts";
-import { revokeGmailAccess } from "#lib/server/gmail.ts";
+import { findGmailConnection, revokeGmailAccess } from "#lib/server/gmail.ts";
 import { deletePdfPrefix } from "#lib/server/r2.ts";
 import {
+  accountTable,
   gmailConnectionTable,
   transactionTable,
   userTable,
 } from "#lib/server/schema.ts";
+import { syncConnection } from "#lib/server/statementSync.ts";
 
 export const load = async ({ locals }) => {
   const userId = locals.user?.id;
@@ -24,7 +26,12 @@ export const load = async ({ locals }) => {
   const [accounts, gmailConnections, [txnStats]] = await Promise.all([
     loadAccounts(userId),
     db
-      .select({ id: gmailConnectionTable.id })
+      .select({
+        id: gmailConnectionTable.id,
+        email: gmailConnectionTable.email,
+        status: gmailConnectionTable.status,
+        lastSyncedAt: gmailConnectionTable.lastSyncedAt,
+      })
       .from(gmailConnectionTable)
       .where(eq(gmailConnectionTable.userId, userId)),
     db
@@ -84,6 +91,108 @@ export const actions = {
       return fail(500, { message: "Failed to update profile." });
     }
   },
+  disconnectGmail: async ({ request, locals }) => {
+    const userId = locals.user?.id;
+    if (!userId) return fail(401, { message: "Unauthorized" });
+
+    const formData = await request.formData();
+    const connectionId = Number(formData.get("connectionId"));
+    if (!connectionId)
+      return fail(400, { message: "Gmail connection ID is required." });
+
+    try {
+      const removed = await db
+        .delete(gmailConnectionTable)
+        .where(
+          and(
+            eq(gmailConnectionTable.id, connectionId),
+            eq(gmailConnectionTable.userId, userId),
+          ),
+        )
+        .returning();
+      await revokeGmailAccess(removed);
+      return { message: "Gmail disconnected" };
+    } catch (e) {
+      return fail(500, { message: `Error disconnecting Gmail: ${e}` });
+    }
+  },
+
+  sync: async ({ request, locals, url }) => {
+    const userId = locals.user?.id;
+    if (!userId) return fail(401, { message: "Unauthorized" });
+    const [addedAccount] = await db
+      .select({ id: accountTable.id })
+      .from(accountTable)
+      .where(
+        and(
+          eq(accountTable.userId, userId),
+          inArray(accountTable.type, ["savings", "credit"]),
+        ),
+      )
+      .limit(1);
+    if (!addedAccount) return { message: "Please add an account first." };
+
+    const formData = await request.formData();
+    const connection = await findGmailConnection(
+      userId,
+      Number(formData.get("connectionId")),
+    );
+    if (!connection)
+      return fail(404, { message: "No active Gmail connection found." });
+
+    const { statements, alerts } = await syncConnection({
+      connection,
+      user: {
+        id: userId,
+        name: locals.user?.name ?? null,
+        dob: locals.user?.dob ?? null,
+        phone: locals.user?.phone ?? null,
+      },
+      origin: url.origin,
+    });
+    const stmtsRes =
+      statements.status === "fulfilled" ? statements.value : null;
+    const stmtsErr =
+      statements.status === "rejected" ? statements.reason : null;
+    const alertsRes = alerts.status === "fulfilled" ? alerts.value : null;
+    const alertsErr = alerts.status === "rejected" ? alerts.reason : null;
+
+    if (stmtsErr && alertsErr) {
+      return fail(500, {
+        message: `Sync failed: ${alertsErr}; ${stmtsErr}`,
+      });
+    }
+
+    const parts: string[] = [];
+    if (alertsRes) {
+      parts.push(`${alertsRes.insertedCount} alert txn(s)`);
+      if (alertsRes.failedToLoad)
+        parts.push(`${alertsRes.failedToLoad} alert email(s) failed to load`);
+      if (alertsRes.unmatched)
+        parts.push(
+          `${alertsRes.unmatched} alerts skipped for unadded accounts`,
+        );
+    } else if (alertsErr) {
+      parts.push(`alerts failed (${alertsErr})`);
+    }
+
+    if (stmtsRes) {
+      parts.push(`${stmtsRes.saved} statement PDF(s)`);
+      if (stmtsRes.backfilled) parts.push(`${stmtsRes.backfilled} backfilled`);
+      if (stmtsRes.importedTxns)
+        parts.push(`${stmtsRes.importedTxns} statement txn(s)`);
+      if (stmtsRes.locked) parts.push(`${stmtsRes.locked} password-locked`);
+      if (stmtsRes.unmatched)
+        parts.push(
+          `${stmtsRes.unmatched} statements skipped for unadded accounts`,
+        );
+    } else if (stmtsErr) {
+      parts.push(`statements failed (${stmtsErr})`);
+    }
+
+    return { message: `Synced: ${parts.join(", ")}.` };
+  },
+
   deleteAccount: async ({ locals, cookies }) => {
     const userId = locals.user?.id;
     if (!userId) return fail(401, { message: "Unauthorized" });

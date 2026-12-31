@@ -77,12 +77,12 @@ export async function GET(event: RequestEvent): Promise<Response> {
         },
       );
 
-    // Only a brand-new connection should auto-open account discovery.
+    // Only a new connection opens account discovery; a reconnect goes back to Connected emails.
     redirect(
       302,
       connection.status === "created"
         ? "/accounts?gmail=connected&discover=1"
-        : "/accounts?gmail=connected",
+        : "/profile?gmail=connected",
     );
   } catch (e) {
     if (e instanceof OAuth2RequestError) {

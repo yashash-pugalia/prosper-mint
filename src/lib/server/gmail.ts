@@ -30,6 +30,33 @@ export function createGmailOAuthClient(origin: string) {
 }
 
 /** Revokes Google access for deleted connections. Best effort: never throws, so it can't fail the removal. */
+/** The connection with that id, or with id 0 any active one; only the user's own. */
+export async function findGmailConnection(
+  userId: number,
+  connectionId: number,
+) {
+  const [connection] = connectionId
+    ? await db
+        .select()
+        .from(gmailConnectionTable)
+        .where(
+          and(
+            eq(gmailConnectionTable.id, connectionId),
+            eq(gmailConnectionTable.userId, userId),
+          ),
+        )
+    : await db
+        .select()
+        .from(gmailConnectionTable)
+        .where(
+          and(
+            eq(gmailConnectionTable.userId, userId),
+            eq(gmailConnectionTable.status, "active"),
+          ),
+        );
+  return connection ?? null;
+}
+
 export async function revokeGmailAccess(
   connections: (typeof gmailConnectionTable.$inferSelect)[],
 ): Promise<void> {
