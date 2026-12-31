@@ -539,7 +539,7 @@
               type="button"
               onclick={() => selectAccount(acc.id)}
               class="relative flex flex-col justify-between w-50 p-3 rounded-xl border text-left transition-colors duration-100 shrink-0 {isSelected
-                ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                ? 'bg-muted border-primary/30 shadow-sm'
                 : 'bg-card hover:bg-muted/70'} {acc.status === 'closed' &&
               !isSelected
                 ? 'opacity-60'
@@ -938,9 +938,7 @@
                     >
                       {#if isPaid(cycle)}
                         <iconify-icon icon="lucide:check"></iconify-icon>
-                        Paid{linkedCount > 0
-                          ? ` · ${linkedCount} payment${linkedCount > 1 ? "s" : ""}`
-                          : ""}
+                        Paid
                       {:else if linkedCount > 0}
                         {formatInr(cycle.amountPaid)} paid · Add payment
                       {:else}
@@ -1126,8 +1124,12 @@
                 <span class="font-semibold tabular-nums">
                   {formatInr(t.amount)}
                 </span>
-                <Button type="submit" size="xs" variant="outline">
-                  {linked ? "Unlink" : "Link"}
+                <Button
+                  type="submit"
+                  size="xs"
+                  variant={linked ? "success" : "outline"}
+                >
+                  {linked ? "Linked" : "Link"}
                 </Button>
               </div>
             </form>

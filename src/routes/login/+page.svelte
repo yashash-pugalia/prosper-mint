@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { enhance } from "$app/forms";
+  import { type SubmitFunction, enhance } from "$app/forms";
   import { REGEXP_ONLY_DIGITS } from "bits-ui";
   import { toast } from "svelte-sonner";
   import { Badge } from "#lib/components/ui/badge/index.js";
@@ -14,6 +14,15 @@
 
   let email = $state("");
   let otpSent = $state(false);
+  let pending = $state(false);
+
+  const submit: SubmitFunction = () => {
+    pending = true;
+    return async ({ update }) => {
+      await update();
+      pending = false;
+    };
+  };
 
   $effect(() => {
     if (form?.message) toast(form.message);
@@ -48,7 +57,7 @@
             class="flex flex-col gap-3"
             action="?/sendOtp"
             method="post"
-            use:enhance
+            use:enhance={submit}
           >
             <div class="flex flex-col gap-1.5">
               <Label for="login-email">Email</Label>
@@ -61,14 +70,20 @@
                 required
               />
             </div>
-            <Button type="submit" class="w-full">Send one-time code</Button>
+            <Button type="submit" class="w-full" disabled={pending}>
+              {#if pending}
+                <iconify-icon icon="lucide:loader-circle" class="animate-spin"
+                ></iconify-icon>
+              {/if}
+              Send one-time code
+            </Button>
           </form>
         {:else}
           <form
             class="flex flex-col gap-3"
             action="?/verifyOtp"
             method="post"
-            use:enhance
+            use:enhance={submit}
           >
             <input type="hidden" name="email" value={email} />
             <div
@@ -99,7 +114,13 @@
                 {/snippet}
               </InputOTP.Root>
             </div>
-            <Button type="submit" class="w-full">Verify & sign in</Button>
+            <Button type="submit" class="w-full" disabled={pending}>
+              {#if pending}
+                <iconify-icon icon="lucide:loader-circle" class="animate-spin"
+                ></iconify-icon>
+              {/if}
+              Verify & sign in
+            </Button>
             <Button
               type="button"
               variant="link"

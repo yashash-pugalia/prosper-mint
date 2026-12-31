@@ -5,6 +5,7 @@
   import "iconify-icon";
   import { ModeWatcher, mode } from "mode-watcher";
   import { Toaster } from "svelte-sonner";
+  import { isMobile } from "#lib/components/modal/is-mobile.svelte.ts";
   import * as Avatar from "#lib/components/ui/avatar/index.js";
   import { Button } from "#lib/components/ui/button/index.js";
   import * as Tooltip from "#lib/components/ui/tooltip/index.js";
@@ -61,7 +62,10 @@
 
 <!-- Hex of the body background in app.css; update both together -->
 <ModeWatcher themeColors={{ light: "#fafafa", dark: "#161616" }} />
-<Toaster theme={mode.current} />
+<Toaster
+  theme={mode.current}
+  position={isMobile.current ? "top-center" : "bottom-right"}
+/>
 
 <Tooltip.Provider>
   <div
