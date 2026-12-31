@@ -24,11 +24,7 @@ export const load = async ({ locals }) => {
   const [accounts, gmailConnections, [txnStats]] = await Promise.all([
     loadAccounts(userId),
     db
-      .select({
-        id: gmailConnectionTable.id,
-        email: gmailConnectionTable.email,
-        status: gmailConnectionTable.status,
-      })
+      .select({ id: gmailConnectionTable.id })
       .from(gmailConnectionTable)
       .where(eq(gmailConnectionTable.userId, userId)),
     db

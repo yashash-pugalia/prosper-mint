@@ -64,6 +64,12 @@
       icon: "lucide:banknote",
       href: "/accounts?type=cash",
     },
+    {
+      label: "Connected emails",
+      count: data.gmailConnections.length,
+      icon: "lucide:mail",
+      href: "/accounts",
+    },
   ]);
 </script>
 
@@ -124,25 +130,6 @@
     </Item.Root>
     <Item.Separator class="my-0" />
     <Item.Root class="rounded-none">
-      {#snippet child({ props })}
-        <a {...props} href="/accounts">
-          <Item.Media variant="icon">
-            <iconify-icon icon="mdi:gmail" class="text-xl"></iconify-icon>
-          </Item.Media>
-          <Item.Content class="min-w-0">
-            <Item.Title>
-              {data.gmailConnections[0]?.email ?? "Not connected"}
-            </Item.Title>
-          </Item.Content>
-          <Item.Actions>
-            <iconify-icon icon="lucide:chevron-right" class="text-lg"
-            ></iconify-icon>
-          </Item.Actions>
-        </a>
-      {/snippet}
-    </Item.Root>
-    <Item.Separator class="my-0" />
-    <Item.Root class="rounded-none">
       <Item.Media variant="icon">
         <iconify-icon icon="lucide:contrast" class="text-xl"></iconify-icon>
       </Item.Media>
@@ -181,8 +168,8 @@
     </Item.Root>
   </Item.Group>
 
-  <!-- Summary Grid -->
-  <div class="grid grid-cols-3 gap-3">
+  <!-- 2-Column Summary Grid -->
+  <div class="grid grid-cols-2 gap-3">
     {#each summaryTiles as tile}
       <a
         href={tile.href}
