@@ -380,7 +380,7 @@
         Gmail sync, bank accounts, credit cards, and cash on hand
       </p>
     </div>
-    <Button size="sm" onclick={openAddAccountFlow}>
+    <Button onclick={openAddAccountFlow}>
       <iconify-icon icon="lucide:plus"></iconify-icon>
       Add account
     </Button>

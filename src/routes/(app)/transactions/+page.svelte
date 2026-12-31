@@ -230,19 +230,9 @@
 <div class="flex flex-col gap-3 sm:gap-4 py-1 sm:py-2">
   <!-- Action bar -->
   <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-    <Button size="sm" class="shrink-0" onclick={() => (addModalOpen = true)}>
+    <Button class="shrink-0" onclick={() => (addModalOpen = true)}>
       <iconify-icon icon="lucide:plus"></iconify-icon>
       Add transaction
-    </Button>
-    <Button
-      variant="outline"
-      size="sm"
-      class="bg-card shrink-0 ml-auto"
-      aria-label="Export CSV"
-      onclick={exportCsv}
-    >
-      <iconify-icon icon="lucide:download"></iconify-icon>
-      <span class="hidden sm:inline">Export</span>
     </Button>
   </div>
 
@@ -1124,6 +1114,14 @@
     </Modal.Body>
 
     <Modal.Footer>
+      <Button
+        variant="outline"
+        class="w-full sm:w-auto sm:mr-auto"
+        onclick={exportCsv}
+      >
+        <iconify-icon icon="lucide:download"></iconify-icon>
+        Export CSV
+      </Button>
       <Button
         variant="outline"
         disabled={!hasActiveFilters}
