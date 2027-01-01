@@ -51,7 +51,7 @@ export const actions = {
       });
       if (!res.ok) {
         return fail(500, {
-          message: "Failed to send login email. Check RESEND_API_KEY.",
+          message: "Couldn't send the login email. Try again.",
         });
       }
     } else {

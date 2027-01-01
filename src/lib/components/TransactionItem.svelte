@@ -74,7 +74,8 @@
   {...rest}
 >
   <div
-    class="@2xl:hidden mb-3 group-last/tx:mb-0 flex flex-col rounded-xl border bg-card shadow-sm transition-colors hover:bg-muted/40 {active
+    class="@2xl:hidden mb-3 group-last/tx:mb-0 flex flex-col rounded-xl border bg-card shadow-sm transition-colors hover:bg-muted/40 {active ||
+    checked
       ? 'bg-muted'
       : ''}"
   >
@@ -117,7 +118,8 @@
   </div>
 
   <div
-    class="hidden @2xl:grid {cols} items-center gap-3 px-4 py-2.5 border border-t-0 bg-card transition-colors hover:bg-muted/40 group-first/tx:border-t group-first/tx:rounded-t-xl group-last/tx:rounded-b-xl {active
+    class="hidden @2xl:grid {cols} items-center gap-3 px-4 py-2.5 border border-t-0 bg-card transition-colors hover:bg-muted/40 group-first/tx:border-t group-first/tx:rounded-t-xl group-last/tx:rounded-b-xl {active ||
+    checked
       ? 'bg-muted'
       : ''}"
   >

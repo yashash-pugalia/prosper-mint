@@ -9,6 +9,7 @@
   import { Input } from "#lib/components/ui/input/index.js";
   import * as Item from "#lib/components/ui/item/index.js";
   import { Label } from "#lib/components/ui/label/index.js";
+  import * as NativeSelect from "#lib/components/ui/native-select/index.js";
 
   let { data, form } = $props();
 
@@ -70,14 +71,6 @@
       href: "/accounts",
     },
   ]);
-
-  function cycleTheme() {
-    const order = ["system", "light", "dark"] as const;
-    const current = (userPrefersMode.current ??
-      "system") as (typeof order)[number];
-    const next = order[(order.indexOf(current) + 1) % order.length];
-    setMode(next);
-  }
 </script>
 
 <svelte:head>
@@ -92,15 +85,7 @@
         {(data.user?.name?.[0] ?? data.user?.email?.[0] ?? "U").toUpperCase()}
       </Avatar.Fallback>
     </Avatar.Root>
-    <Button
-      variant="outline"
-      class="mt-1 rounded-full"
-      onclick={() => (editProfileOpen = true)}
-    >
-      <span>{data.user?.name || "Set your name"}</span>
-      <iconify-icon icon="lucide:chevron-right" class="text-muted-foreground"
-      ></iconify-icon>
-    </Button>
+    <p class="mt-1 font-semibold">{data.user?.name || "Set your name"}</p>
     {#if data.user?.email}
       <p
         class="text-[11px] font-medium uppercase tracking-wider text-muted-foreground"
@@ -111,7 +96,9 @@
   </div>
 
   <!-- Grouped Settings & Account Actions -->
-  <Item.Group class="bg-card rounded-xl border shadow-sm gap-0 overflow-hidden">
+  <Item.Group
+    class="bg-card rounded-xl border shadow-sm gap-0 has-data-[size=sm]:gap-0 overflow-hidden"
+  >
     <Item.Root class="rounded-none">
       {#snippet child({ props })}
         <button
@@ -143,48 +130,24 @@
     </Item.Root>
     <Item.Separator class="my-0" />
     <Item.Root class="rounded-none">
-      {#snippet child({ props })}
-        <a {...props} href="/accounts">
-          <Item.Media variant="icon">
-            <iconify-icon icon="mdi:gmail" class="text-xl"></iconify-icon>
-          </Item.Media>
-          <Item.Content>
-            <Item.Title>Gmail sync</Item.Title>
-          </Item.Content>
-          <Item.Actions>
-            <span class="text-xs text-muted-foreground truncate max-w-44">
-              {data.gmailConnections[0]?.email ?? "Not connected"}
-            </span>
-            <iconify-icon icon="lucide:chevron-right" class="text-lg"
-            ></iconify-icon>
-          </Item.Actions>
-        </a>
-      {/snippet}
-    </Item.Root>
-    <Item.Separator class="my-0" />
-    <Item.Root class="rounded-none">
-      {#snippet child({ props })}
-        <button
-          {...props}
-          type="button"
-          class="{props.class} text-left hover:bg-muted"
-          onclick={cycleTheme}
+      <Item.Media variant="icon">
+        <iconify-icon icon="lucide:contrast" class="text-xl"></iconify-icon>
+      </Item.Media>
+      <Item.Content>
+        <Item.Title>Appearance</Item.Title>
+      </Item.Content>
+      <Item.Actions>
+        <NativeSelect.Root
+          size="sm"
+          class="-my-1.5"
+          aria-label="Appearance"
+          bind:value={() => userPrefersMode.current, setMode}
         >
-          <Item.Media variant="icon">
-            <iconify-icon icon="lucide:contrast" class="text-xl"></iconify-icon>
-          </Item.Media>
-          <Item.Content>
-            <Item.Title>Appearance</Item.Title>
-          </Item.Content>
-          <Item.Actions>
-            <span class="text-xs text-muted-foreground capitalize">
-              {userPrefersMode.current ?? "system"}
-            </span>
-            <iconify-icon icon="lucide:chevron-right" class="text-lg"
-            ></iconify-icon>
-          </Item.Actions>
-        </button>
-      {/snippet}
+          <NativeSelect.Option value="system">System</NativeSelect.Option>
+          <NativeSelect.Option value="light">Light</NativeSelect.Option>
+          <NativeSelect.Option value="dark">Dark</NativeSelect.Option>
+        </NativeSelect.Root>
+      </Item.Actions>
     </Item.Root>
     <Item.Separator class="my-0" />
     <Item.Root class="rounded-none text-destructive">

@@ -377,10 +377,10 @@
     <div>
       <h1 class="text-2xl font-bold tracking-tight">Accounts</h1>
       <p class="text-xs text-muted-foreground mt-0.5">
-        Gmail sync, bank accounts, credit card cycles, and cash on hand
+        Gmail sync, bank accounts, credit cards, and cash on hand
       </p>
     </div>
-    <Button size="sm" onclick={openAddAccountFlow}>
+    <Button onclick={openAddAccountFlow}>
       <iconify-icon icon="lucide:plus"></iconify-icon>
       Add account
     </Button>
@@ -416,7 +416,7 @@
             {#if conn.status !== "active"}
               <Button
                 href="/api/gmail/connect?email={encodeURIComponent(conn.email)}"
-                size="xs"
+                size="sm"
               >
                 <iconify-icon icon="lucide:refresh-cw"></iconify-icon>
                 Reconnect
@@ -445,7 +445,7 @@
                         <Button
                           {...props}
                           variant="outline"
-                          size="xs"
+                          size="sm"
                           type="submit"
                           disabled={!data.hasAccounts || syncingId === conn.id}
                         >
@@ -470,7 +470,7 @@
             {/if}
             <Button
               variant="destructive"
-              size="xs"
+              size="sm"
               type="button"
               onclick={() =>
                 (disconnectTarget = { id: conn.id, email: conn.email })}
@@ -500,7 +500,7 @@
           {#each [{ value: "all", label: `All (${accounts.length})` }, { value: "savings", label: `Banks (${bankAccounts.length})` }, { value: "credit", label: `Cards (${creditCards.length})` }, { value: "cash", label: `Cash (${cashAccounts.length})` }] as tab}
             {@const active = accountTypeFilter === tab.value}
             <Button
-              size="xs"
+              size="sm"
               variant={active ? "default" : "ghost"}
               type="button"
               onclick={() => {
@@ -521,7 +521,7 @@
           class="bg-card rounded-xl border p-5 text-sm text-muted-foreground flex flex-wrap items-center justify-between gap-3"
         >
           <span>No accounts in this category yet.</span>
-          <Button size="xs" variant="outline" onclick={openAddAccountFlow}>
+          <Button size="sm" variant="outline" onclick={openAddAccountFlow}>
             <iconify-icon icon="lucide:plus"></iconify-icon>
             Add account
           </Button>
@@ -539,24 +539,26 @@
               type="button"
               onclick={() => selectAccount(acc.id)}
               class="relative flex flex-col justify-between w-50 p-3 rounded-xl border text-left transition-colors duration-100 shrink-0 {isSelected
-                ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                ? 'bg-muted border-primary/30 shadow-sm'
                 : 'bg-card hover:bg-muted/70'} {acc.status === 'closed' &&
               !isSelected
-                ? 'opacity-60'
+                ? 'text-muted-foreground'
                 : ''}"
             >
               <div class="flex items-center justify-between gap-2 w-full">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <BankLogo institution={acc.institution} sizeClass="w-5 h-5" />
                   <span
-                    class="text-[11px] font-medium uppercase tracking-wide text-current/70 truncate"
+                    class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground truncate"
                   >
                     {getInstitution(acc.institution)?.shortName ??
                       acc.institution}
                   </span>
                 </div>
                 {#if acc.type === "savings" || acc.type === "credit"}
-                  <span class="font-mono text-xs text-current/70 shrink-0">
+                  <span
+                    class="font-mono text-xs text-muted-foreground shrink-0"
+                  >
                     **{acc.accountNo.slice(-4)}
                   </span>
                 {/if}
@@ -570,7 +572,9 @@
                       : acc.institution)}
               </div>
               <div class="flex h-5 items-center justify-between gap-2 mt-0.5">
-                <span class="text-xs text-current/70 tabular-nums truncate">
+                <span
+                  class="text-xs text-muted-foreground tabular-nums truncate"
+                >
                   {typeLabel[acc.type] ?? acc.type} · {formatInr(acc.balance)}
                 </span>
                 {#if hasDue}
@@ -588,7 +592,7 @@
       {#if activeAccount.type === "savings"}
         <div
           class="bg-card rounded-xl border shadow-sm overflow-hidden grid grid-cols-1 sm:grid-cols-12"
-          class:opacity-60={activeAccount.status === "closed"}
+          class:text-muted-foreground={activeAccount.status === "closed"}
         >
           <div
             class="sm:col-span-6 flex flex-col justify-between border-b sm:border-b-0 sm:border-r"
@@ -621,7 +625,7 @@
                   <Button
                     type="button"
                     variant="outline"
-                    size="xs"
+                    size="sm"
                     onclick={() =>
                       activeAccount && openEditAccount(activeAccount)}
                   >
@@ -662,7 +666,7 @@
                 </span>
                 <Button
                   variant="ghost"
-                  size="xs"
+                  size="sm"
                   class="tabular-nums min-w-0 max-w-[60%]"
                   aria-label="Copy {name}: {value || '—'}"
                   onclick={() => {
@@ -736,7 +740,7 @@
                       <Button
                         type="button"
                         variant="outline"
-                        size="xs"
+                        size="sm"
                         disabled={openingPdfId === stmt.id}
                         onclick={() => openStatementPdf(stmt.id)}
                       >
@@ -780,7 +784,7 @@
                   <Button
                     type="button"
                     variant="outline"
-                    size="xs"
+                    size="sm"
                     onclick={() =>
                       activeAccount && openEditAccount(activeAccount)}
                   >
@@ -933,14 +937,12 @@
                     <Button
                       type="button"
                       variant={isPaid(cycle) ? "success" : "outline"}
-                      size="xs"
+                      size="sm"
                       onclick={() => (linkCycleId = cycle.id)}
                     >
                       {#if isPaid(cycle)}
                         <iconify-icon icon="lucide:check"></iconify-icon>
-                        Paid{linkedCount > 0
-                          ? ` · ${linkedCount} payment${linkedCount > 1 ? "s" : ""}`
-                          : ""}
+                        Paid
                       {:else if linkedCount > 0}
                         {formatInr(cycle.amountPaid)} paid · Add payment
                       {:else}
@@ -951,7 +953,7 @@
                       <Button
                         type="button"
                         variant="outline"
-                        size="xs"
+                        size="sm"
                         disabled={openingPdfId === cycle.id}
                         onclick={() => openStatementPdf(cycle.id)}
                       >
@@ -1012,7 +1014,7 @@
               <Button
                 type="button"
                 variant="outline"
-                size="xs"
+                size="sm"
                 onclick={() => activeAccount && openEditAccount(activeAccount)}
               >
                 <iconify-icon icon="lucide:pencil"></iconify-icon>
@@ -1126,8 +1128,12 @@
                 <span class="font-semibold tabular-nums">
                   {formatInr(t.amount)}
                 </span>
-                <Button type="submit" size="xs" variant="outline">
-                  {linked ? "Unlink" : "Link"}
+                <Button
+                  type="submit"
+                  size="sm"
+                  variant={linked ? "success" : "outline"}
+                >
+                  {linked ? "Linked" : "Link"}
                 </Button>
               </div>
             </form>
@@ -1634,7 +1640,7 @@
             target="_blank"
             rel="noopener noreferrer"
             variant="outline"
-            size="xs"
+            size="sm"
             class="shrink-0"
           >
             Request support
@@ -1695,7 +1701,7 @@
             </RadioGroup.Root>
 
             <div class="flex justify-center">
-              <Button href="/api/gmail/connect" variant="outline" size="xs">
+              <Button href="/api/gmail/connect" variant="outline" size="sm">
                 Choose another email
               </Button>
             </div>

@@ -230,19 +230,9 @@
 <div class="flex flex-col gap-3 sm:gap-4 py-1 sm:py-2">
   <!-- Action bar -->
   <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-    <Button size="sm" class="shrink-0" onclick={() => (addModalOpen = true)}>
+    <Button class="shrink-0" onclick={() => (addModalOpen = true)}>
       <iconify-icon icon="lucide:plus"></iconify-icon>
       Add transaction
-    </Button>
-    <Button
-      variant="outline"
-      size="sm"
-      class="bg-card shrink-0 ml-auto"
-      aria-label="Export CSV"
-      onclick={exportCsv}
-    >
-      <iconify-icon icon="lucide:download"></iconify-icon>
-      <span class="hidden sm:inline">Export</span>
     </Button>
   </div>
 
@@ -983,14 +973,10 @@
     <Modal.Body>
       <!-- Source / Accounts -->
       <div class="flex flex-col gap-2">
-        <span
-          class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-        >
-          Source
-        </span>
+        <Label>Source</Label>
         <div class="flex flex-wrap gap-1.5">
           <Button
-            size="xs"
+            size="sm"
             variant={params.accountId === "" ? "default" : "outline"}
             type="button"
             onclick={() => (params.accountId = "")}
@@ -1000,7 +986,7 @@
           {#each data.accounts as acc}
             {@const activeAcc = params.accountId === String(acc.id)}
             <Button
-              size="xs"
+              size="sm"
               variant={activeAcc ? "default" : "outline"}
               type="button"
               onclick={() =>
@@ -1019,18 +1005,14 @@
 
       <!-- Transaction Type -->
       <div class="flex flex-col gap-2">
-        <span
-          class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-        >
-          Transaction type
-        </span>
+        <Label>Transaction type</Label>
         <div class="grid grid-cols-3 gap-1 bg-muted p-1 rounded-xl">
           {#each [{ value: "income", label: "Incoming" }, { value: "expense", label: "Outgoing" }, { value: "all", label: "Both" }] as opt}
             <Button
-              size="xs"
+              size="sm"
               variant={params.filterTransactionType === opt.value
                 ? "default"
-                : "outline"}
+                : "ghost"}
               type="button"
               onclick={() => (params.filterTransactionType = opt.value)}
             >
@@ -1100,11 +1082,7 @@
 
       <!-- Quick toggles -->
       <div class="flex flex-col gap-2">
-        <span
-          class="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-        >
-          Quick filters
-        </span>
+        <Label>Quick filters</Label>
         <div class="flex flex-wrap gap-1.5">
           <Button
             variant={params.untagged === "1" ? "default" : "outline"}
@@ -1136,6 +1114,14 @@
     </Modal.Body>
 
     <Modal.Footer>
+      <Button
+        variant="outline"
+        class="w-full sm:w-auto sm:mr-auto"
+        onclick={exportCsv}
+      >
+        <iconify-icon icon="lucide:download"></iconify-icon>
+        Export CSV
+      </Button>
       <Button
         variant="outline"
         disabled={!hasActiveFilters}

@@ -295,7 +295,7 @@
               <Label
                 class="px-3 py-2.5 rounded-xl border text-left transition-colors hover:bg-muted/70 cursor-pointer {included
                   ? 'bg-muted'
-                  : 'opacity-50'}"
+                  : 'text-muted-foreground'}"
               >
                 <Checkbox
                   checked={included}
@@ -319,23 +319,21 @@
         {/if}
 
         {#if creditCards.length > 0}
-          <div
-            class="mt-auto flex items-center gap-2.5 px-3 py-2.5 rounded-xl border transition-colors hover:bg-muted/70"
-            class:bg-muted={includeCards}
-            class:opacity-50={!includeCards}
+          <Label
+            class="mt-auto px-3 py-2.5 rounded-xl border text-left transition-colors hover:bg-muted/70 cursor-pointer {includeCards
+              ? 'bg-muted'
+              : 'text-muted-foreground'}"
           >
-            <Label class="grow min-w-0 cursor-pointer">
-              <Checkbox bind:checked={includeCards} />
-              <iconify-icon icon="lucide:credit-card" class="text-xl shrink-0"
-              ></iconify-icon>
-              <span class="text-xs font-semibold">
-                CC outstanding ({creditCards.length})
-              </span>
-            </Label>
-            <Button variant="link" size="sm" href="/accounts" class="shrink-0">
+            <Checkbox bind:checked={includeCards} />
+            <iconify-icon icon="lucide:credit-card" class="text-xl shrink-0"
+            ></iconify-icon>
+            <span class="grow min-w-0 text-xs font-semibold truncate">
+              CC outstanding ({creditCards.length})
+            </span>
+            <span class="text-sm font-semibold tabular-nums shrink-0">
               -{formatInr(totalCardOwed)}
-            </Button>
-          </div>
+            </span>
+          </Label>
         {/if}
       </div>
 
