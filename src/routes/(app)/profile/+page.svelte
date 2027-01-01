@@ -347,11 +347,13 @@
                 </Item.Description>
               {/if}
             </Item.Content>
-            {#if conn.status !== "active"}
-              <Item.Actions>
-                <Badge variant="destructive">{conn.status}</Badge>
-              </Item.Actions>
-            {/if}
+            <Item.Actions>
+              <Badge
+                variant={conn.status === "active" ? "success" : "destructive"}
+              >
+                {conn.status}
+              </Badge>
+            </Item.Actions>
             <Item.Footer class="grid grid-cols-2">
               {#if conn.status !== "active"}
                 <Button
