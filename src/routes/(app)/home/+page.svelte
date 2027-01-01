@@ -320,11 +320,11 @@
 
         {#if creditCards.length > 0}
           <div
-            class="mt-auto flex items-center gap-2.5 px-3 py-2.5 rounded-xl border transition-colors hover:bg-muted/70"
+            class="mt-auto flex items-center rounded-xl border transition-colors hover:bg-muted/70"
             class:bg-muted={includeCards}
             class:text-muted-foreground={!includeCards}
           >
-            <Label class="grow min-w-0 cursor-pointer">
+            <Label class="grow min-w-0 self-stretch px-3 cursor-pointer">
               <Checkbox bind:checked={includeCards} />
               <iconify-icon icon="lucide:credit-card" class="text-xl shrink-0"
               ></iconify-icon>
@@ -336,7 +336,10 @@
               variant="link"
               size="sm"
               href="/accounts"
-              class={["shrink-0", !includeCards && "text-muted-foreground"]}
+              class={[
+                "shrink-0 my-2.5 mr-3",
+                !includeCards && "text-muted-foreground",
+              ]}
             >
               -{formatInr(totalCardOwed)}
             </Button>
