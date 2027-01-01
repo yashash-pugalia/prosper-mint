@@ -315,7 +315,15 @@
 </Modal.Root>
 
 <Modal.Root bind:open={emailsOpen}>
-  <Modal.Content>
+  <!-- Focus the modal, not Sync, which would open looking selected. -->
+  <Modal.Content
+    id="connected-emails"
+    class="outline-hidden"
+    onOpenAutoFocus={(e) => {
+      e.preventDefault();
+      document.getElementById("connected-emails")?.focus();
+    }}
+  >
     <Modal.Header>
       <Modal.Title>Connected emails</Modal.Title>
       <Modal.Description>
@@ -328,20 +336,23 @@
       <Modal.Body>
         {#each data.gmailConnections as conn (conn.id)}
           <Item.Root variant="outline">
+            <Item.Media variant="icon">
+              <iconify-icon icon="mdi:gmail" class="text-xl"></iconify-icon>
+            </Item.Media>
             <Item.Content class="min-w-0">
               <Item.Title class="break-all">{conn.email}</Item.Title>
-              <Item.Description class="flex items-center gap-2">
-                <Badge
-                  variant={conn.status === "active" ? "success" : "destructive"}
-                >
-                  {conn.status}
-                </Badge>
-                {#if conn.lastSyncedAt}
+              {#if conn.lastSyncedAt}
+                <Item.Description>
                   Synced {formatDate(conn.lastSyncedAt)}
-                {/if}
-              </Item.Description>
+                </Item.Description>
+              {/if}
             </Item.Content>
-            <Item.Footer class="justify-end">
+            {#if conn.status !== "active"}
+              <Item.Actions>
+                <Badge variant="destructive">{conn.status}</Badge>
+              </Item.Actions>
+            {/if}
+            <Item.Footer class="grid grid-cols-2">
               {#if conn.status !== "active"}
                 <Button
                   href="/api/gmail/connect?email={encodeURIComponent(
@@ -354,6 +365,7 @@
                 </Button>
               {:else}
                 <form
+                  class="grid"
                   action="?/sync"
                   method="post"
                   use:enhance={() => {
@@ -369,10 +381,7 @@
                   <input type="hidden" name="connectionId" value={conn.id} />
                   <Tooltip.Root disabled={canSync}>
                     <Tooltip.Trigger>
-                      {#snippet child({ props })}<span
-                          {...props}
-                          class="inline-flex"
-                        >
+                      {#snippet child({ props })}<span {...props} class="grid">
                           <Button
                             {...props}
                             variant="outline"
@@ -414,8 +423,14 @@
       </Modal.Body>
     {/if}
     <Modal.Footer>
-      <Button href="/api/gmail/connect">
-        <iconify-icon icon="mdi:gmail"></iconify-icon>
+      <Button
+        href="/api/gmail/connect"
+        variant={data.gmailConnections.length > 0 ? "outline" : "default"}
+        class="w-full"
+      >
+        <iconify-icon
+          icon={data.gmailConnections.length > 0 ? "lucide:plus" : "mdi:gmail"}
+        ></iconify-icon>
         {data.gmailConnections.length > 0
           ? "Connect another email"
           : "Connect Gmail"}
