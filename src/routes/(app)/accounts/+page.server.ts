@@ -26,10 +26,10 @@ import {
   dropGmailGrant,
   extractPdfText,
   fetchPdfAttachment,
+  findGmailConnection,
   getValidAccessToken,
   heldGmailGrant,
   moveGmailConnection,
-  revokeGmailAccess,
   searchGmailMessages,
   withGmailToken,
 } from "#lib/server/gmail.ts";
@@ -66,7 +66,6 @@ import {
 import {
   findOrCreateStatementAccount,
   persistStatementRecordAndPdf,
-  syncConnection,
 } from "#lib/server/statementSync.ts";
 
 type DiscoveredStatementFields = {
@@ -94,29 +93,6 @@ function lockedStatementItem(email: GmailEmailSummary) {
     label: statementEmailLabel(institution, type, email),
     hint: getPdfPasswordHint(institution, type),
   };
-}
-
-async function findGmailConnection(userId: number, connectionId: number) {
-  const [connection] = connectionId
-    ? await db
-        .select()
-        .from(gmailConnectionTable)
-        .where(
-          and(
-            eq(gmailConnectionTable.id, connectionId),
-            eq(gmailConnectionTable.userId, userId),
-          ),
-        )
-    : await db
-        .select()
-        .from(gmailConnectionTable)
-        .where(
-          and(
-            eq(gmailConnectionTable.userId, userId),
-            eq(gmailConnectionTable.status, "active"),
-          ),
-        );
-  return connection ?? null;
 }
 
 async function resolveUnlockProfile(
@@ -151,7 +127,6 @@ export const load = async ({ locals, cookies }) => {
       gmailConnections: [],
       accountTransactions: [],
       cardCycles: [],
-      hasAccounts: false,
       pendingGmail: null,
     };
 
@@ -176,81 +151,65 @@ export const load = async ({ locals, cookies }) => {
     .as("ranked");
 
   // One parallel batch: statements filter on accounts through a subquery instead of waiting for the account ids first.
-  const [
-    accounts,
-    gmailConnections,
-    hasStatementAccounts,
-    accountTransactions,
-    cardCycles,
-  ] = await Promise.all([
-    loadAccounts(userId),
-    db
-      .select({
-        id: gmailConnectionTable.id,
-        email: gmailConnectionTable.email,
-        status: gmailConnectionTable.status,
-        lastSyncedAt: gmailConnectionTable.lastSyncedAt,
-      })
-      .from(gmailConnectionTable)
-      .where(eq(gmailConnectionTable.userId, userId)),
-    db
-      .select({ id: accountTable.id })
-      .from(accountTable)
-      .where(
-        and(
-          eq(accountTable.userId, userId),
-          inArray(accountTable.type, ["savings", "credit"]),
-        ),
-      )
-      .limit(1),
-    // Not the whole history: the latest 5 per account (the list), 'Credit Bill' and linked rows
-    // (payment matching).
-    db
-      .select({
-        id: ranked.id,
-        accountId: ranked.accountId,
-        amount: ranked.amount,
-        createdAt: ranked.createdAt,
-        merchant: ranked.merchant,
-        notes: ranked.notes,
-        tag: ranked.tag,
-        excludeFromCashflow: ranked.excludeFromCashflow,
-        linkedStatementId: ranked.linkedStatementId,
-      })
-      .from(ranked)
-      .where(
-        or(
-          lte(ranked.rank, 5),
-          eq(ranked.tag, "Credit Bill"),
-          isNotNull(ranked.linkedStatementId),
-        ),
-      )
-      .orderBy(desc(ranked.createdAt)),
-    db
-      .select()
-      .from(accountStatementTable)
-      .where(
-        and(
-          eq(accountStatementTable.userId, userId),
-          inArray(
-            accountStatementTable.accountId,
-            db
-              .select({ id: accountTable.id })
-              .from(accountTable)
-              .where(
-                and(
-                  eq(accountTable.userId, userId),
-                  inArray(accountTable.type, ["savings", "credit"]),
-                ),
-              ),
+  const [accounts, gmailConnections, accountTransactions, cardCycles] =
+    await Promise.all([
+      loadAccounts(userId),
+      db
+        .select({
+          id: gmailConnectionTable.id,
+          email: gmailConnectionTable.email,
+          status: gmailConnectionTable.status,
+        })
+        .from(gmailConnectionTable)
+        .where(eq(gmailConnectionTable.userId, userId)),
+      // Not the whole history: the latest 5 per account (the list), 'Credit Bill' and linked rows
+      // (payment matching).
+      db
+        .select({
+          id: ranked.id,
+          accountId: ranked.accountId,
+          amount: ranked.amount,
+          createdAt: ranked.createdAt,
+          merchant: ranked.merchant,
+          notes: ranked.notes,
+          tag: ranked.tag,
+          excludeFromCashflow: ranked.excludeFromCashflow,
+          linkedStatementId: ranked.linkedStatementId,
+        })
+        .from(ranked)
+        .where(
+          or(
+            lte(ranked.rank, 5),
+            eq(ranked.tag, "Credit Bill"),
+            isNotNull(ranked.linkedStatementId),
           ),
+        )
+        .orderBy(desc(ranked.createdAt)),
+      db
+        .select()
+        .from(accountStatementTable)
+        .where(
+          and(
+            eq(accountStatementTable.userId, userId),
+            inArray(
+              accountStatementTable.accountId,
+              db
+                .select({ id: accountTable.id })
+                .from(accountTable)
+                .where(
+                  and(
+                    eq(accountTable.userId, userId),
+                    inArray(accountTable.type, ["savings", "credit"]),
+                  ),
+                ),
+            ),
+          ),
+        )
+        .orderBy(
+          desc(accountStatementTable.periodEnd),
+          desc(accountStatementTable.id),
         ),
-      )
-      .orderBy(
-        desc(accountStatementTable.periodEnd),
-        desc(accountStatementTable.id),
-      ),
-  ]);
+    ]);
 
   // shortcut: assumes no missing statements in between, so a gap widens the range; parse it from the PDF if that matters.
   const prevEnd = new Map<number, string>();
@@ -266,7 +225,6 @@ export const load = async ({ locals, cookies }) => {
     gmailConnections,
     accountTransactions,
     cardCycles,
-    hasAccounts: hasStatementAccounts.length > 0,
     pendingGmail: heldGmailGrant(cookies, userId)?.email ?? null,
   };
 };
@@ -499,108 +457,6 @@ export const actions = {
 
   cancelMoveGmail: async ({ cookies }) => {
     dropGmailGrant(cookies);
-  },
-
-  disconnectGmail: async ({ request, locals }) => {
-    const userId = locals.user?.id;
-    if (!userId) return fail(401, { message: "Unauthorized" });
-
-    const formData = await request.formData();
-    const connectionId = Number(formData.get("connectionId"));
-    if (!connectionId)
-      return fail(400, { message: "Gmail connection ID is required." });
-
-    try {
-      const removed = await db
-        .delete(gmailConnectionTable)
-        .where(
-          and(
-            eq(gmailConnectionTable.id, connectionId),
-            eq(gmailConnectionTable.userId, userId),
-          ),
-        )
-        .returning();
-      await revokeGmailAccess(removed);
-      return { message: "Gmail disconnected" };
-    } catch (e) {
-      return fail(500, { message: `Error disconnecting Gmail: ${e}` });
-    }
-  },
-
-  sync: async ({ request, locals, url }) => {
-    const userId = locals.user?.id;
-    if (!userId) return fail(401, { message: "Unauthorized" });
-    const [addedAccount] = await db
-      .select({ id: accountTable.id })
-      .from(accountTable)
-      .where(
-        and(
-          eq(accountTable.userId, userId),
-          inArray(accountTable.type, ["savings", "credit"]),
-        ),
-      )
-      .limit(1);
-    if (!addedAccount) return { message: "Please add an account first." };
-
-    const formData = await request.formData();
-    const connection = await findGmailConnection(
-      userId,
-      Number(formData.get("connectionId")),
-    );
-    if (!connection)
-      return fail(404, { message: "No active Gmail connection found." });
-
-    const { statements, alerts } = await syncConnection({
-      connection,
-      user: {
-        id: userId,
-        name: locals.user?.name ?? null,
-        dob: locals.user?.dob ?? null,
-        phone: locals.user?.phone ?? null,
-      },
-      origin: url.origin,
-    });
-    const stmtsRes =
-      statements.status === "fulfilled" ? statements.value : null;
-    const stmtsErr =
-      statements.status === "rejected" ? statements.reason : null;
-    const alertsRes = alerts.status === "fulfilled" ? alerts.value : null;
-    const alertsErr = alerts.status === "rejected" ? alerts.reason : null;
-
-    if (stmtsErr && alertsErr) {
-      return fail(500, {
-        message: `Sync failed: ${alertsErr}; ${stmtsErr}`,
-      });
-    }
-
-    const parts: string[] = [];
-    if (alertsRes) {
-      parts.push(`${alertsRes.insertedCount} alert txn(s)`);
-      if (alertsRes.failedToLoad)
-        parts.push(`${alertsRes.failedToLoad} alert email(s) failed to load`);
-      if (alertsRes.unmatched)
-        parts.push(
-          `${alertsRes.unmatched} alerts skipped for unadded accounts`,
-        );
-    } else if (alertsErr) {
-      parts.push(`alerts failed (${alertsErr})`);
-    }
-
-    if (stmtsRes) {
-      parts.push(`${stmtsRes.saved} statement PDF(s)`);
-      if (stmtsRes.backfilled) parts.push(`${stmtsRes.backfilled} backfilled`);
-      if (stmtsRes.importedTxns)
-        parts.push(`${stmtsRes.importedTxns} statement txn(s)`);
-      if (stmtsRes.locked) parts.push(`${stmtsRes.locked} password-locked`);
-      if (stmtsRes.unmatched)
-        parts.push(
-          `${stmtsRes.unmatched} statements skipped for unadded accounts`,
-        );
-    } else if (stmtsErr) {
-      parts.push(`statements failed (${stmtsErr})`);
-    }
-
-    return { message: `Synced: ${parts.join(", ")}.` };
   },
 
   uploadPdf: async ({ request, locals }) => {
