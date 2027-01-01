@@ -347,7 +347,7 @@
                 </Item.Description>
               {/if}
             </Item.Content>
-            <Item.Actions>
+            <Item.Actions class="self-start">
               <Badge
                 variant={conn.status === "active" ? "success" : "destructive"}
               >
