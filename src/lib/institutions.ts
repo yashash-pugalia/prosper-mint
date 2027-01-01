@@ -63,7 +63,7 @@ const sbiRule: PasswordRule = (ctx) => [
     : []),
 ];
 
-export const INSTITUTIONS: Record<string, Institution> = {
+const REGISTRY = {
   "AMERICAN EXPRESS": {
     name: "American Express",
     match: ["AMERICAN EXPRESS", "AMEX"],
@@ -158,6 +158,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
     logo: "/institution-logos/indusind-bank.png",
     credit: {
       statementSender: "creditcard.estatements@indusind.com",
+      txAlertSender: "transactionalert@indusind.com",
       pdfPassword: nameDobRule,
       pdfPasswordHint:
         "First 4 letters of your name + DDMM of your date of birth.",
@@ -169,6 +170,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
     logo: "/institution-logos/dcb-bank.png",
     savings: {
       statementSender: "bankstatement@dcb.bank.in",
+      txAlertSender: "alerts@dcb.bank.in",
       pdfPasswordHint:
         "Your password is your Customer ID or 10-digit PAN in uppercase.",
     },
@@ -312,13 +314,17 @@ export const INSTITUTIONS: Record<string, Institution> = {
     match: ["UNION BANK OF INDIA"],
     logo: "/institution-logos/union-bank-of-india.png",
   },
-};
+} satisfies Record<string, Institution>;
 
-/** Keys are plain strings (the DB values); a typo in a key is not caught by the compiler. */
-export type InstitutionKey = string;
+export type InstitutionKey = keyof typeof REGISTRY;
+
+export const INSTITUTIONS: Record<InstitutionKey, Institution> = REGISTRY;
 
 export function getInstitution(key?: string | null): Institution | undefined {
-  return key ? INSTITUTIONS[key.toUpperCase().trim()] : undefined;
+  // DB strings may not be a known key, hence the optional result.
+  return key
+    ? INSTITUTIONS[key.toUpperCase().trim() as InstitutionKey]
+    : undefined;
 }
 
 /** Finds the institution whose `match` text appears in a sender email/name or PDF text. */
@@ -332,7 +338,7 @@ export function inferInstitution(text: string): InstitutionKey | null {
 
 /** Exact sender address for an institution + account type, or undefined while unknown. */
 export function senderFor<E extends "statementSender" | "txAlertSender">(
-  institution: string,
+  institution: InstitutionKey,
   type: AccountKind,
   email: E,
 ): KindConfig[E] {
@@ -352,7 +358,9 @@ export function passwordRuleFor(
 }
 
 /** Gmail query for the statement PDFs of the given institutions (both account types). */
-export function statementProviderQuery(...institutions: string[]): string {
+export function statementProviderQuery(
+  ...institutions: InstitutionKey[]
+): string {
   const senders = institutions.flatMap((i) =>
     (["savings", "credit"] as const).map((t) =>
       senderFor(i, t, "statementSender"),
@@ -374,7 +382,7 @@ export const STATEMENT_PROVIDERS = Object.entries(INSTITUTIONS)
             label: inst.name,
             supports: kinds as string[],
             beta: kinds.filter((t) => inst[t]?.beta) as string[],
-            query: statementProviderQuery(id),
+            query: statementProviderQuery(id as InstitutionKey),
           },
         ]
       : [];
@@ -383,5 +391,5 @@ export const STATEMENT_PROVIDERS = Object.entries(INSTITUTIONS)
 
 /** "All" option: every provider's senders, not a loose domain match that catches bounce notices. */
 export const ALL_STATEMENTS_QUERY = statementProviderQuery(
-  ...STATEMENT_PROVIDERS.map((p) => p.id),
+  ...STATEMENT_PROVIDERS.map((p) => p.id as InstitutionKey),
 );

@@ -166,6 +166,25 @@ function parseHdfcCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
   });
 }
 
+/** HDFC credit card merchant refunds ("transaction reversal"), from alerts@hdfcbank.bank.in. */
+function parseHdfcCreditRefundAlert(input: AlertInput): ParsedTxAlert | null {
+  const m = squash(input.body).match(
+    new RegExp(
+      `transaction reversal of ${AMT} has been initiated to your HDFC Bank Credit Card ending (\\d{4}) From Merchant: (.+?) Date Time: (\\d{1,2}) (\\w{3}),? (\\d{4}) at (\\d{2}:\\d{2}:\\d{2})`,
+      "i",
+    ),
+  );
+  if (!m) return null;
+  return build(input, {
+    accountType: "credit",
+    institution: "HDFC BANK",
+    last4: m[2],
+    amount: num(m[1]),
+    merchant: m[3],
+    date: alertDate(monthDay(m[5], m[4], m[6]), input.dateHeader, m[7]),
+  });
+}
+
 /** Amex "Your transaction update" card alerts, from donotreply@communication.americanexpress.co.in. */
 function parseAmexCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
   const text = squash(input.body);
@@ -348,12 +367,64 @@ const isFrom = (from: string, addresses: string | string[] = []) =>
         from.includes(`<${a.toLowerCase()}>`),
     );
 
+/** IndusInd credit card debits, from transactionalert@indusind.com. */
+function parseIndusIndCreditTxAlert(input: AlertInput): ParsedTxAlert | null {
+  const m = squash(input.body).match(
+    new RegExp(
+      `IndusInd Bank Credit Card ending (\\d{4}) for INR ${NUM} on ${DMY.source} (\\d{1,2}:\\d{2}:\\d{2} [ap]m) at (.+?) is Approved`,
+      "i",
+    ),
+  );
+  if (!m) return null;
+  return build(input, {
+    accountType: "credit",
+    institution: "INDUSIND BANK",
+    last4: m[1],
+    amount: -num(m[2]),
+    merchant: m[7],
+    date: alertDate(
+      { d: m[3], m: m[4], y: m[5] },
+      input.dateHeader,
+      time24(m[6]),
+    ),
+  });
+}
+
+/** DCB savings account credits and debits, from alerts@dcb.bank.in. */
+// shortcut: the debit wording is assumed (only a credit sample seen), fix it against a real debit alert.
+function parseDcbAccountTxAlert(input: AlertInput): ParsedTxAlert | null {
+  const m = squash(input.body).match(
+    new RegExp(
+      `account number \\**(\\d{4}) is (credited|debited) (?:by|for|with) INR ${NUM} on ${DMY.source} (\\d{1,2}:\\d{2}:\\d{2} [ap]m) IST ?\\. Available Bal is INR ${NUM}`,
+      "i",
+    ),
+  );
+  if (!m) return null;
+  return {
+    ...build(input, {
+      accountType: "savings",
+      institution: "DCB BANK",
+      last4: m[1],
+      amount: m[2].toLowerCase() === "debited" ? -num(m[3]) : num(m[3]),
+      merchant: "", // the alert names no counterparty
+      date: alertDate(
+        { d: m[4], m: m[5], y: m[6] },
+        input.dateHeader,
+        time24(m[7]),
+      ),
+    }),
+    availableBalance: num(m[8]),
+  };
+}
+
 /** Routes by exact sender address (from the institutions registry); a sender with no parser here yields null (not synced). */
 export function parseTxAlertEmail(input: AlertInput): ParsedTxAlert | null {
   const from = input.from.toLowerCase();
+  // If this chain gets edited: it could be a list of [InstitutionKey, AccountKind, parser] that the router loops over,
+  // with IDFC, SBI and HDFC wrapped in one function each that tries both formats.
   if (isFrom(from, senderFor("HDFC BANK", "credit", "txAlertSender"))) {
     return /credit card/i.test(input.body)
-      ? parseHdfcCreditTxAlert(input)
+      ? (parseHdfcCreditTxAlert(input) ?? parseHdfcCreditRefundAlert(input))
       : parseHdfcSavingsTxAlert(input);
   }
   if (isFrom(from, senderFor("AMERICAN EXPRESS", "credit", "txAlertSender"))) {
@@ -372,6 +443,12 @@ export function parseTxAlertEmail(input: AlertInput): ParsedTxAlert | null {
     isFrom(from, senderFor("STATE BANK OF INDIA", "savings", "txAlertSender"))
   ) {
     return parseSbiDebitCardTxAlert(input) ?? parseSbiAccountTxAlert(input);
+  }
+  if (isFrom(from, senderFor("INDUSIND BANK", "credit", "txAlertSender"))) {
+    return parseIndusIndCreditTxAlert(input);
+  }
+  if (isFrom(from, senderFor("DCB BANK", "savings", "txAlertSender"))) {
+    return parseDcbAccountTxAlert(input);
   }
   return null;
 }
