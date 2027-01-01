@@ -1,7 +1,11 @@
 import { and, eq, gte, inArray, like, lte, max } from "drizzle-orm";
 import { addDays, indiaDate, indiaDayStart } from "#lib/dates.ts";
 import { inferInstitution } from "#lib/institutions.ts";
-import { type AccountKind, senderFor } from "#lib/institutions.ts";
+import {
+  type AccountKind,
+  type InstitutionKey,
+  senderFor,
+} from "#lib/institutions.ts";
 import { moveBalance, resetToStatement } from "./accounts";
 import { encryptSecret } from "./crypto";
 import { db } from "./db";
@@ -52,7 +56,7 @@ export function senderAddresses(
       accounts.flatMap(
         (a) =>
           senderFor(
-            a.institution,
+            a.institution as InstitutionKey,
             a.type as AccountKind,
             kind === "statement" ? "statementSender" : "txAlertSender",
           ) ?? [],

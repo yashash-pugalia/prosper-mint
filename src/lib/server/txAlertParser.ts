@@ -420,6 +420,8 @@ function parseDcbAccountTxAlert(input: AlertInput): ParsedTxAlert | null {
 /** Routes by exact sender address (from the institutions registry); a sender with no parser here yields null (not synced). */
 export function parseTxAlertEmail(input: AlertInput): ParsedTxAlert | null {
   const from = input.from.toLowerCase();
+  // If this chain gets edited: it could be a list of [InstitutionKey, AccountKind, parser] that the router loops over,
+  // with IDFC, SBI and HDFC wrapped in one function each that tries both formats.
   if (isFrom(from, senderFor("HDFC BANK", "credit", "txAlertSender"))) {
     return /credit card/i.test(input.body)
       ? (parseHdfcCreditTxAlert(input) ?? parseHdfcCreditRefundAlert(input))
