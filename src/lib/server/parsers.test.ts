@@ -453,7 +453,7 @@ test("parses IndusInd card, DCB account and HDFC card refund email alerts", () =
   assert.equal(credit?.accountType, "savings");
   assert.equal(credit?.last4, "2403");
   assert.equal(credit?.amount, 23);
-  assert.equal(credit?.merchant, null);
+  assert.equal(credit?.merchant, "");
   assert.equal(credit?.availableBalance, 5023);
   assert.equal(credit?.date.toISOString(), "2026-12-31T22:06:52.000Z");
   assert.equal(dcb("debited")?.amount, -23);

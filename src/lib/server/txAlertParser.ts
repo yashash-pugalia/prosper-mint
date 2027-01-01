@@ -7,7 +7,7 @@ export interface ParsedTxAlert {
   institution: InstitutionKey;
   last4: string;
   amount: number; // negative = debit, positive = credit
-  merchant: string | null; // null when the bank names no counterparty
+  merchant: string;
   tag: string | null;
   excludeFromCashflow: boolean;
   date: Date;
@@ -67,10 +67,7 @@ function build(
     date: Date;
   },
 ): ParsedTxAlert {
-  const meta = inferTransactionMeta(
-    `${a.merchant ?? ""} ${input.subject}`,
-    a.amount,
-  );
+  const meta = inferTransactionMeta(`${a.merchant} ${input.subject}`, a.amount);
   return {
     ...a,
     tag: meta.tag,
@@ -409,7 +406,7 @@ function parseDcbAccountTxAlert(input: AlertInput): ParsedTxAlert | null {
       institution: "DCB BANK",
       last4: m[1],
       amount: m[2].toLowerCase() === "debited" ? -num(m[3]) : num(m[3]),
-      merchant: null,
+      merchant: "", // the alert names no counterparty
       date: alertDate(
         { d: m[4], m: m[5], y: m[6] },
         input.dateHeader,
