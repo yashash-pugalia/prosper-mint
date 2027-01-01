@@ -431,6 +431,44 @@ test("parses SBI savings account credit and debit email alerts", () => {
   assert.equal(debit?.merchant, "NACH");
 });
 
+test("parses IndusInd card, DCB account and HDFC card refund email alerts", () => {
+  const indus = parseTxAlertEmail({
+    from: '"transactionalert@indusind.com" <transactionalert@indusind.com>',
+    subject: "Transaction Alert - IndusInd Bank Credit Card",
+    body: "The transaction on your IndusInd Bank Credit Card ending 0327 for INR 2.00 on 01-01-2027 01:35:50 pm at Tfs Yamuna Airport Serv is Approved. Available Limit: INR 177,997.88.",
+  });
+  assert.equal(indus?.accountType, "credit");
+  assert.equal(indus?.last4, "0327");
+  assert.equal(indus?.amount, -2);
+  assert.equal(indus?.merchant, "Tfs Yamuna Airport Serv");
+  assert.equal(indus?.date.toISOString(), "2027-01-01T08:05:50.000Z");
+
+  const dcb = (verb: string) =>
+    parseTxAlertEmail({
+      from: "alerts@dcb.bank.in",
+      subject: "DCB Bank email alert: Account credit intimation",
+      body: `Your account number ***2403 is ${verb} by INR 23.00 on 01-01-2027 03:36:52 AM IST . Available Bal is INR 5023 For clarification please contact DCB`,
+    });
+  const credit = dcb("credited");
+  assert.equal(credit?.accountType, "savings");
+  assert.equal(credit?.last4, "2403");
+  assert.equal(credit?.amount, 23);
+  assert.equal(credit?.merchant, null);
+  assert.equal(credit?.availableBalance, 5023);
+  assert.equal(credit?.date.toISOString(), "2026-12-31T22:06:52.000Z");
+  assert.equal(dcb("debited")?.amount, -23);
+
+  const refund = parseTxAlertEmail({
+    from: "HDFC Bank InstaAlerts <alerts@hdfcbank.bank.in>",
+    subject: "A refund was processed to your Credit Card from the merchant",
+    body: "A transaction reversal of Rs. 279.65 has been initiated to your HDFC Bank Credit Card ending 1322 From Merchant: UBER INDIA SYSTEMS Date Time: 01 Jan, 2027 at 21:18:48 Please allow up to 48 hours",
+  });
+  assert.equal(refund?.last4, "1322");
+  assert.equal(refund?.amount, 279.65);
+  assert.equal(refund?.merchant, "UBER INDIA SYSTEMS");
+  assert.equal(refund?.date.toISOString(), "2027-01-01T15:48:48.000Z");
+});
+
 test("parses SBI YONO savings account statement and generates SBI mobile+DOB password", () => {
   const pwds = getCandidatePdfPasswords({
     name: "Asha Sharma",

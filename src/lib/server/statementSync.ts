@@ -326,7 +326,8 @@ export async function persistStatementRecordAndPdf(opts: {
           (alert) =>
             indiaDate(alert.createdAt) === indiaDate(new Date(t.date)) &&
             Math.round(alert.amount * 100) === Math.round(t.amount * 100) &&
-            sameMerchant(alert.merchant, t.merchant),
+            // An alert with no counterparty matches on day and amount alone.
+            (!alert.merchant || sameMerchant(alert.merchant, t.merchant)),
         );
         if (alertIndex >= 0) {
           const [alert] = alerts.splice(alertIndex, 1);

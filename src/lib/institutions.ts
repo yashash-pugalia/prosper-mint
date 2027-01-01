@@ -158,6 +158,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
     logo: "/institution-logos/indusind-bank.png",
     credit: {
       statementSender: "creditcard.estatements@indusind.com",
+      txAlertSender: "transactionalert@indusind.com",
       pdfPassword: nameDobRule,
       pdfPasswordHint:
         "First 4 letters of your name + DDMM of your date of birth.",
@@ -169,6 +170,7 @@ export const INSTITUTIONS: Record<string, Institution> = {
     logo: "/institution-logos/dcb-bank.png",
     savings: {
       statementSender: "bankstatement@dcb.bank.in",
+      txAlertSender: "alerts@dcb.bank.in",
       pdfPasswordHint:
         "Your password is your Customer ID or 10-digit PAN in uppercase.",
     },
