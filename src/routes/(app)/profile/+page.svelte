@@ -354,7 +354,7 @@
                 {conn.status}
               </Badge>
             </Item.Actions>
-            <Item.Footer class="grid grid-cols-2">
+            <Item.Footer class="justify-end">
               {#if conn.status !== "active"}
                 <Button
                   href="/api/gmail/connect?email={encodeURIComponent(
@@ -367,7 +367,6 @@
                 </Button>
               {:else}
                 <form
-                  class="grid"
                   action="?/sync"
                   method="post"
                   use:enhance={() => {
@@ -383,7 +382,10 @@
                   <input type="hidden" name="connectionId" value={conn.id} />
                   <Tooltip.Root disabled={canSync}>
                     <Tooltip.Trigger>
-                      {#snippet child({ props })}<span {...props} class="grid">
+                      {#snippet child({ props })}<span
+                          {...props}
+                          class="inline-flex"
+                        >
                           <Button
                             {...props}
                             variant="outline"
