@@ -25,12 +25,12 @@ Personal finance tracker for Indian bank accounts and credit cards. It imports s
 | ---------------- | --------------------------- | -------------------- |
 | American Express | –                           | Credit card          |
 | Axis             | Credit card                 | –                    |
-| DCB              | Savings                     | –                    |
+| DCB              | Savings                     | Savings              |
 | Federal          | Credit card (beta)          | –                    |
 | HDFC             | Credit card, savings (beta) | Credit card, savings |
 | ICICI            | Credit card                 | Credit card          |
 | IDFC FIRST       | Credit card                 | Credit card          |
-| IndusInd         | Credit card                 | –                    |
+| IndusInd         | Credit card                 | Credit card          |
 | Kotak            | Credit card                 | –                    |
 | SBI              | Savings, credit card (beta) | Savings              |
 | Yes              | Credit card (beta)          | Credit card          |
