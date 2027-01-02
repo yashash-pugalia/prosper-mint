@@ -452,3 +452,20 @@ export function parseTxAlertEmail(input: AlertInput): ParsedTxAlert | null {
   }
   return null;
 }
+
+function sameMerchant(a: string | null, b: string): boolean {
+  const left = a?.toLowerCase().replace(/[^a-z0-9]/g, "") ?? "";
+  const right = b.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return (
+    left.length >= 4 &&
+    right.length >= 4 &&
+    (left.includes(right) || right.includes(left))
+  );
+}
+
+/** Whether a statement row is the same payment as an alert of that day and amount. */
+export function samePayee(alert: string | null, statement: string): boolean {
+  // Nothing to compare: no name, a UPI id, or IDFC's nameless refund.
+  if (!alert || alert.includes("@") || alert === "Refund") return true;
+  return sameMerchant(alert, statement);
+}

@@ -39,7 +39,7 @@ import {
   statementEmailLabel,
 } from "./statementParser";
 import { syncFailures } from "./syncFailures";
-import { parseTxAlertEmail } from "./txAlertParser";
+import { parseTxAlertEmail, samePayee } from "./txAlertParser";
 
 test("parses HDFC Millennia credit card statement with due dates, productName, and auto-tags", () => {
   const text = `
@@ -1407,4 +1407,11 @@ Credit Limit   (Including cash)   Available Credit   (Including cash)
     parsed.transactions.map((t) => t.amount),
     [-2, 2],
   );
+});
+
+test("matches an alert that names no payee to the statement row", () => {
+  assert.ok(samePayee("**1ab2@bank", "UPI-SAMPLE PERSON"));
+  assert.ok(samePayee("Refund", "SAMPLE STORE, CITY"));
+  assert.ok(samePayee("SAMPLE STORE", "SAMPLE STORE, CITY"));
+  assert.ok(!samePayee("OTHER SHOP", "SAMPLE STORE, CITY"));
 });
