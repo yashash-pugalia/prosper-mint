@@ -42,6 +42,7 @@ import {
   parseStatementPdf,
 } from "./statementParser";
 import { describeError } from "./syncFailures";
+import { samePayee } from "./txAlertParser";
 
 export const DEFAULT_STATEMENT_QUERY =
   "from:(bank.in) has:attachment filename:pdf newer_than:90d";
@@ -73,16 +74,6 @@ function statementQuery(accounts: AccountRow[], fallback: string): string {
 }
 
 type AccountRow = typeof accountTable.$inferSelect;
-
-function sameMerchant(a: string | null, b: string): boolean {
-  const left = a?.toLowerCase().replace(/[^a-z0-9]/g, "") ?? "";
-  const right = b.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return (
-    left.length >= 4 &&
-    right.length >= 4 &&
-    (left.includes(right) || right.includes(left))
-  );
-}
 
 function findMatchingStatementAccount(
   item: ParsedAccountCandidate,
@@ -330,8 +321,7 @@ export async function persistStatementRecordAndPdf(opts: {
           (alert) =>
             indiaDate(alert.createdAt) === indiaDate(new Date(t.date)) &&
             Math.round(alert.amount * 100) === Math.round(t.amount * 100) &&
-            // An alert with no counterparty matches on day and amount alone.
-            (!alert.merchant || sameMerchant(alert.merchant, t.merchant)),
+            samePayee(alert.merchant, t.merchant),
         );
         if (alertIndex >= 0) {
           const [alert] = alerts.splice(alertIndex, 1);
