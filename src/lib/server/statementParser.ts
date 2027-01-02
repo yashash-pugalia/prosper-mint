@@ -384,13 +384,13 @@ export function parseAxisCreditCardStatement(
   const accountNo = cardMatch[1];
 
   const summaryMatch = text.match(
-    /(\d{2}\/\d{2}\/\d{4})\s*-\s*\d{2}\/\d{2}\/\d{4}\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})\s+([\d,]+\.\d{2})\s*(Dr|Cr)\s+([\d,]+\.\d{2})\s*(Dr|Cr)/i,
+    /(\d{2}\/\d{2}\/\d{4})\s*-\s*\d{2}\/\d{2}\/\d{4}\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})\s+([\d,]+\.\d{2})(?:\s*(Dr|Cr))?\s+([\d,]+\.\d{2})/i,
   );
   const periodStart = parseStatementDate(summaryMatch?.[1]);
   const dueDate = parseStatementDate(summaryMatch?.[2]);
   const periodEnd = parseStatementDate(summaryMatch?.[3]);
   const balance = summaryMatch
-    ? summaryMatch[5].toUpperCase() === "CR"
+    ? summaryMatch[5]?.toUpperCase() === "CR"
       ? 0
       : parseIndianNumber(summaryMatch[4])
     : 0;
@@ -465,10 +465,10 @@ export function parseIdfcCreditCardStatement(
   const periodEnd = parseStatementDate(stmtDateMatch?.[1]);
 
   const duesMatch = text.match(
-    /(?:r|₹|INR|Rs\.?)\s*([\d,]+\.\d{2})\s+(DR|CR)\s*\n\s*Minimum Amount Due\s*\n\s*(?:r|₹|INR|Rs\.?)\s*([\d,]+\.\d{2})\s+(DR|CR)/i,
+    /(?:r|₹|INR|Rs\.?)\s*([\d,]+\.\d{2})(?:\s+(DR|CR))?\s*\n\s*Minimum Amount Due\s*\n\s*(?:r|₹|INR|Rs\.?)\s*([\d,]+\.\d{2})/i,
   );
   const balance = duesMatch
-    ? duesMatch[2].toUpperCase() === "CR"
+    ? duesMatch[2]?.toUpperCase() === "CR"
       ? 0
       : parseIndianNumber(duesMatch[1])
     : 0;
@@ -584,29 +584,38 @@ export function parseIciciCreditCardStatement(
   if (!cardMatch) return null;
   const accountNo = cardMatch[1];
 
-  const summaryMatch = text.match(
-    /[`₹]\s*([\d,]+\.\d{2})\s*\n\s*[`₹]\s*([\d,]+\.\d{2})\s+SPENDS OVERVIEW\s*\n\s*([A-Za-z]+\s+\d{1,2},\s*\d{4})\s*\n\s*([A-Za-z]+\s+\d{1,2},\s*\d{4})/i,
+  // Some statements draw amounts as letters (H = 1 … P = 9, Q = 0).
+  text = text.replace(/\b[H-Q]{1,3}(?:,[H-Q]{2,3})*\.[H-Q]{2}\b/g, (amount) =>
+    amount.replace(/[H-Q]/g, (c) => String((c.charCodeAt(0) - 71) % 10)),
   );
-  const balance = summaryMatch
-    ? parseIndianNumber(summaryMatch[1])
+
+  // Total and minimum due, each possibly printed twice and in either order.
+  const summaryMatch = text.match(
+    /((?:[`₹]\s*[\d,]+\.\d{2}\s+){2,4})SPENDS OVERVIEW\s*\n\s*([A-Za-z]+\s+\d{1,2},\s*\d{4})\s*\n\s*([A-Za-z]+\s+\d{1,2},\s*\d{4})/i,
+  );
+  const dues = summaryMatch?.[1]
+    .match(/[\d,]+\.\d{2}/g)
+    ?.map(parseIndianNumber);
+  const balance = dues
+    ? Math.max(...dues)
     : (extractAmountAfterLabel(
         text,
         /TOTAL AMOUNT DUE\s*(?:\((?:INR|Rs\.?|₹)\))?[\s:]*(?:INR|Rs\.?|₹|`)?\s*([\d,]+(?:\.\d+)?)/i,
       ) ?? 0);
-  const minimumDue = summaryMatch
-    ? parseIndianNumber(summaryMatch[2])
+  const minimumDue = dues
+    ? Math.min(...dues)
     : extractAmountAfterLabel(
         text,
         /MINIMUM AMOUNT DUE\s*(?:\((?:INR|Rs\.?|₹)\))?[\s:]*(?:INR|Rs\.?|₹|`)?\s*([\d,]+(?:\.\d+)?)/i,
       );
   const periodEnd =
-    parseStatementDate(summaryMatch?.[3]) ??
+    parseStatementDate(summaryMatch?.[2]) ??
     extractDateAfterLabel(
       text,
       /STATEMENT DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{2,4}|[A-Za-z]+\s+\d{1,2},\s*\d{4})/i,
     );
   const dueDate =
-    parseStatementDate(summaryMatch?.[4]) ??
+    parseStatementDate(summaryMatch?.[3]) ??
     extractDateAfterLabel(
       text,
       /PAYMENT DUE DATE[\s:]*([0-9]{2}[\/\-][0-9]{2}[\/\-][0-9]{2,4}|[A-Za-z]+\s+\d{1,2},\s*\d{4})/i,
@@ -630,7 +639,17 @@ export function parseIciciCreditCardStatement(
 
   const iciciTxnRegex =
     /^(\d{2}\/\d{2}\/\d{4})\s+\d+\s+(.+?)\s+\d+\s+([\d,]+\.\d{2})(?:\s+(CR|DR))?\s*$/gm;
-  const transactions = crDrTransactions(text, iciciTxnRegex);
+  // Lettered statements repeat each row after a decoy with wrong amounts, so the last per SerNo wins.
+  const rows = new Map(
+    [...text.matchAll(/^\d{2}\/\d{2}\/\d{4}\s+(\d+)\s.*$/gm)].map((m) => [
+      m[1],
+      m[0],
+    ]),
+  );
+  const transactions = crDrTransactions(
+    [...rows.values()].join("\n"),
+    iciciTxnRegex,
+  );
 
   const filenameCardMatch = filename.match(
     /(?:Retail|Wealth|Corporate|Business)?[_\s-]*([A-Za-z][A-Za-z0-9 ]{2,24}?)(?:_NORM|_STMT)?\.pdf$/i,

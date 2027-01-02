@@ -31,7 +31,13 @@ import {
   deletePdfPrefix,
   sha256Hex,
 } from "./r2";
-import { parseStatementPdf, statementEmailLabel } from "./statementParser";
+import {
+  parseAxisCreditCardStatement,
+  parseIciciCreditCardStatement,
+  parseIdfcCreditCardStatement,
+  parseStatementPdf,
+  statementEmailLabel,
+} from "./statementParser";
 import { syncFailures } from "./syncFailures";
 import { parseTxAlertEmail } from "./txAlertParser";
 
@@ -1348,5 +1354,57 @@ test("syncFailures fails a run without logging row values", () => {
       },
     ),
     ["Gmail down", "null value in column (23502)"],
+  );
+});
+
+test("reads a nil Axis statement, whose zero dues have no Dr/Cr", () => {
+  const parsed = parseAxisCreditCardStatement(`
+Total Payment Due   Minimum Payment Due   Statement Period   Payment Due Date   Statement Generation Date
+03/12/2026 - 01/01/2027   21/01/2027   01/01/2027 0.00   0.00
+653047******8350   32,000.00   32,000.00   3,200.00
+`);
+  assert.ok(parsed);
+  assert.equal(parsed.periodStart, "2026-12-03");
+  assert.equal(parsed.periodEnd, "2027-01-01");
+  assert.equal(parsed.dueDate, "2027-01-21");
+  assert.equal(parsed.balance, 0);
+  assert.equal(parsed.minimumDue, 0);
+});
+
+test("reads zero dues without DR/CR on an IDFC statement", () => {
+  const parsed = parseIdfcCreditCardStatement(`
+(FIRST Select XX4534)
+r 0.00
+Minimum Amount Due
+r 0.00
+`);
+  assert.ok(parsed);
+  assert.equal(parsed.balance, 0);
+  assert.equal(parsed.minimumDue, 0);
+});
+
+test("decodes lettered ICICI amounts and drops the decoy rows", () => {
+  const parsed = parseIciciCreditCardStatement(`
+4315XXXXXXXX4005
+\`H,QQQ.QQ \` H,QQQ.QQ
+\` H,IJK.LQ \`H,IJK.LQ SPENDS OVERVIEW
+January 1, 2027
+January 19, 2027
+22/12/2026   14823294237   DISTRICT DINING GURUGRAM IN   0   1.67
+22/12/2026   14823296834   DISTRICT DINING GURUGRAM IN   0   1.67 CR
+22/12/2026   14823294237   DISTRICT DINING GURUGRAM IN   0   I.QQ
+22/12/2026   14823296834   DISTRICT DINING GURUGRAM IN   0   I.QQ   CR
+Credit Limit   (Including cash)   Available Credit   (Including cash)
+\` H,JQ,QQQ.QQ   \` H,JQ,QQQ.QQ
+`);
+  assert.ok(parsed);
+  assert.equal(parsed.balance, 1234.5);
+  assert.equal(parsed.minimumDue, 1000);
+  assert.equal(parsed.creditLimit, 130000);
+  assert.equal(parsed.periodEnd, "2027-01-01");
+  assert.equal(parsed.dueDate, "2027-01-19");
+  assert.deepEqual(
+    parsed.transactions.map((t) => t.amount),
+    [-2, 2],
   );
 });
